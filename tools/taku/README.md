@@ -32,7 +32,7 @@ Camera movement uses the same device export, studio shading and pixel ratio as a
 
 The main model and exploded assemblies share a warm key light and rectangular studio reflections. The main model uses a satin pewter shell, dark graphite collars and smoked lens covers. The source chest lettering, jaw pads, selection contour and joint geometry are preserved. The finish overrides live in `hero/taku-finishes.json`. The WebGL shader evaluates the studio directly. The Canvas renderer interpolates captures of the same studio across orbit angles.
 
-The robot orbits above one continuous mechanical dot field. Two passive canvas layers draw stationary dot currents and animated bearing rings. Orbit adds parallax, and reduced motion keeps the field still. Fallback posters include the same field and publish depth-tested anchors and surface IDs for picking.
+Two grayscale dot fields drift behind the robot at different speeds. Each layer is painted once per viewport size. Orbit adds parallax, and reduced motion keeps the field still. Fallback posters include the same field and publish depth-tested anchors and surface IDs for picking.
 
 From the repository root, bake the finish texture, build the viewer and render the matching posters and selection masks.
 
@@ -48,7 +48,7 @@ npm --prefix site run render:taku-stills
 
 The detailed exterior keeps Dyna’s elbow cap and smooths its rim from the source normals. Recessed fasteners, the elbow retainer and the wrist sleeve and seals illustrate the mating interfaces. The on-demand [exploded studies](cutaway-notes.md) have separate meshes, source notes and assembly controls. Regenerating the stills also captures the visible selection masks for clicking a part in the fallback renders.
 
-The supply atlas stores each site, operation and evidence link in `research/part-2/supply-data.js`. A part selects its relevant edges and opening site. The world map and manufacturing sequence use those same directed edges. Solid lines represent published relationships, including product-level evidence where a factory is unknown. Individual line records distinguish a documented process from a representative connection.
+The [Supply chain](../../research/part-3/) page reads its sites, operations and evidence links from `research/part-2/supply-data.js`. Trace links carry the component and optional manufacturing step to that page. The world map and manufacturing sequence use the same directed edges. Solid lines represent published relationships, including product-level evidence where a factory is unknown. Individual line records distinguish a documented process from a representative connection.
 
 To rebuild the local map renderer, run `npm --prefix site run build:taku-globe`. The bundled [Natural Earth land polygons](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_110m_land.geojson) are public-domain, 1:110m geometry rounded to hundredths of a degree.
 

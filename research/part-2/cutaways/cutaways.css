@@ -88,7 +88,8 @@
 .cutaway-spin { color: #d2d9d4; padding-inline: 8px; font: 450 11px/1 Geist, Arial, sans-serif; }
 .study-foot { border-block-start: 1px solid #38403f; min-height: 45px; }
 .study-foot:has(> .cutaway-trace:only-child) { justify-content: flex-end; }
-.cutaway-trace { padding-inline: 9px; font-size: 13px; font-weight: 550; white-space: nowrap; }
+.cutaway-trace { display: inline-flex; align-items: center; padding-inline: 9px; font-size: 13px; font-weight: 550; text-decoration: none; white-space: nowrap; }
+.cutaway-trace:hover { text-decoration: underline; text-underline-offset: 3px; }
 .study-pieces {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

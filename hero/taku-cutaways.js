@@ -208,6 +208,7 @@ function button(label, cls) {
 
 // Reopening the inline study preserves the reader's explicit spin preference.
 const spinPreferences = new WeakMap();
+const spinRadiansPerSecond = 2 * Math.PI / 110;
 export function mountTakuCutaway(
   host,
   { part = 'actuator', allow3D = true, onSelect, preferenceHost = host } = {},
@@ -325,7 +326,7 @@ export function mountTakuCutaway(
       request = requestAnimationFrame((time) => {
         request = 0;
         if (!mesh) return;
-        if (onscreen && spinning && lastTime) yaw -= (Math.min(64, time - lastTime) / 1000) * 0.28;
+        if (onscreen && spinning && lastTime) yaw -= (Math.min(64, time - lastTime) / 1000) * spinRadiansPerSecond;
         lastTime = onscreen ? time : 0;
         draw(false);
         // A user edit gets one frame even while scrolling. Only repeat animation frames in view.
