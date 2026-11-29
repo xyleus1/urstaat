@@ -4,45 +4,50 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080A0B">
-  <title>Run before you walk — Part 2</title>
+  <title>Run before you walk — Teardown</title>
   <meta name="description" content="Explore Dyna Taku in 3D, open an exploded study of a joint, optical assembly or body panel, and trace the materials and manufacturing steps behind each component on a world map.">
   <link rel="canonical" href="https://runbeforeyouwalk.com/research/part-2/">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Run before you walk">
-  <meta property="og:title" content="Run before you walk — Part 2">
+  <meta property="og:title" content="Run before you walk — Teardown">
   <meta property="og:description" content="An interactive study of Dyna Taku, from the articulated wrist to the folding waist.">
   <meta property="og:url" content="https://runbeforeyouwalk.com/research/part-2/">
-  <meta property="og:image" content="https://runbeforeyouwalk.com/research/part-2/stills/overview.webp?v=field-1">
-  <meta property="og:image:alt" content="Dyna Taku in three-quarter view against a gray dot sculpture.">
+  <meta property="og:image" content="https://runbeforeyouwalk.com/research/part-2/stills/overview.webp?v=drift-1">
+  <meta property="og:image:alt" content="Dyna Taku in three-quarter view against a field of gray dots.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../../site/media/cog.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../../revision/styles.css?v=hero-refinement-20261118-1">
   <link rel="stylesheet" href="../../site/site.css?v=read-part-2-20261122-1">
-  <link rel="stylesheet" href="explorer.css?v=field-1">
-  <link rel="stylesheet" href="taku-atmosphere.css?v=field-1">
-  <link rel="stylesheet" href="supply-map.css?v=field-1">
-  <link rel="stylesheet" href="supply-identity.css?v=orbit-2">
-  <link rel="stylesheet" href="cutaways/cutaways.css?v=field-1">
-  <script type="module" src="explorer.js?v=field-2"></script>
+  <link rel="stylesheet" href="explorer.css?v=chapters-1">
+  <link rel="stylesheet" href="taku-atmosphere.css?v=drift-1">
+  <link rel="stylesheet" href="cutaways/cutaways.css?v=chapters-1">
+  <script type="module" src="explorer.js?v=chapters-1"></script>
+  <link rel="stylesheet" href="../../site/chapters.css?v=chapters-1">
 </head>
 <body>
-  <a class="skip" href="#supply-title">Skip to component sources</a>
+  <a class="skip" href="#model-title">Skip to the robot</a>
+  <header class="chapter-ribbon">
+    <div class="chapter-ribbon-inner">
+      <a class="chapter-home" href="../../"><img src="../../site/media/arrow-left.svg" alt="" width="15" height="15">Home</a>
+      <nav aria-label="Chapters">
+        <a href="../../research/">Paper</a>
+        <a href="../../research/part-2/" aria-current="page">Teardown</a>
+        <a href="../../research/part-3/">Supply chain</a>
+      </nav>
+    </div>
+  </header>
   <main class="page taku-page">
     <article>
-      <header class="reading-header">
-        <a class="back-link" href="../"><img src="../../site/media/arrow-left.svg" width="16" height="16" alt="">Back to Part 1</a>
-        <h1>Run before you walk — Part 2</h1>
-      </header>
       <section class="taku-explorer" aria-labelledby="model-title">
         <div class="taku-heading">
-          <h2 id="model-title">Dyna Taku</h2>
+          <h1 id="model-title" tabindex="-1">Dyna Taku</h1>
         </div>
         <div class="taku-instrument">
           <div class="taku-stage" data-mode="stills" data-view="overview">
             <div class="taku-surface">
               <picture id="still">
-                <source media="(max-width: 760px) and (orientation: portrait)" srcset="stills/overview-mobile.webp?v=field-1">
-                <img src="stills/overview.webp?v=field-1" width="1440" height="702" fetchpriority="high" alt="Dyna Taku on its wheeled base, with both arms and its optical assembly visible.">
+                <source media="(max-width: 760px) and (orientation: portrait)" srcset="stills/overview-mobile.webp?v=drift-1">
+                <img src="stills/overview.webp?v=drift-1" width="1440" height="702" fetchpriority="high" alt="Dyna Taku on its wheeled base, with both arms and its optical assembly visible.">
               </picture>
               <canvas class="robot-canvas" id="taku-canvas" aria-label="Interactive Dyna Taku model" aria-describedby="keyboard-hint" aria-hidden="true"></canvas>
               <div class="robot-callouts" role="group" aria-label="Exploded studies" hidden></div>
@@ -51,6 +56,7 @@
             <span id="keyboard-hint" class="screen-reader">Press Enter to explore. Use arrow keys to orbit, plus and minus to zoom, and Home to reset. Escape returns to page scrolling. Choose a labeled part to inspect it.</span>
             <div class="stage-tools" role="group" aria-label="Robot controls" hidden>
               <button type="button" id="engage-model" aria-controls="taku-canvas" aria-pressed="false">Explore in 3D</button>
+              <span class="orbit-hint" id="orbit-hint"></span>
               <button type="button" data-zoom="0.8" aria-label="Zoom out">−</button>
               <button type="button" data-zoom="1.25" aria-label="Zoom in">+</button>
               <button type="button" id="reset">Reset</button>
@@ -65,61 +71,7 @@
           <a href="cutaways/panel.webp">Enclosure panel</a>
         </p></noscript>
       </section>
-      <section class="supply-map" id="supply-map" aria-labelledby="supply-title">
-        <div class="supply-heading">
-          <div><p class="map-kicker">Inputs</p><h2 id="supply-title" tabindex="-1">Torso enclosure</h2></div>
-          <div id="atlas-parts" class="atlas-parts" role="group" aria-label="Robot parts"></div>
-        </div>
-        <p id="supply-summary" class="supply-summary"></p>
-        <p class="atlas-scope">Industrial examples. Dyna has not published a full supplier list for Taku.</p>
-        <p id="atlas-load" role="status" hidden></p>
-        <div class="atlas-body" hidden>
-          <div class="atlas-spread">
-            <div class="atlas-plate">
-              <div class="map-toolbar">
-                <div class="projection-switch" role="group" aria-label="Map projection">
-                  <button data-projection="globe" type="button" aria-pressed="true">Globe</button>
-                  <button data-projection="flat" type="button" aria-pressed="false">Flat map</button>
-                </div>
-                <div class="globe-controls" role="group" aria-label="Globe controls">
-                  <button data-map-command="out" type="button" aria-label="Zoom globe out">−</button>
-                  <button data-map-command="in" type="button" aria-label="Zoom globe in">+</button>
-                  <button data-map-command="reset" type="button" aria-label="Recenter globe">↺</button>
-                </div>
-              </div>
-              <canvas id="supply-globe" tabindex="0" aria-label="World map of component inputs" aria-describedby="map-use"></canvas>
-              <div class="atlas-legend">
-                <span><i></i>Documented relationship</span><span><i></i>Process connection</span>
-              </div>
-              <p id="map-use">Drag to rotate. Select a site or route.</p>
-            </div>
-            <div class="site-file" id="site-file" aria-label="Selected supply step"><div id="step-detail" aria-live="polite"></div></div>
-          </div>
-          <div class="chain-index">
-            <div class="index-header">
-              <h3>Manufacturing sequence</h3>
-              <div class="index-tools">
-                <span id="step-count"></span>
-                <div class="sequence-nav" role="group" aria-label="Scroll manufacturing sequence">
-                  <button type="button" data-sequence-scroll="-1" aria-label="Scroll sequence left">←</button>
-                  <button type="button" data-sequence-scroll="1" aria-label="Scroll sequence right">→</button>
-                </div>
-              </div>
-            </div>
-            <div class="sequence-window" tabindex="0" aria-label="Manufacturing sequence">
-              <div class="stage-index" id="stage-index"></div>
-            </div>
-          </div>
-          <details class="atlas-notes">
-            <summary>Sources and coverage</summary>
-            <div>
-              <p id="geometry-note"></p>
-              <p>Solid lines connect sites or products explicitly linked by a source. Dashed lines show how one process can supply another. Location notes identify cases where the factory is unknown.</p>
-              <p id="atlas-references"></p>
-            </div>
-          </details>
-        </div>
-      </section>
+      <a class="teardown-next" href="../part-3/"><span>Supply chain</span><span aria-hidden="true">→</span></a>
       <footer class="model-credit">
         <span>Model adapted from <a href="https://github.com/dyna-robotics/dyna_robot_description/tree/afa61685f434a9a2a61e255711788bcfe2f42f92/dyna_taku">Dyna Robotics</a>.</span>
         <a href="assets/LICENSE-Dyna.txt" rel="license">Apache 2.0</a>

@@ -57,7 +57,7 @@ if (contents && list && header) {
 function update() {
   queued = false;
   if (!article) return;
-  const headerBottom = document.querySelector('.reading-header')?.getBoundingClientRect().bottom || 88;
+  const headerBottom = document.querySelector('.chapter-ribbon, .reading-header')?.getBoundingClientRect().bottom || 88;
   let current = sections[0];
   for (const section of sections) if (section.getBoundingClientRect().top <= headerBottom + 56) current = section;
   for (const link of links) {

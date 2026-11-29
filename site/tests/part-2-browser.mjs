@@ -21,6 +21,23 @@ try {
     assert.equal(page.url(), url);
   };
   const label = selector => page.$eval(selector, node => node.textContent.trim());
+  const checkRibbon = async (home, current) => {
+    const links = await page.$$eval('.chapter-ribbon nav a', nodes => nodes.map(node => [
+      node.textContent.trim(), node.href, node.getAttribute('aria-current'), node.offsetHeight > 0,
+    ]));
+    assert.deepEqual(links, [
+      ['Paper', 'research/'], ['Teardown', 'research/part-2/'], ['Supply chain', 'research/part-3/'],
+    ].map(([name, path]) => [name, home + path, name === current ? 'page' : null, true]));
+    if (current) assert.equal(await page.$eval('.chapter-home', node => node.href), home);
+    const sticky = await page.evaluate(async () => {
+      window.scrollTo({ top: 250, behavior: 'instant' });
+      await new Promise(requestAnimationFrame);
+      return { y: scrollY, top: document.querySelector('.chapter-ribbon').getBoundingClientRect().top };
+    });
+    assert.ok(sticky.y > 0, 'Chapter can scroll');
+    assert.equal(sticky.top, 0, 'Chapter navigation remains visible on scroll');
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  };
   const checkGraphBar = async expanded => {
     const placement = await page.evaluate(() => {
       const box = selector => document.querySelector(selector).getBoundingClientRect();
@@ -36,12 +53,10 @@ try {
   };
 
   for (const mount of ['/', '/urstaat/']) {
-    const home = origin + mount, part1 = home + 'research/', part2 = part1 + 'part-2/';
+    const home = origin + mount, part1 = home + 'research/', part2 = part1 + 'part-2/', part3 = part1 + 'part-3/';
+    await page.setViewport(mount === '/' ? { width: 1280, height: 720 } : { width: 390, height: 640 });
     await page.goto(home);
-    const navigation = await page.$$eval('.header nav a', links => links.map(link => [
-      link.textContent.trim().replace(/\s*→$/, ''), link.href,
-    ]));
-    assert.deepEqual(navigation, [['Research', part1], ['Contents', home + '#contents'], ['Trajectories', home + '#trajectories'], ['Read Part 2', part2]]);
+    await checkRibbon(home, null);
     const barTitle = await label('.chapter-bar .chapter-title');
     assert.equal(await label('.chapter-bar .chapter-action'), 'Read Part 2 →');
     assert.deepEqual(await page.$eval('.footer-read', link => [link.textContent.trim(), link.href]), ['Read Part 1', part1]);
@@ -59,10 +74,23 @@ try {
     await checkGraphBar(false);
 
     await follow('.chapter-bar', part2);
-    assert.ok(barTitle);
-    assert.equal(await label('article h1'), barTitle, 'The bar names the destination essay');
-    assert.equal(await label('.reading-header .back-link'), 'Back to Part 1');
-    await follow('.reading-header .back-link', part1);
+    assert.equal(await label('h1'), 'Dyna Taku');
+    await checkRibbon(home, 'Teardown');
+    await follow('.teardown-next', part3);
+    assert.equal(await label('h1'), 'Supply chain');
+    await checkRibbon(home, 'Supply chain');
+    await follow('.chapter-home', home);
+    await follow('.chapter-ribbon nav a:first-child', part1);
+    await checkRibbon(home, 'Paper');
+    const contentsButton = await page.$('.reading-contents-toggle');
+    if (await contentsButton?.isVisible()) await contentsButton.click();
+    await page.click('.reading-contents a[href="#generalization"]');
+    await page.waitForFunction(() => {
+      const top = document.querySelector('#generalization').getBoundingClientRect().top;
+      const ribbon = document.querySelector('.chapter-ribbon').getBoundingClientRect();
+      return top >= ribbon.bottom && top < ribbon.bottom + 56
+        && document.querySelector('.reading-contents [aria-current="location"]')?.hash === '#generalization';
+    });
     assert.ok(await page.$eval('.chapter-turn', link => {
       const row = link.getBoundingClientRect();
       return row.height > 0 && row.top >= document.querySelector('.essay-body').getBoundingClientRect().bottom - 1
@@ -72,7 +100,7 @@ try {
     assert.equal(await label('.chapter-turn .chapter-title'), barTitle);
     await follow('.chapter-turn', part2);
   }
-  console.log('Part 2 links, graph detail layout, essay ending, and HTTP navigation passed at / and /urstaat/.');
+  console.log('Sticky chapter ribbons, Home links, graph detail layout and chapter navigation passed at / and /urstaat/.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

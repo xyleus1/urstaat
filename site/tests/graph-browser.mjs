@@ -130,21 +130,23 @@ try {
     report.checks.push(`Retimed 2030–2035 movement: ${JSON.stringify(laterMovement)}`);
   };
   const verifyHomeHeader = async () => {
-    assert.equal(await page.$('.header .subject'), null, 'The removed header brand does not return');
+    assert.equal(await page.$('.chapter-ribbon .subject'), null, 'The removed header brand does not return');
     assert.equal(await page.$('.research-door'), null, 'The extra hero research door stays removed');
     assert.doesNotMatch(await page.$eval('#contents .section-heading', node => node.innerText), /(?:hover|tap) to preview/i);
-    assert.match(await page.$eval('.header nav', node => node.innerText), /Research/);
+    assert.deepEqual(await page.$$eval('.chapter-ribbon nav a', nodes => nodes.map(node => node.textContent.trim())), ['Paper', 'Teardown', 'Supply chain']);
     const bounds = await page.evaluate(() => {
       const box = selector => {
         const r = document.querySelector(selector).getBoundingClientRect();
         return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
       };
-      return { title: box('.hero-title'), quote: box('.hero-epigraph'), authors: box('.hero-byline'), art: box('.hero-art'), nav: box('.header nav'), header: box('.header'), width: innerWidth, scrollWidth: document.documentElement.scrollWidth };
+      const bar = document.querySelector('.chapter-ribbon-inner');
+      const contentRight = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
+      return { title: box('.hero-title'), quote: box('.hero-epigraph'), authors: box('.hero-byline'), art: box('.hero-art'), nav: box('.chapter-ribbon nav'), contentRight, width: innerWidth, scrollWidth: document.documentElement.scrollWidth };
     });
     assert.ok(bounds.title.bottom <= bounds.quote.top && bounds.authors.bottom <= bounds.art.top, 'The epigraph and research byline sit between the title and artwork');
     if (bounds.width <= 760) assert.ok(bounds.quote.bottom <= bounds.authors.top, 'The research byline follows the quote on small screens');
     else assert.ok(bounds.quote.right <= bounds.authors.left, 'The research byline sits beside the quote at desktop widths');
-    assert.ok(Math.abs(bounds.nav.right - bounds.header.right) < 2, 'Navigation remains right aligned');
+    assert.ok(Math.abs(bounds.nav.right - bounds.contentRight) < 2, 'Navigation remains right aligned');
     assert.ok(bounds.scrollWidth <= bounds.width, 'Homepage has no horizontal overflow');
     assert.match(await page.$eval('.hero-epigraph cite a', node => node.href), /DeleuzeGuattari_Becoming\.pdf#page=14$/);
     assert.match(await page.$eval('.hero-information .authors', node => node.innerText), /Nima Kamali[\s\S]*Ava Poole[\s\S]*Mert Turna/);
