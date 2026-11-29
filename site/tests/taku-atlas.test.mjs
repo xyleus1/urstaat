@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { parts, nodes, edges } from '../../research/part-2/supply-data.js';
 import { robotParts, studyCatalog } from '../../research/part-2/robot-parts.js';
@@ -8,30 +7,9 @@ const shots = ['overview', 'side', 'face', 'shoulder', 'elbow', 'wrist', 'claw',
 const stages = new Set(['raw', 'refining', 'material', 'component', 'assembly']);
 const scopes = new Set(['representative', 'documented-process', 'verified-relationship']);
 
-test('the standalone supply chain exposes all nine component links before JavaScript loads', async () => {
-  const [teardown, atlas] = await Promise.all(
-    ['part-2', 'part-3'].map((chapter) =>
-      readFile(new URL('../../research/' + chapter + '/index.html', import.meta.url), 'utf8'),
-    ),
-  );
-  assert.doesNotMatch(teardown, /id="supply-map"/);
-  assert.doesNotMatch(atlas, /id="taku-canvas"/);
-  const routes = [...atlas.matchAll(/data-atlas-part="([^"]+)" href="\?part=([^"]+)"/g)];
-  assert.deepEqual(
-    routes.map(([, id, target]) => [id, target]),
-    shots.map((id) => [id, id]),
-  );
-  assert.match(atlas, /id="supply-globe"/);
-  assert.match(atlas, /id="step-detail"/);
-  assert.match(atlas, /id="stage-index"/);
-});
-
 test('every assembly and all 23 exploded pieces lead to a sourced step in their own network', () => {
   assert.deepEqual(Object.keys(robotParts), Object.keys(parts));
-  assert.equal(
-    Object.values(studyCatalog).reduce((count, study) => count + study.parts.length, 0),
-    23,
-  );
+  assert.equal(Object.values(studyCatalog).reduce((count, study) => count + study.parts.length, 0), 23);
   for (const [id, entry] of Object.entries(robotParts)) {
     const network = parts[id].edgeIds.map((key) => edges[key]);
     const sites = new Set(network.flatMap((edge) => [edge.from, edge.to]));

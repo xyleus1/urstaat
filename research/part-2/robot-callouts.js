@@ -1,7 +1,8 @@
 import { robotParts } from './robot-parts.js?v=inline-1';
 
 const svgNS = 'http://www.w3.org/2000/svg';
-const captions = { overview: 'Enclosure', face: 'Head optics', shoulder: 'Shoulder', elbow: 'Elbow', wrist: 'Wrist' };
+const captions = { overview: 'Enclosure', face: 'Head optics', shoulder: 'shoulder', elbow: 'elbow', wrist: 'wrist' };
+const key = (id, side) => id + '-' + side;
 
 export function mountCallouts(layer, card, open) {
   const surface = layer.parentElement;
@@ -9,47 +10,49 @@ export function mountCallouts(layer, card, open) {
   diagram.setAttribute('aria-hidden', 'true');
   layer.append(diagram);
   const entries = new Map();
-  let latest = [], selected, selectedSide, width = 0, height = 0, rightEdge = 0;
+  let latest = [], selected = '', width = 0, height = 0, rightEdge = 0;
 
   for (const [id, part] of Object.entries(robotParts)) {
     if (!part.study) continue;
-    const group = document.createElementNS(svgNS, 'g');
-    group.dataset.part = id;
-    const path = document.createElementNS(svgNS, 'path');
-    path.setAttribute('class', 'robot-leader');
-    const pin = document.createElementNS(svgNS, 'circle');
-    pin.setAttribute('class', 'robot-pin');
-    pin.setAttribute('r', '2.6');
-    group.append(path, pin);
-    diagram.append(group);
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'robot-callout';
-    button.dataset.callout = '';
-    button.dataset.part = id;
-    button.setAttribute('aria-controls', 'part-study');
-    button.setAttribute('aria-expanded', 'false');
-    button.setAttribute('aria-label', 'Inspect ' + part.label.toLowerCase());
-    const label = document.createElement('span');
-    label.textContent = captions[id];
-    button.append(label);
-    button.addEventListener('click', () => open(id, button.dataset.side, button));
-    layer.append(button);
-    button.hidden = true;
-    group.style.display = 'none';
-    entries.set(id, { button, group, pin, path, width: 0, side: null });
+    for (const side of part.bilateral ? ['left', 'right'] : ['left']) {
+      const group = document.createElementNS(svgNS, 'g');
+      group.dataset.part = id;
+      group.dataset.side = side;
+      const path = document.createElementNS(svgNS, 'path');
+      path.setAttribute('class', 'robot-leader');
+      const pin = document.createElementNS(svgNS, 'circle');
+      pin.setAttribute('class', 'robot-pin');
+      pin.setAttribute('r', '2.6');
+      group.append(path, pin);
+      diagram.append(group);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'robot-callout';
+      button.dataset.callout = '';
+      button.dataset.part = id;
+      button.dataset.side = side;
+      button.setAttribute('aria-controls', 'part-study');
+      button.setAttribute('aria-expanded', 'false');
+      button.setAttribute('aria-label', 'Inspect ' + (part.bilateral ? side + ' ' : '') + part.label.toLowerCase());
+      const label = document.createElement('span');
+      label.textContent = (part.bilateral ? (side === 'left' ? 'L. ' : 'R. ') : '') + captions[id];
+      button.append(label);
+      button.addEventListener('click', () => open(id, side, button));
+      layer.append(button);
+      button.hidden = true;
+      group.style.display = 'none';
+      entries.set(key(id, side), { button, group, pin, path, width: 0 });
+    }
   }
 
-  function select(id, side, openPart) {
-    selected = id;
-    selectedSide = side;
-    for (const [part, entry] of entries) {
-      const active = part === id;
+  function select(id, side, studyKey) {
+    selected = key(id, side);
+    for (const [entryKey, entry] of entries) {
+      const active = entryKey === selected;
       entry.button.toggleAttribute('data-selected', active);
       entry.group.toggleAttribute('data-selected', active);
-      entry.button.setAttribute('aria-expanded', String(part === openPart));
+      entry.button.setAttribute('aria-expanded', String(entryKey === studyKey));
     }
-    place();
   }
   function measure() {
     const r = surface.getBoundingClientRect();
@@ -66,23 +69,12 @@ export function mountCallouts(layer, card, open) {
     const available = new Map();
     for (const p of latest) {
       if (p.x < 0 || p.y < 0 || p.x > 1 || p.y > 1) continue;
-      if (!entries.has(p.id)) continue;
-      const sides = available.get(p.id) || {};
-      sides[p.side === 'right' ? 'right' : 'left'] = p;
-      available.set(p.id, sides);
+      available.set(key(p.id, robotParts[p.id]?.bilateral && p.side === 'right' ? 'right' : 'left'), p);
     }
     if (layer.hidden !== !available.size) layer.hidden = !available.size;
     const items = [];
-    for (const [id, e] of entries) {
-      const sides = available.get(id);
-      // Keep the leader on the same physical part while it remains visible. A deliberate
-      // selection on the other arm takes precedence, including an existing deep link.
-      const p = sides && ((id === selected && sides[selectedSide]) || sides[e.side] || sides.left || sides.right);
-      if (p && e.side !== p.side) {
-        e.side = p.side;
-        e.button.dataset.side = p.side;
-        e.group.dataset.side = p.side;
-      }
+    for (const [k, e] of entries) {
+      const p = available.get(k);
       if (e.button.hidden !== !p) {
         e.button.hidden = !p;
         e.group.style.display = p ? '' : 'none';

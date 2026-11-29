@@ -394,12 +394,9 @@ export async function mountTaku({
     if (info) return info;
     return null;
   }
-  function pickAt(clientX, clientY, onEmpty) {
+  function pickAt(clientX, clientY) {
     const hit = pick({ clientX, clientY });
-    if (!hit) {
-      onEmpty?.();
-      return;
-    }
+    if (!hit) return;
     selectPart(hit.id, hit.side);
     onPick?.(selected, selectedSide);
   }

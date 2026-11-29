@@ -1,35 +1,21 @@
-﻿.taku-atmosphere {
+.taku-atmosphere {
   position: absolute;
-  inset: -8% -6%;
-  overflow: hidden;
+  inset: -14px;
   pointer-events: none;
+  overflow: hidden;
+  transition: transform 160ms ease-out;
 }
-.taku-atmosphere canvas {
+.taku-stage .taku-atmosphere canvas,
+.taku-stage[data-mode='live'] .taku-atmosphere canvas {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  opacity: 1;
   pointer-events: none;
-  transform-origin: 42% 50%;
-  animation: var(--drift, taku-far-drift) var(--period, 21s) ease-in-out var(--offset, -10.5s) infinite alternate;
-  animation-play-state: paused;
-}
-.taku-atmosphere canvas + canvas {
-  transform-origin: 68% 55%;
-  --drift: taku-near-drift;
-  --period: 16s;
-  --offset: -8s;
-}
-.taku-atmosphere.is-moving canvas { animation-play-state: running; }
-@keyframes taku-far-drift {
-  from { transform: translate3d(-3%,3.2%,0) rotate(2deg) scale(.98,1.05); }
-  to { transform: translate3d(3%,-3.2%,0) rotate(-2deg) scale(1.02,.95); }
-}
-@keyframes taku-near-drift {
-  from { transform: translate3d(4%,-3%,0) rotate(-1.6deg) scale(.965,.94); }
-  to { transform: translate3d(-4%,3%,0) rotate(1.6deg) scale(1.035,1.06); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .taku-atmosphere canvas { animation: none; }
+  .taku-atmosphere { transition: none; }
 }
+.taku-stage[data-tier='cpu'] .taku-atmosphere { transition: none; }
