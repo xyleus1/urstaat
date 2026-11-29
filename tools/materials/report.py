@@ -43,11 +43,17 @@ def build(db):
     report["Coverage"]=table(db,"""SELECT material Material,period Year,geography Geography,stage Stage,amount 'Total tonnes',
      attributed_t 'Equity tonnes in calculated table',residual_t 'Outside calculated table',coverage 'Fraction attributed',
      status Status,source Source,locator Locator FROM coverage ORDER BY Material,Year,Geography""")
+    report["Bounds and paper estimates"]=table(db,"""SELECT b.material Material,c.name Company,b.period Period,
+     comparison_year 'Comparison year',numerator Amount,unit Unit,denominator_t 'Reference tonnes',
+     multiplier_low 'Low conversion',multiplier_high 'High conversion',low_share 'Lower share',high_share 'Upper share',
+     basis Basis,detail Interpretation,source Source,denominator_source 'Reference source'
+     FROM comparison_bounds b JOIN company c ON c.id=b.company ORDER BY Material,Company""")
     report["Seed producer audit"]=table(db,"SELECT * FROM current_seed_audit ORDER BY row_no")
     report["Evidence ledger"]=table(db,"""SELECT o.id ID,o.material Material,c.name Company,f.name Facility,
       o.stage Stage,o.kind Measure,o.period Period,o.amount Amount,o.unit Unit,o.source Source,o.locator Locator,o.method Method
       FROM current_observation o LEFT JOIN company c ON c.id=o.company LEFT JOIN facility f ON f.id=o.site""")
-    report["Facilities"]=table(db,"SELECT * FROM facility")
+    report["Facilities"]=table(db,"SELECT * FROM facility_locations")
+    report["Mine registry checks"]=table(db,"SELECT * FROM registry_site ORDER BY industry,state,external_id")
     report["Property interests"]=table(db,"SELECT f.name Facility,c.name Company,r.role,r.fraction,r.starts,r.ends,r.evidence FROM ownership r JOIN facility f ON f.id=r.site JOIN company c ON c.id=r.company")
     report["US evidence and leads"]=table(db,"SELECT material,category,detail,evidence FROM research_item ORDER BY category,material")
     report["Robotics notes"]=table(db,"SELECT * FROM named_lead ORDER BY role,spelling")

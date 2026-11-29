@@ -10,7 +10,8 @@ MIGRATIONS = Path(__file__).resolve().parent
 SHEETS = ("Supply map", "Producers", "Asset checks", "Figure 1 basis", "Research routes", "Sources")
 TABLES = ("source", "material", "company", "facility", "alias", "ownership",
           "observation", "observation_region", "denominator", "allocation", "reported_share",
-          "named_lead", "research_item", "supply_link", "source_copy", "seed_audit")
+          "named_lead", "research_item", "supply_link", "source_copy", "seed_audit", "bounded_comparison",
+          "registry_site", "location_revision")
 
 
 def private_path(path):
@@ -98,6 +99,27 @@ def validate(db):
                 raise ValueError(f"{sheet}:{row_no} unknown sources: {missing}")
 
 
+def migrate(db):
+    db.execute("CREATE TABLE IF NOT EXISTS migration(version TEXT PRIMARY KEY, sha256 TEXT NOT NULL)")
+    for path in sorted(MIGRATIONS.glob("[0-9][0-9][0-9].sql")):
+        sql=path.read_text(encoding="utf8")
+        digest=hashlib.sha256(sql.encode("utf8")).hexdigest()
+        prior=db.execute("SELECT sha256 FROM migration WHERE version=?",(path.stem,)).fetchone()
+        if prior:
+            if prior[0]!=digest:
+                raise ValueError(f"Previously applied migration changed: {path.name}")
+            continue
+        statement=""
+        for line in sql.splitlines(keepends=True):
+            statement+=line
+            if sqlite3.complete_statement(statement):
+                db.execute(statement)
+                statement=""
+        if statement.strip():
+            raise ValueError(f"Incomplete SQL in {path.name}")
+        db.execute("INSERT INTO migration VALUES(?,?)",(path.stem,digest))
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("database",type=Path)
@@ -110,8 +132,8 @@ def main():
     dest.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
     with sqlite3.connect(dest,timeout=30) as db:
         db.execute("PRAGMA foreign_keys=ON")
-        scripts = sorted(MIGRATIONS.glob("[0-9][0-9][0-9].sql"))
-        db.executescript("BEGIN IMMEDIATE;\n"+"\n".join(p.read_text(encoding="utf8") for p in scripts))
+        db.execute("BEGIN IMMEDIATE")
+        migrate(db)
         for f,kind in ((args.producers,"producer workbook"),(args.supplement,"paper supplement")):
             if f:
                 load_sheet(db,f,kind)

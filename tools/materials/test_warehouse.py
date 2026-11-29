@@ -1,9 +1,8 @@
-import json
 import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
-from warehouse import MIGRATIONS, insert, private_path, validate
+from warehouse import insert, migrate, private_path, validate
 
 
 class WarehouseTest(unittest.TestCase):
@@ -11,8 +10,7 @@ class WarehouseTest(unittest.TestCase):
         self.db=sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
         self.db.execute("PRAGMA foreign_keys=ON")
-        for script in sorted(MIGRATIONS.glob("[0-9][0-9][0-9].sql")):
-            self.db.executescript(script.read_text(encoding="utf8"))
+        migrate(self.db)
         self.db.execute("INSERT INTO source VALUES('s','source',NULL,'table')")
         self.db.execute("INSERT INTO material VALUES('m')")
         self.db.execute("INSERT INTO company VALUES('c','company')")
@@ -57,3 +55,17 @@ class WarehouseTest(unittest.TestCase):
             (repo/".git").mkdir()
             with self.assertRaises(ValueError):
                 private_path(repo/"static"/"data.db")
+
+    def test_migration_digest(self):
+        migrate(self.db)
+        self.db.execute("UPDATE migration SET sha256='changed' WHERE version='001'")
+        with self.assertRaisesRegex(ValueError,"migration changed"):
+            migrate(self.db)
+
+    def test_monthly_floor(self):
+        row=self.record(kind="floor")
+        row[6]="2024-09"
+        insert(self.db,"observation",row)
+        insert(self.db,"bounded_comparison",["b","o","2024",100,"s",1,None,"annual floor","one month"])
+        self.assertEqual(self.db.execute("SELECT low_share,high_share FROM comparison_bounds").fetchone(),(.25,None))
+        self.assertFalse(self.db.execute("SELECT 1 FROM production_shares").fetchone())
