@@ -2,3 +2,9 @@ node_modules/
 .DS_Store
 Thumbs.db
 .qa/
+__pycache__/
+*.sqlite*
+tools/materials/*.json
+tools/materials/*.xlsx
+tools/materials/*.db
+tools/materials/*.pdf
