@@ -34,7 +34,7 @@ try {
       await new Promise(requestAnimationFrame);
       return { y: scrollY, top: document.querySelector('.chapter-ribbon').getBoundingClientRect().top };
     });
-    assert.ok(sticky.y > 0, 'Chapter can scroll');
+    if (current !== 'Supply chain') assert.ok(sticky.y > 0, 'Chapter can scroll');
     assert.equal(sticky.top, 0, 'Chapter navigation remains visible on scroll');
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   };
@@ -74,11 +74,15 @@ try {
     await checkGraphBar(false);
 
     await follow('.chapter-bar', part2);
-    assert.equal(await label('h1'), 'Dyna Taku');
-    await checkRibbon(home, 'Teardown');
-    await follow('.teardown-next', part3);
-    assert.equal(await label('h1'), 'Supply chain');
+    assert.equal(await label('article h1'), barTitle);
+    assert.equal(await label('#model-title'), 'Dyna Taku');
+    assert.ok(await page.$('#supply-map #supply-globe'), 'The robot page includes its original supply map');
+    assert.equal(await label('.reading-header .back-link'), 'Back to Part 1');
+    await follow('.reading-header .back-link', part1);
+    await follow('.chapter-ribbon nav a:last-child', part3);
     await checkRibbon(home, 'Supply chain');
+    assert.equal(await page.$eval('main', node => node.innerHTML.trim()), '', 'Supply chain has an empty content area');
+    assert.equal(await page.$('script'), null, 'The empty page loads no atlas scripts');
     await follow('.chapter-home', home);
     await follow('.chapter-ribbon nav a:first-child', part1);
     await checkRibbon(home, 'Paper');
@@ -100,7 +104,7 @@ try {
     assert.equal(await label('.chapter-turn .chapter-title'), barTitle);
     await follow('.chapter-turn', part2);
   }
-  console.log('Sticky chapter ribbons, Home links, graph detail layout and chapter navigation passed at / and /urstaat/.');
+  console.log('Chapter navigation, restored robot page, empty Supply chain page and graph layout passed at / and /urstaat/.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

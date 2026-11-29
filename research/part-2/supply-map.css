@@ -472,8 +472,8 @@
   color: var(--muted);
   font-size: 14px;
 }
-.atlas-part[aria-current="true"] { color: var(--bright); }
-.atlas-part[aria-current="true"]::after {
+.atlas-part[aria-pressed="true"] { color: var(--bright); }
+.atlas-part[aria-pressed="true"]::after {
   content: '';
   position: absolute;
   inset: auto 0 0;

@@ -11,8 +11,6 @@ const spinRequested = (page) =>
 const afterDraw = (page) =>
   page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 const routes = ['camera', 'imager', 'camera', 'camera', 'glass', 'window'];
-const traceHref = (page) => page.$eval('.cutaway-trace', (link) => link.href);
-const faceRoute = origin + '/research/part-3/?part=face';
 
 async function run(canvas2D) {
   const browser = await puppeteer.launch({
@@ -37,7 +35,11 @@ async function run(canvas2D) {
       const { mountInlineStudy } = await import('/research/part-2/part-inspector.js');
       window.mount = async (id) => {
         window.study?.destroy();
-        window.study = mountInlineStudy(host, id, 'left');
+        window.study = mountInlineStudy(host, id, 'left', {
+          onTrace: (node) => {
+            window.lastRoute = node;
+          },
+        });
         return window.study.ready;
       };
       await window.mount('face');
@@ -48,7 +50,8 @@ async function run(canvas2D) {
     );
     assert.equal(await spinning(page), false, 'reduced motion starts paused');
     assert.equal(await page.$('.cutaway-slider, .cutaway-explode'), null);
-    assert.equal(await traceHref(page), faceRoute);
+    await page.click('.cutaway-trace');
+    assert.equal(await page.evaluate(() => window.lastRoute), 'window');
     assert.equal(await page.$$eval('.study-piece', (items) => items.length), routes.length);
     // Each point is inside a different visible surface in the default exploded projection.
     // Coordinates are expressed in viewport heights relative to the image center.
@@ -70,7 +73,8 @@ async function run(canvas2D) {
         { timeout: 2200 },
         index,
       );
-      assert.equal(await traceHref(page), faceRoute + '&node=' + routes[index]);
+      await page.click('.cutaway-trace');
+      assert.equal(await page.evaluate(() => window.lastRoute), routes[index]);
       await page.click('.study-piece[aria-pressed="true"]');
       assert.equal(await page.$eval('.cutaway-study', (e) => e.dataset.selected), '-1');
     }
@@ -148,7 +152,8 @@ async function run(canvas2D) {
       return !image.hidden && image.naturalWidth === 1080;
     });
     await page.click('.study-piece[data-piece="5"]');
-    assert.equal(await traceHref(page), faceRoute + '&node=window');
+    await page.click('.cutaway-trace');
+    assert.equal(await page.evaluate(() => window.lastRoute), 'window');
     await afterDraw(page);
     assert.deepEqual(errors, []);
     console.log(

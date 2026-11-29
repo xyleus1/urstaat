@@ -115,7 +115,7 @@ export async function mountCpu({
     hoverPoint = null,
     recoverWorker,
     workerTimer;
-  let returnedBuffer, onEmptyPick;
+  let returnedBuffer;
   const pointers = new Map();
   let click,
     previousSpan = 0;
@@ -257,12 +257,10 @@ export async function mountCpu({
       canvas.style.cursor = data.tag >>> 5 ? 'pointer' : engaged ? 'grab' : '';
     } else if (data.type === 'pick' && data.request === pickRequest && lastFrame === revision) {
       const code = data.tag & 31 || data.tag >>> 5;
-      const onEmpty = onEmptyPick;
-      onEmptyPick = undefined;
       if (code) {
         selectPart(views[(code - 1) % 9], code > 9 ? 'right' : 'left');
         onPick?.(selected, selectedSide);
-      } else onEmpty?.();
+      }
     }
   }
   function preset() {
@@ -377,8 +375,7 @@ export async function mountCpu({
   function zoom(factor) {
     if (factor > 0 && Number.isFinite(factor)) adjust(0, 0, factor);
   }
-  function pickAt(clientX, clientY, onEmpty) {
-    onEmptyPick = onEmpty;
+  function pickAt(clientX, clientY) {
     const rect = canvas.getBoundingClientRect(),
       x = (clientX - rect.left) / rect.width,
       y = (clientY - rect.top) / rect.height;

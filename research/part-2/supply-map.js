@@ -48,7 +48,7 @@ function sourceLinks(sources) {
   return links;
 }
 
-export function createAtlas(root, { onSelection } = {}) {
+export function createAtlas(root) {
   const canvas = root.querySelector('#supply-globe'),
     detail = root.querySelector('#step-detail');
   const index = root.querySelector('#stage-index'),
@@ -181,7 +181,6 @@ export function createAtlas(root, { onSelection } = {}) {
   }
   function pick(item, focus, moveFocus = false) {
     selected = item;
-    onSelection?.(part.id, item);
     selectionFocus = focus;
     renderDetail();
     root.querySelector('#site-file').scrollTop = 0;
@@ -376,9 +375,8 @@ export function createAtlas(root, { onSelection } = {}) {
   return {
     setPart(id, focusNode) {
       if (part === parts[id]) {
-        const fromStudy = focusNode && sites.some((node) => node.id === focusNode);
-        pick({ kind: 'node', id: fromStudy ? focusNode : part.focusNode }, fromStudy ? true : 'opening');
-        return selected;
+        if (focusNode && sites.some((node) => node.id === focusNode)) pick({ kind: 'node', id: focusNode }, true);
+        return;
       }
       part = parts[id];
       network = part.edgeIds.map((key) => edges[key]);
@@ -394,7 +392,6 @@ export function createAtlas(root, { onSelection } = {}) {
       const fromStudy = focusNode && sites.some((node) => node.id === focusNode);
       pick({ kind: 'node', id: fromStudy ? focusNode : part.focusNode }, fromStudy ? true : 'opening');
       root.dataset.part = id;
-      return selected;
     },
     resize() {
       queueWires();
