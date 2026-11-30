@@ -18,12 +18,12 @@
   <link rel="icon" href="../../site/media/cog.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../../revision/styles.css?v=hero-refinement-20261118-1">
   <link rel="stylesheet" href="../../site/site.css?v=read-part-2-20261122-1">
-  <link rel="stylesheet" href="explorer.css?v=teardown-2">
+  <link rel="stylesheet" href="explorer.css?v=orbit-3">
   <link rel="stylesheet" href="taku-atmosphere.css?v=drift-1">
   <link rel="stylesheet" href="supply-map.css?v=field-1">
   <link rel="stylesheet" href="supply-identity.css?v=orbit-2">
   <link rel="stylesheet" href="cutaways/cutaways.css?v=field-1">
-  <script type="module" src="explorer.js?v=teardown-2"></script>
+  <script type="module" src="explorer.js?v=orbit-3"></script>
 </head>
 <body>
   <a class="skip" href="#supply-title">Skip to component sources</a>
@@ -40,22 +40,20 @@
         <div class="taku-instrument">
           <div class="taku-stage" data-mode="stills" data-view="overview">
             <div class="taku-surface">
-              <picture id="still">
+              <picture id="still" tabindex="-1">
                 <source media="(max-width: 760px) and (orientation: portrait)" srcset="stills/overview-mobile.webp?v=drift-1">
-                <img src="stills/overview.webp?v=drift-1" width="1440" height="702" fetchpriority="high" alt="Dyna Taku on its wheeled base, with both arms and its optical assembly visible.">
+                <img src="stills/overview.webp?v=drift-1" width="1440" height="702" fetchpriority="high" draggable="false" alt="Dyna Taku on its wheeled base, with both arms and its optical assembly visible.">
               </picture>
               <canvas class="robot-canvas" id="taku-canvas" aria-label="Interactive Dyna Taku model" aria-describedby="keyboard-hint" aria-hidden="true"></canvas>
               <div class="robot-callouts" role="group" aria-label="Exploded studies" hidden></div>
               <div class="stage-status" role="status" aria-live="polite"></div>
             </div>
-            <span id="keyboard-hint" class="screen-reader">Press Enter to explore. Use arrow keys to orbit, plus and minus to zoom, and Home to reset. Escape returns to page scrolling. Choose a labeled part to inspect it.</span>
-            <div class="stage-tools" role="group" aria-label="Robot controls" hidden>
-              <button type="button" id="engage-model" aria-controls="taku-canvas" aria-pressed="false">Explore in 3D</button>
-              <span class="orbit-hint" id="orbit-hint"></span>
-              <button type="button" data-zoom="0.8" aria-label="Zoom out">−</button>
+            <span id="keyboard-hint" class="screen-reader">Drag to rotate or use the arrow keys. Use plus and minus to zoom, Home to reset, and Enter to inspect the selected part.</span>
+            <fieldset class="stage-tools" aria-label="Robot controls" hidden disabled>
               <button type="button" data-zoom="1.25" aria-label="Zoom in">+</button>
+              <button type="button" data-zoom="0.8" aria-label="Zoom out">−</button>
               <button type="button" id="reset">Reset</button>
-            </div>
+            </fieldset>
           </div>
           <section id="part-study" class="part-study" aria-label="Selected robot part" hidden><div id="part-study-host"></div></section>
         </div>

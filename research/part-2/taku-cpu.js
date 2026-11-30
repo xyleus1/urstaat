@@ -1,5 +1,5 @@
 import { zoomRange, zoomAvailability } from './taku-composition.js?v=studio-3';
-import { installZoomGestures } from './taku-gestures.js?v=field-1';
+import { installZoomGestures } from './taku-gestures.js?v=orbit-3';
 const views = ['overview', 'side', 'face', 'shoulder', 'elbow', 'wrist', 'claw', 'waist', 'base'];
 const arms = new Set(['shoulder', 'elbow', 'wrist', 'claw']);
 const directions = [
@@ -65,7 +65,6 @@ export async function mountCpu({
   canvas,
   initialView,
   initialSide = 'left',
-  initialEngaged = false,
   previous,
   onViewChange,
   onSettled,
@@ -106,7 +105,6 @@ export async function mountCpu({
   let registration, limits;
   let selected = id,
     selectedSide = side,
-    engaged = initialEngaged,
     visibleAnchors = [];
   const anchorWaiters = new Set();
   const mobileTier = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1100px)').matches;
@@ -115,7 +113,7 @@ export async function mountCpu({
     hoverPoint = null,
     recoverWorker,
     workerTimer;
-  let returnedBuffer, onEmptyPick;
+  let returnedBuffer;
   const pointers = new Map();
   let click,
     previousSpan = 0;
@@ -254,15 +252,13 @@ export async function mountCpu({
     } else if (data.type === 'hover' && data.request === hoverRequest) {
       const over = (data.tag & 31) === partCode(selected, selectedSide);
       canvas.dataset.partHovered = String(over);
-      canvas.style.cursor = data.tag >>> 5 ? 'pointer' : engaged ? 'grab' : '';
+      canvas.style.cursor = data.tag >>> 5 ? 'pointer' : 'grab';
     } else if (data.type === 'pick' && data.request === pickRequest && lastFrame === revision) {
       const code = data.tag & 31 || data.tag >>> 5;
-      const onEmpty = onEmptyPick;
-      onEmptyPick = undefined;
       if (code) {
         selectPart(views[(code - 1) % 9], code > 9 ? 'right' : 'left');
         onPick?.(selected, selectedSide);
-      } else onEmpty?.();
+      }
     }
   }
   function preset() {
@@ -286,17 +282,6 @@ export async function mountCpu({
     selectedSide = arms.has(next) && which === 'right' ? 'right' : 'left';
     revision++;
     invalidate();
-  }
-  function setEngaged(value) {
-    engaged = Boolean(value);
-    canvas.style.touchAction = engaged ? 'none' : 'pan-y pinch-zoom';
-    canvas.style.cursor = engaged ? 'grab' : '';
-    if (!engaged) {
-      for (const id of pointers.keys()) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
-      pointers.clear();
-      click = null;
-      previousSpan = 0;
-    }
   }
   function setView(next, { side: which = 'left', immediate = false } = {}) {
     if (!views.includes(next) || dead) return;
@@ -377,8 +362,7 @@ export async function mountCpu({
   function zoom(factor) {
     if (factor > 0 && Number.isFinite(factor)) adjust(0, 0, factor);
   }
-  function pickAt(clientX, clientY, onEmpty) {
-    onEmptyPick = onEmpty;
+  function pickAt(clientX, clientY) {
     const rect = canvas.getBoundingClientRect(),
       x = (clientX - rect.left) / rect.width,
       y = (clientY - rect.top) / rect.height;
@@ -386,11 +370,12 @@ export async function mountCpu({
     if (worker) worker.postMessage({ type: 'pick', x, y, request });
     else if (raster) messageReceived({ type: 'pick', tag: raster.pick(x, y), request });
   }
-  setEngaged(initialEngaged);
+  canvas.style.touchAction = 'none';
   canvas.addEventListener(
     'pointerdown',
     (e) => {
-      if (!engaged || e.button !== 0) return;
+      if (!ready || e.button !== 0) return;
+      pickRequest++;
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, [e.clientX, e.clientY]);
       click = pointers.size === 1 ? [e.clientX, e.clientY] : null;
@@ -404,7 +389,6 @@ export async function mountCpu({
   canvas.addEventListener(
     'pointermove',
     (e) => {
-      if (!engaged) return;
       const prev = pointers.get(e.pointerId);
       if (!prev) {
         if (e.pointerType === 'mouse' && ready) {
@@ -442,7 +426,8 @@ export async function mountCpu({
     'pointerup',
     (e) => {
       if (!pointers.has(e.pointerId)) return;
-      if (click && pointers.size === 1 && ready) pickAt(e.clientX, e.clientY);
+      if (click && pointers.size === 1 && Math.hypot(e.clientX - click[0], e.clientY - click[1]) < 4)
+        pickAt(e.clientX, e.clientY);
       pointers.delete(e.pointerId);
       click = null;
     },
@@ -462,11 +447,11 @@ export async function mountCpu({
       hoverPoint = null;
       hoverRequest++;
       canvas.dataset.partHovered = 'false';
-      canvas.style.cursor = engaged ? 'grab' : '';
+      canvas.style.removeProperty('cursor');
     },
     { signal },
   );
-  installZoomGestures(canvas, { engaged: () => engaged, hasPointers: () => pointers.size > 0, zoom, signal });
+  installZoomGestures(canvas, { hasPointers: () => pointers.size > 0, zoom, signal });
   canvas.addEventListener(
     'lostpointercapture',
     (event) => {
@@ -480,7 +465,7 @@ export async function mountCpu({
   canvas.addEventListener(
     'keydown',
     (e) => {
-      if (!engaged || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (!ready || e.ctrlKey || e.altKey || e.metaKey) return;
       switch (e.key) {
         case 'ArrowLeft':
           adjust(-0.085, 0);
@@ -608,8 +593,6 @@ export async function mountCpu({
     return {
       setView,
       selectPart,
-      setEngaged,
-      pickAt,
       anchorsReady: () =>
         busy || dirty
           ? new Promise((resolve) => anchorWaiters.add(resolve))
@@ -622,7 +605,6 @@ export async function mountCpu({
         currentView: id,
         selectedId: selected,
         selectedSide,
-        engaged,
         cameraSpace: 'world',
         side,
         camera: [

@@ -5,15 +5,11 @@ import { mountTakuAtmosphere } from './taku-atmosphere.js?v=drift-1';
 
 const stage = document.querySelector('.taku-stage');
 const surface = stage.querySelector('.taku-surface');
-const instrument = stage.closest('.taku-instrument');
 let canvas = document.querySelector('#taku-canvas');
 const still = document.querySelector('#still');
 const image = still.querySelector('img');
 const status = stage.querySelector('.stage-status');
 const tools = stage.querySelector('.stage-tools');
-const engageButton = document.querySelector('#engage-model');
-const orbitHint = document.querySelector('#orbit-hint');
-const touchInput = matchMedia('(pointer: coarse)');
 const zoomButtons = [...tools.querySelectorAll('[data-zoom]')];
 const mobile = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1100px)');
 const normalizeSide = (id, side) => robotParts[id].bilateral && side === 'right' ? 'right' : 'left';
@@ -27,7 +23,7 @@ function linkedView() {
 }
 let [cameraView, cameraSide] = linkedView() || ['overview', 'left'];
 let selectedPart = cameraView, selectedSide = cameraSide, openKey;
-let controller, engaged = false, awaitingOrbit = false, disposed = false;
+let controller, disposed = false;
 let posterAnchors, posterSurfaces, decodedPlate;
 const surfaceIds = ['overview', 'side', 'face', 'shoulder', 'elbow', 'wrist', 'claw', 'waist', 'base'];
 const atmosphere = mountTakuAtmosphere(stage);
@@ -71,27 +67,6 @@ function openStudy(id, side, opener) {
   }
 }
 
-function setEngaged(value) {
-  awaitingOrbit = Boolean(value && stage.dataset.mode === 'loading');
-  engaged = Boolean(value && controller && stage.dataset.mode === 'live');
-  controller?.setEngaged(engaged);
-  stage.dataset.engaged = String(engaged);
-  stage.dataset.awaitingOrbit = String(awaitingOrbit);
-  engageButton.textContent = engaged ? 'Done' : awaitingOrbit ? 'Cancel' : 'Explore in 3D';
-  engageButton.setAttribute('aria-pressed', String(engaged));
-  updateHint();
-}
-function updateHint() {
-  if (orbitHint) orbitHint.textContent = awaitingOrbit ? 'Loading 3D…' : engaged ?
-    (touchInput.matches ? 'Drag to rotate · Pinch to zoom' : 'Drag to rotate · Scroll to zoom') : '';
-}
-touchInput.addEventListener('change', updateHint);
-
-function activate() {
-  setEngaged(true);
-  if (engaged) canvas.focus({ preventScroll: true });
-}
-
 function showStill(id = cameraView, side = cameraSide) {
   const base = 'stills/' + (side === 'right' ? 'right-' : '') + id;
   still.dataset.part = id;
@@ -125,11 +100,14 @@ function useStills() {
   controller = undefined;
   stage.dataset.mode = 'stills';
   delete stage.dataset.settled;
-  setEngaged(false);
+  pendingYaw = pendingPitch = 0;
+  pendingReset = false;
+  pendingZoom.length = 0;
+  tools.disabled = true;
   tools.hidden = true;
   canvas.removeAttribute('tabindex');
   canvas.setAttribute('aria-hidden', 'true');
-  status.textContent = '';
+  status.textContent = '3D unavailable';
   showStill(selectedPart, selectedSide);
 }
 function loadPosterPicking() {
@@ -166,11 +144,62 @@ still.addEventListener('pointermove', event => {
   still.style.cursor = posterHit(event) ? 'pointer' : '';
 });
 still.addEventListener('click', event => {
+  if (stage.dataset.mode !== 'stills') return;
   const hit = posterHit(event);
   if (hit) openStudy(...hit, still);
 });
 
+// The surface survives both initial loading and a slow GPU's handoff to Canvas 2D.
+let loadingDrag, pendingYaw = 0, pendingPitch = 0;
+surface.addEventListener('pointerdown', event => {
+  if (stage.dataset.mode === 'stills' || (event.target !== canvas && !still.contains(event.target))) return;
+  if (!event.isPrimary) {
+    loadingDrag = undefined;
+    return;
+  }
+  if (event.button !== 0) return;
+  loadingDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, hit: posterHit(event), moved: false, bridged: !controller };
+  if (controller) return;
+  if (still.contains(event.target)) still.focus({ preventScroll: true });
+  surface.setPointerCapture(event.pointerId);
+});
+surface.addEventListener('pointermove', event => {
+  if (loadingDrag?.id !== event.pointerId) return;
+  if (!loadingDrag.bridged) {
+    // The live renderer applies this move. Keep its endpoint in case it is replaced.
+    loadingDrag.x = event.clientX;
+    loadingDrag.y = event.clientY;
+    return;
+  }
+  const dx = loadingDrag.x - event.clientX, dy = loadingDrag.y - event.clientY;
+  if (!loadingDrag.moved && Math.hypot(dx, dy) < 5) return;
+  loadingDrag.moved = true;
+  loadingDrag.x = event.clientX;
+  loadingDrag.y = event.clientY;
+  const scale = Math.PI / Math.max(1, surface.clientHeight);
+  if (controller) controller.orbitStep(dx * scale * 2, dy * scale);
+  else {
+    pendingYaw += dx * scale * 2;
+    pendingPitch += dy * scale;
+  }
+});
+surface.addEventListener('pointerup', event => {
+  if (loadingDrag?.id !== event.pointerId) return;
+  const { bridged, moved, hit, x, y } = loadingDrag;
+  loadingDrag = undefined;
+  if (bridged && !moved && hit && Math.hypot(event.clientX - x, event.clientY - y) < 5)
+    openStudy(...hit, controller ? canvas : still);
+});
+surface.addEventListener('lostpointercapture', event => {
+  if (loadingDrag?.id === event.pointerId && (!loadingDrag.bridged || event.target === surface)) loadingDrag = undefined;
+});
+surface.addEventListener('pointercancel', () => { loadingDrag = undefined; });
+
 function setCamera(id, which) {
+  pendingYaw = pendingPitch = 0;
+  pendingReset = false;
+  pendingZoom.length = 0;
+  loadingDrag = undefined;
   cameraView = id;
   cameraSide = which;
   stage.dataset.view = id;
@@ -186,65 +215,64 @@ addEventListener('hashchange', () => {
   inspector.init(...target);
 });
 
-// A completed tap on empty canvas can enter orbit. An inactive drag, including the
-// first drag after Done, belongs to the page. Both physical arms remain inspectable.
-let inactivePress, inputSequence = 0;
-document.addEventListener('pointerdown', event => {
-  inputSequence++;
-  if ((engaged || awaitingOrbit) && !instrument.contains(event.target)) setEngaged(false);
-  inactivePress = !engaged && controller && event.target === canvas && event.isPrimary && event.button === 0 ?
-    { id: event.pointerId, x: event.clientX, y: event.clientY, sequence: inputSequence } : undefined;
-}, true);
-document.addEventListener('pointermove', event => {
-  if (inactivePress?.id === event.pointerId && Math.hypot(event.clientX - inactivePress.x, event.clientY - inactivePress.y) > 7)
-    inactivePress = undefined;
-}, { passive: true });
-document.addEventListener('pointercancel', () => { inactivePress = undefined; });
-document.addEventListener('pointerup', event => {
-  const press = inactivePress;
-  inactivePress = undefined;
-  if (engaged || event.target !== canvas || press?.id !== event.pointerId ||
-      Math.hypot(event.clientX - press.x, event.clientY - press.y) > 7) return;
-  controller?.pickAt(event.clientX, event.clientY, () => {
-    if (inputSequence === press.sequence && !disposed) activate();
-  });
-});
-document.addEventListener('focusin', event => {
-  if ((engaged || awaitingOrbit) && !instrument.contains(event.target)) setEngaged(false);
-});
 document.addEventListener('keydown', event => {
-  inputSequence++;
-  if (event.target === canvas && !engaged && (event.key === 'Enter' || event.key === ' ')) {
+  if (event.key !== 'Escape') return;
+  if (openKey) {
     event.preventDefault();
-    event.stopPropagation();
-    activate();
-  }
-}, true);
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && (engaged || awaitingOrbit || openKey)) {
-    event.preventDefault();
-    if (openKey) inspector.close();
-    setEngaged(false);
+    inspector.close();
+  } else if (event.target === canvas) {
+    canvas.blur();
   }
 });
-tools.addEventListener('click', event => {
-  const b = event.target.closest('button');
-  if (!b) return;
-  if (b === engageButton) {
-    if (engaged || awaitingOrbit) setEngaged(false);
-    else activate();
-    return;
-  }
-  if (!controller || !engaged) return;
-  if (b.id === 'reset') {
+let pendingReset = false;
+const pendingZoom = [];
+function applyCameraButton(button) {
+  if (!button || button.matches(':disabled')) return;
+  if (button.id === 'reset') {
     cameraView = 'overview';
     cameraSide = 'left';
     stage.dataset.view = cameraView;
-    controller.reset();
-    controller.selectPart(selectedPart, selectedSide);
+    pendingYaw = pendingPitch = 0;
+    pendingZoom.length = 0;
+    pendingReset = !controller;
+    controller?.reset();
+    controller?.selectPart(selectedPart, selectedSide);
   } else {
-    controller.zoom(Number(b.dataset.zoom));
+    const factor = Number(button.dataset.zoom);
+    if (controller) controller.zoom(factor);
+    else pendingZoom.push(factor);
   }
+}
+
+// Some touch browsers swallow the first synthesized click after a quick orbit swipe.
+let toolbarTap, handledTouchButton;
+tools.addEventListener('pointerdown', event => {
+  handledTouchButton = undefined;
+  const button = event.target.closest('button');
+  toolbarTap = event.pointerType === 'touch' && event.isPrimary && button
+    ? { id: event.pointerId, button, x: event.clientX, y: event.clientY } : undefined;
+});
+tools.addEventListener('pointermove', event => {
+  if (toolbarTap?.id === event.pointerId && Math.hypot(event.clientX - toolbarTap.x, event.clientY - toolbarTap.y) > 8)
+    toolbarTap = undefined;
+});
+tools.addEventListener('pointercancel', () => { toolbarTap = undefined; });
+tools.addEventListener('pointerup', event => {
+  if (toolbarTap?.id !== event.pointerId) return;
+  const { button, x, y } = toolbarTap;
+  toolbarTap = undefined;
+  if (Math.hypot(event.clientX - x, event.clientY - y) > 8 || !button.contains(document.elementFromPoint(event.clientX, event.clientY))) return;
+  handledTouchButton = button;
+  button.focus({ preventScroll: true });
+  applyCameraButton(button);
+});
+tools.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (event.detail && handledTouchButton === button) {
+    handledTouchButton = undefined;
+    return;
+  }
+  applyCameraButton(button);
 });
 
 function graphicsReady() {
@@ -280,6 +308,11 @@ async function openRenderer(graphics) {
   request?.abort();
   const oldCanvas = canvas;
   const previous = controller?.getState();
+  tools.disabled = !previous;
+  if (previous && loadingDrag && !loadingDrag.bridged && oldCanvas.hasPointerCapture(loadingDrag.id)) {
+    loadingDrag.bridged = true;
+    surface.setPointerCapture(loadingDrag.id);
+  }
   controller?.dispose();
   controller = undefined;
   const hardware = graphics === 'hardware' || graphics === 'unknown';
@@ -353,7 +386,7 @@ async function openRenderer(graphics) {
         return response.arrayBuffer();
       });
       assetData.catch(() => {});
-      const [{ mountTaku }] = await Promise.all([import('./taku-viewer.min.js?v=teardown-2'), assetData]);
+      const [{ mountTaku }] = await Promise.all([import('./taku-viewer.min.js?v=orbit-3'), assetData]);
       if (stale()) return;
       deadline = setTimeout(() => {
         if (!stale()) openRenderer('unavailable');
@@ -369,7 +402,7 @@ async function openRenderer(graphics) {
         },
       });
     } else {
-      const { mountCpu } = await import('./taku-cpu.js?v=teardown-2');
+      const { mountCpu } = await import('./taku-cpu.js?v=orbit-3');
       if (stale()) return;
       next = await mountCpu(callbacks);
     }
@@ -380,6 +413,7 @@ async function openRenderer(graphics) {
     }
     clearTimeout(deadline);
     controller = next;
+    const restoreFocus = document.activeElement === oldCanvas || document.activeElement === still;
     if (previous) {
       oldCanvas.remove();
       fresh.id = 'taku-canvas';
@@ -389,14 +423,20 @@ async function openRenderer(graphics) {
     if (hardware) stage.dataset.graphics = 'hardware';
     stage.dataset.tier = tier;
     stage.dataset.mode = 'live';
-    if (cameraView !== opening || cameraSide !== openingSide) controller.setView(cameraView, { immediate: true, side: cameraSide });
+    if (pendingReset || cameraView !== opening || cameraSide !== openingSide) controller.setView(cameraView, { immediate: true, side: cameraSide });
     else stage.dataset.settled = cameraView;
+    pendingReset = false;
+    for (const factor of pendingZoom) controller.zoom(factor);
+    pendingZoom.length = 0;
     controller.selectPart(selectedPart, selectedSide);
-    const focusWhenReady = awaitingOrbit && document.activeElement === engageButton;
     canvas.removeAttribute('aria-hidden');
     canvas.tabIndex = 0;
-    setEngaged(engaged || awaitingOrbit);
-    if (focusWhenReady) canvas.focus({ preventScroll: true });
+    if (pendingYaw || pendingPitch) {
+      controller.orbitStep(pendingYaw, pendingPitch);
+      pendingYaw = pendingPitch = 0;
+    }
+    if (restoreFocus) canvas.focus({ preventScroll: true });
+    tools.disabled = false;
     status.textContent = '';
     tools.hidden = false;
     performance.mark('taku-interactive');
@@ -418,7 +458,6 @@ async function openRenderer(graphics) {
 
 async function start() {
   stage.dataset.mode = 'loading';
-  setEngaged(false);
   tools.hidden = false;
   status.textContent = 'Loading model';
   const graphics = await graphicsReady();
@@ -430,7 +469,6 @@ addEventListener('pagehide', (event) => {
   disposed = true;
   clearTimeout(deadline);
   request?.abort();
-  touchInput.removeEventListener('change', updateHint);
   callouts.dispose();
   atmosphere.dispose();
   posterSize.disconnect();

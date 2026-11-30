@@ -24,7 +24,7 @@ const pin = (page, id) =>
   ]);
 
 async function assertStationary(page, expected, originalTier, message) {
-  const actual = await pin(page, 'elbow');
+  const actual = await pin(page, 'face');
   const tier = await page.$eval('.taku-stage', (el) => el.dataset.tier);
   if (tier === originalTier) assert.deepEqual(actual, expected, message);
   else {
@@ -38,16 +38,45 @@ async function assertStationary(page, expected, originalTier, message) {
     );
   }
 }
-function press(page, selector, mobile) {
+async function press(page, selector, mobile) {
+  await page.waitForSelector(selector + ':enabled', { visible: true });
   return mobile ? page.tap(selector) : page.click(selector);
 }
+async function surfacePoint(page, id) {
+  const [px, py] = await pin(page, id);
+  const box = await (await page.$(canvas)).boundingBox();
+  const x = box.x + px, y = box.y + py;
+  assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, [x, y]), 'taku-canvas');
+  return [x, y];
+}
+
 async function orbitDrag(page, client, mobile) {
-  const b = await (await page.$(canvas)).boundingBox();
-  if (mobile) return surfaceTouch(client, b, 76, -23);
-  await page.mouse.move(b.x + b.width * 0.51, b.y + b.height * 0.76);
+  const [x, y] = await surfacePoint(page, 'elbow');
+  if (mobile) return surfaceTouch(client, x, y, 62, -27);
+  await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(b.x + b.width * 0.62, b.y + b.height * 0.73, { steps: 8 });
+  await page.mouse.move(x + 72, y - 28, { steps: 8 });
   await page.mouse.up();
+}
+
+async function waitForMovedPin(page, id, original, distance = 3) {
+  await page.waitForFunction(([id, x, y, distance]) => {
+    const pin = document.querySelector('g[data-part="' + id + '"] circle');
+    return Math.hypot(+pin.getAttribute('cx') - x, +pin.getAttribute('cy') - y) > distance;
+  }, {}, [id, ...original, distance]);
+}
+
+async function waitForFaceAt(page, position) {
+  await page.waitForFunction(([x, y]) => {
+    const pin = document.querySelector('g[data-part="face"] circle');
+    // Visible-surface sampling can vary one cell between graphics tiers.
+    const tolerance = Math.ceil(document.querySelector('#taku-canvas').clientWidth / 220) + 2;
+    return Math.abs(+pin.getAttribute('cx') - x) <= tolerance && Math.abs(+pin.getAttribute('cy') - y) <= tolerance;
+  }, {}, position);
+}
+async function resetPose(page, mobile, origin) {
+  await press(page, '#reset', mobile);
+  await waitForFaceAt(page, origin);
 }
 async function headerScroll(page) {
   // End any touch fling before starting the next, separate reader action.
@@ -70,27 +99,12 @@ async function headerScroll(page) {
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await frame(page);
 }
-async function enterWithEmptyTap(page, mobile) {
-  const b = await (await page.$(canvas)).boundingBox();
-  const x = b.x + b.width * 0.09,
-    y = b.y + b.height * 0.81;
-  const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, [x, y]);
-  assert.equal(hit, 'taku-canvas', 'The test presses empty model canvas');
-  if (mobile) await page.touchscreen.tap(x, y);
-  else await page.mouse.click(x, y);
-}
 async function pressSurface(page, id, mobile) {
-  const [px, py] = await pin(page, id),
-    box = await (await page.$(canvas)).boundingBox();
-  const x = box.x + px,
-    y = box.y + py;
-  assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, [x, y]), 'taku-canvas');
+  const [x, y] = await surfacePoint(page, id);
   if (mobile) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
 }
-async function surfaceTouch(client, box, dx, dy) {
-  const x = box.x + box.width * 0.56,
-    y = box.y + box.height * 0.76;
+async function surfaceTouch(client, x, y, dx, dy) {
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
   for (let i = 1; i <= 5; i++)
     await client.send('Input.dispatchTouchEvent', {
@@ -114,13 +128,17 @@ try {
     });
     await page.setViewport({ width, height: mobile ? 844 : 900, isMobile: mobile, hasTouch: mobile });
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    let holdReplacement;
     if (software) {
+      await page.setCacheEnabled(false);
       await page.setRequestInterception(true);
-      page.on('request', (r) =>
-        r.url().includes('gpu-check.js')
-          ? r.respond({ status: 200, contentType: 'text/javascript', body: "self.postMessage('hardware');" })
-          : r.continue(),
-      );
+      page.on('request', (r) => {
+        if (r.url().includes('gpu-check.js')) {
+          return r.respond({ status: 200, contentType: 'text/javascript', body: "self.postMessage('hardware');" });
+        }
+        if (holdReplacement && r.url().includes('taku-cpu.bin.gz')) return holdReplacement(r);
+        return r.continue();
+      });
     }
     const url = live || origin + (mobile ? '/urstaat' : '') + '/research/part-2/';
     await page.goto(url, { waitUntil: 'domcontentloaded' });
@@ -145,92 +163,70 @@ try {
     assert.equal(labels.length, 5);
     assert.equal(new Set(labels.map(([id]) => id)).size, labels.length);
     assert.ok(labels.every(([, text, name]) => !/\bleft\b|\bright\b|\b[LR]\./i.test(text + ' ' + name)));
-    assert.equal(await page.$eval('.taku-stage', (e) => e.dataset.engaged), 'false');
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    const normal = await pin(page, 'elbow');
-    const normalTier = await page.$eval('.taku-stage', (e) => e.dataset.tier);
-    const initialBox = await (await page.$(canvas)).boundingBox();
-    const client = await page.createCDPSession();
-    if (mobile) await surfaceTouch(client, initialBox, 0, -105);
-    else {
-      await page.mouse.move(initialBox.x + 22, initialBox.y + 65);
-      await page.mouse.wheel({ deltaY: 180 });
-    }
-    await page.waitForFunction(() => scrollY > 18);
-    assert.equal(
-      await page.$eval('.taku-stage', (e) => e.dataset.engaged),
-      'false',
-      'Page scrolling stays native',
+    const tools = await page.$$eval('.stage-tools button', (buttons) =>
+      buttons.map((button) => ({ label: button.textContent.trim(), visible: !!button.offsetHeight })),
     );
-    await headerScroll(page);
+    assert.deepEqual(tools.map((t) => t.label), ['+', '−', 'Reset']);
+    assert.ok(tools.every((t) => t.visible));
+    assert.equal(await page.$('#engage-model'), null);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const size = () => page.$eval(canvas, (c) => [c.width, c.height]);
+    const normal = await pin(page, 'elbow');
+    const normalFace = await pin(page, 'face');
+    const client = await page.createCDPSession();
+    if (!mobile) {
+      const box = await (await page.$(canvas)).boundingBox();
+      await page.mouse.move(box.x + 22, box.y + 65);
+      await page.mouse.wheel({ deltaY: 180 });
+      await page.waitForFunction(() => scrollY > 18);
+      await headerScroll(page);
+    }
+    // Start on a pickable joint with no prior tap, click, keyboard focus or toolbar input.
+    const scrollBeforeDrag = await page.evaluate(() => scrollY);
+    const originalSize = await size();
+    const originalTier = await page.$eval('.taku-stage', (el) => el.dataset.tier);
+    await orbitDrag(page, client, mobile);
+    const sampleCell = Math.ceil(Math.max(...originalSize) / 220);
+    await waitForMovedPin(page, 'elbow', normal, sampleCell + 2);
+    assert.equal(await page.evaluate(() => scrollY), scrollBeforeDrag, 'Dragging the robot rotates in place');
+    assert.equal(await page.$eval('#part-study', (el) => el.hidden), true, 'Dragging a joint does not open it');
+    const rotatedTier = await page.$eval('.taku-stage', (el) => el.dataset.tier);
+    if (rotatedTier === originalTier) {
+      assert.deepEqual(await size(), originalSize, 'Rotating preserves render resolution');
+    } else {
+      assert.equal(rotatedTier, 'cpu', 'A slow graphics driver handed off to the software renderer');
+    }
+    await resetPose(page, mobile, normalFace);
+    const resetFace = await pin(page, 'face');
+    const resetTier = await page.$eval('.taku-stage', (e) => e.dataset.tier);
     await press(page, callout('face'), mobile);
     await page.waitForSelector('#part-study-host[data-part="face"]');
     await page.waitForSelector('.study-piece');
     assert.equal(await page.$$('.study-piece').then((a) => a.length), 6);
     assert.equal(await page.$eval('#supply-map', (map) => map.dataset.part), 'overview');
-    await assertStationary(page, normal, normalTier, 'Inspecting a component preserves the camera');
+    await assertStationary(page, resetFace, resetTier, 'Inspecting a component preserves the camera');
     await press(page, '.study-close', mobile);
     await press(page, '[data-atlas-part="wrist"]', mobile);
     await page.waitForSelector('#supply-map[data-part="wrist"]');
     assert.equal(await page.$eval('.taku-stage', (stage) => stage.dataset.part), 'wrist');
-    await assertStationary(page, normal, normalTier, 'Atlas tabs preserve the orbit');
+    await assertStationary(page, resetFace, resetTier, 'Atlas tabs preserve the orbit');
     await headerScroll(page);
+    const arm = await page.$eval(callout('elbow'), (el) => el.dataset.side);
     await pressSurface(page, 'elbow', mobile);
-    await page.waitForSelector('#part-study-host[data-part="elbow"][data-side="left"]');
-    assert.equal(
-      await page.$eval('.taku-stage', (e) => e.dataset.engaged),
-      'false',
-      'Tapping a physical part opens its study without capturing page gestures',
-    );
+    await page.waitForSelector('#part-study-host[data-part="elbow"][data-side="' + arm + '"]');
     await press(page, '.study-close', mobile);
     await headerScroll(page);
-    await press(page, '#engage-model', mobile);
-    await page.waitForSelector('[data-engaged="true"] [data-zoom="1.25"]', { visible: true });
-    assert.equal(await page.$eval('#engage-model', (b) => b.textContent), 'Done');
-    assert.match(await page.$eval('#orbit-hint', (h) => h.textContent), /Drag to rotate/);
-    await press(page, '#engage-model', mobile);
-    await page.waitForSelector('[data-engaged="false"]');
-    assert.equal(await page.$eval('[data-zoom]', (b) => b.getClientRects().length), 0);
-    await orbitDrag(page, client, mobile);
-    await wait(160);
-    assert.equal(
-      await page.$eval('.taku-stage', (e) => e.dataset.engaged),
-      'false',
-      'Done leaves the next drag in page mode',
-    );
-    await assertStationary(page, normal, normalTier, 'An inactive drag does not move the camera');
-    await headerScroll(page);
-    await enterWithEmptyTap(page, mobile);
-    await page.waitForSelector('[data-engaged="true"]');
-    const size = () => page.$eval(canvas, (c) => [c.width, c.height]);
-    const originalSize = await size();
-    const originalPin = await pin(page, 'elbow');
-    await orbitDrag(page, client, mobile);
-    await page.waitForFunction(
-      ([px, py]) => {
-        const pin = document.querySelector('g[data-part="elbow"] circle');
-        return +pin.getAttribute('cx') !== px || +pin.getAttribute('cy') !== py;
-      },
-      {},
-      originalPin,
-    );
-    assert.deepEqual(await size(), originalSize, 'Rotating preserves render resolution');
-    await press(page, '#engage-model', mobile);
-    await page.focus(canvas);
-    await page.keyboard.press('Enter');
-    await page.waitForSelector('[data-engaged="true"]');
-    await press(page, '#reset', mobile);
-    await frame(page);
-    const faceBeforeZoom = await pin(page, 'face');
     await press(page, '[data-zoom="1.25"]', mobile);
-    await page.waitForFunction(
-      ([x, y]) => {
-        const pin = document.querySelector('g[data-part="face"] circle');
-        return x !== +pin.getAttribute('cx') || y !== +pin.getAttribute('cy');
-      },
-      {},
-      faceBeforeZoom,
-    );
+    await waitForMovedPin(page, 'face', normalFace);
+    const enlargedFace = await pin(page, 'face');
+    await press(page, '[data-zoom="0.8"]', mobile);
+    await waitForMovedPin(page, 'face', enlargedFace);
+    await resetPose(page, mobile, normalFace);
+    await page.focus(canvas);
+    const beforeKeyOrbit = await pin(page, 'elbow');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await waitForMovedPin(page, 'elbow', beforeKeyOrbit);
     await page.focus(canvas);
     for (let i = 0; i < 20; i++) await page.keyboard.press('+');
     await page.waitForSelector('[data-zoom="1.25"]:disabled');
@@ -259,8 +255,15 @@ try {
       }
     }
     await page.waitForSelector('[data-zoom="0.8"]:disabled');
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('[data-engaged="false"]');
+    // Native page scroll also remains available immediately outside the 3D surface.
+    await headerScroll(page);
+    if (mobile) await surfaceTouch(client, 16, 105, 0, -80);
+    else {
+      await page.mouse.move(12, 100);
+      await page.mouse.wheel({ deltaY: 150 });
+    }
+    await page.waitForFunction(() => scrollY > 18);
+    await headerScroll(page);
     await page.evaluate(() => {
       location.hash = 'right-elbow';
     });
@@ -275,17 +278,26 @@ try {
       width === 390 &&
       (await page.$eval('.taku-stage', (el) => el.dataset.tier === 'mobile'))
     ) {
+      const replacement = new Promise((resolve) => { holdReplacement = resolve; });
       await page.$eval(canvas, (el) =>
         el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(),
       );
-      await page.waitForSelector('[data-mode="live"][data-tier="cpu"][data-part="elbow"][data-side="right"]');
-      await page.waitForSelector(callout('elbow') + '[data-side="right"]');
+      const request = await replacement;
+      await press(page, '#reset', mobile);
+      await press(page, '[data-zoom="1.25"]', mobile);
+      await request.continue();
+      await page.waitForSelector('[data-mode="live"][data-tier="cpu"][data-view="overview"]');
+      await waitForFaceAt(page, enlargedFace);
+      await resetPose(page, mobile, normalFace);
+      const afterRecovery = await pin(page, 'elbow');
+      await orbitDrag(page, client, mobile);
+      await waitForMovedPin(page, 'elbow', afterRecovery);
     }
     assert.deepEqual(errors, []);
     await page.close();
     console.log(
       width +
-        'px: mode toggle, native scroll, orbit, zoom, unsided labels, surface picking and deep links passed',
+        'px: direct orbit on the first drag, native page scrolling, zoom, reset, surface picking and deep links passed',
     );
   }
 
@@ -308,26 +320,24 @@ try {
   await page.goto(live || origin + '/research/part-2/', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector(callout('face'));
   assert.equal(await page.$eval('.taku-stage', (e) => e.dataset.mode), 'loading');
-  await page.click('#engage-model');
-  await page.waitForSelector('[data-mode="loading"][data-awaiting-orbit="true"]');
-  assert.equal(await page.$eval('#engage-model', (b) => b.textContent), 'Cancel');
+  assert.equal(await page.$('#engage-model'), null);
+  assert.equal(await page.$$eval('.stage-tools button:disabled', (buttons) => buttons.length), 3);
+  const posterBox = await (await page.$('#still')).boundingBox();
+  const [posterX, posterY] = await pin(page, 'elbow');
+  await page.mouse.move(posterBox.x + posterX, posterBox.y + posterY);
+  await page.mouse.down();
+  await page.mouse.move(posterBox.x + posterX + 145, posterBox.y + posterY - 52, { steps: 8 });
+  await page.mouse.up();
+  assert.equal(await page.$eval('#part-study', (el) => el.hidden), true);
   await (await blockedModel).continue();
-  await page.waitForSelector('[data-mode="live"][data-engaged="true"]');
-  assert.equal(
-    await page.$eval('#engage-model', (b) => b.textContent),
-    'Done',
-    'A queued request enters 3D when its first frame arrives',
-  );
-  await page.click('#engage-model');
-  blockedModel = new Promise((resolve) => {
-    hold = resolve;
-  });
+  await page.waitForSelector(active);
+  await frame(page);
+  const loadedPin = await pin(page, 'elbow');
+  await page.click('#reset');
+  await waitForMovedPin(page, 'elbow', loadedPin);
+  blockedModel = new Promise((resolve) => { hold = resolve; });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector(callout('face'));
-  await page.click('#engage-model');
-  await page.waitForSelector('[data-awaiting-orbit="true"]');
-  await page.click('#engage-model');
-  await page.waitForSelector('[data-awaiting-orbit="false"]');
   await page.click(callout('face'));
   await page.waitForSelector('#part-study-host[data-part="face"] .study-piece');
   await page.click('.study-close');

@@ -70,7 +70,6 @@ export async function mountTaku({
   mobile = false,
   initialView = 'overview',
   initialSide = 'left',
-  initialEngaged = false,
   previous,
   lighting = 'auto',
   antialiasing = 'auto',
@@ -149,8 +148,6 @@ export async function mountTaku({
     blockedFrames = 0;
   let hoverFrame = 0,
     hoverPoint;
-
-  setEngaged(initialEngaged);
 
   function invalidate() {
     if (canRender && !dead && !frame && onscreen && !document.hidden) frame = requestAnimationFrame(draw);
@@ -279,15 +276,6 @@ export async function mountTaku({
     activePart.value = partCode(selected, selectedSide);
     invalidate();
   }
-  function setEngaged(value) {
-    controls.enabled = Boolean(value);
-    if (!controls.enabled) {
-      down = null;
-      activePointers.clear();
-    }
-    canvas.style.touchAction = value ? 'none' : 'pan-y pinch-zoom';
-    canvas.style.cursor = value ? 'grab' : '';
-  }
   function setView(name, { immediate = false, side: nextSide = 'left' } = {}) {
     if (dead || !Object.hasOwn(shots, name)) return;
     shotRevision++;
@@ -394,12 +382,9 @@ export async function mountTaku({
     if (info) return info;
     return null;
   }
-  function pickAt(clientX, clientY, onEmpty) {
+  function pickAt(clientX, clientY) {
     const hit = pick({ clientX, clientY });
-    if (!hit) {
-      onEmpty?.();
-      return;
-    }
+    if (!hit) return;
     selectPart(hit.id, hit.side);
     onPick?.(selected, selectedSide);
   }
@@ -487,7 +472,6 @@ export async function mountTaku({
     freeGround = ground(scene, bounds);
     controls.addEventListener('change', invalidate);
     installZoomGestures(canvas, {
-      engaged: () => controls.enabled,
       hasPointers: () => activePointers.size > 0,
       zoom,
       signal,
@@ -510,7 +494,6 @@ export async function mountTaku({
     canvas.addEventListener(
       'pointerdown',
       (event) => {
-        if (!controls.enabled) return;
         activePointers.add(event.pointerId);
         if (activePointers.size === 1 && event.button === 0)
           down = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -524,7 +507,6 @@ export async function mountTaku({
     canvas.addEventListener(
       'pointermove',
       (event) => {
-        if (!controls.enabled) return;
         if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) {
           down = null;
           interrupt();
@@ -552,7 +534,7 @@ export async function mountTaku({
       () => {
         hoverPoint = null;
         canvas.dataset.partHovered = 'false';
-        canvas.style.cursor = controls.enabled ? 'grab' : '';
+        canvas.style.removeProperty('cursor');
       },
       { signal },
     );
@@ -565,24 +547,22 @@ export async function mountTaku({
           !activePointers.size &&
           Math.hypot(event.clientX - down.x, event.clientY - down.y) <= 5
         ) {
-          if (controls.enabled) pickAt(event.clientX, event.clientY);
+          pickAt(event.clientX, event.clientY);
         }
         down = null;
       },
       { signal },
     );
-    canvas.addEventListener(
-      'pointercancel',
-      (event) => {
-        activePointers.delete(event.pointerId);
-        down = null;
-      },
-      { signal },
-    );
+    const endPointer = (event) => {
+      activePointers.delete(event.pointerId);
+      if (down?.id === event.pointerId) down = null;
+    };
+    canvas.addEventListener('pointercancel', endPointer, { signal });
+    canvas.addEventListener('lostpointercapture', endPointer, { signal });
     canvas.addEventListener(
       'keydown',
       (event) => {
-        if (!controls.enabled || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
         switch (event.key) {
           case 'Enter':
           case ' ':
@@ -632,8 +612,6 @@ export async function mountTaku({
     const controller = {
       setView,
       selectPart,
-      setEngaged,
-      pickAt,
       anchorsReady,
       async readStudyMask() {
         await anchorsReady();
@@ -649,7 +627,6 @@ export async function mountTaku({
         cameraSpace: 'world',
         selectedId: selected,
         selectedSide,
-        engaged: controls.enabled,
         side,
         transitioning: !!transition,
         renderedFrames,
