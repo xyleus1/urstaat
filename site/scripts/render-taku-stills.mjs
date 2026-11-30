@@ -48,7 +48,7 @@ try {
         status: 200, contentType: 'text/javascript',
         body: `
           import { mountTaku } from './taku-viewer.min.js?v=field-1';
-          import { mountTakuAtmosphere } from './taku-atmosphere.js?v=field-1';
+          import { mountTakuAtmosphere } from './taku-atmosphere.js?v=drift-1';
           const stage = document.querySelector('.taku-stage');
           const atmosphere = mountTakuAtmosphere(stage);
           let nextAnchors;
