@@ -1,16 +1,19 @@
-import { createInspector } from './part-inspector.js?v=field-1';
+import { createInspector } from './part-inspector.js?v=teardown-2';
 import { robotParts } from './robot-parts.js?v=inline-1';
-import { mountCallouts } from './robot-callouts.js?v=field-1';
-import { mountTakuAtmosphere } from './taku-atmosphere.js?v=field-1';
+import { mountCallouts } from './robot-callouts.js?v=teardown-2';
+import { mountTakuAtmosphere } from './taku-atmosphere.js?v=drift-1';
 
 const stage = document.querySelector('.taku-stage');
 const surface = stage.querySelector('.taku-surface');
+const instrument = stage.closest('.taku-instrument');
 let canvas = document.querySelector('#taku-canvas');
 const still = document.querySelector('#still');
 const image = still.querySelector('img');
 const status = stage.querySelector('.stage-status');
 const tools = stage.querySelector('.stage-tools');
 const engageButton = document.querySelector('#engage-model');
+const orbitHint = document.querySelector('#orbit-hint');
+const touchInput = matchMedia('(pointer: coarse)');
 const zoomButtons = [...tools.querySelectorAll('[data-zoom]')];
 const mobile = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1100px)');
 const normalizeSide = (id, side) => robotParts[id].bilateral && side === 'right' ? 'right' : 'left';
@@ -24,7 +27,7 @@ function linkedView() {
 }
 let [cameraView, cameraSide] = linkedView() || ['overview', 'left'];
 let selectedPart = cameraView, selectedSide = cameraSide, openKey;
-let controller, engaged = false, disposed = false;
+let controller, engaged = false, awaitingOrbit = false, disposed = false;
 let posterAnchors, posterSurfaces, decodedPlate;
 const surfaceIds = ['overview', 'side', 'face', 'shoulder', 'elbow', 'wrist', 'claw', 'waist', 'base'];
 const atmosphere = mountTakuAtmosphere(stage);
@@ -52,13 +55,12 @@ function mark(id, side) {
 function openStudy(id, side, opener) {
   if (!Object.hasOwn(robotParts, id)) return;
   const which = normalizeSide(id, side);
-  const studyKey = id + '-' + which;
-  if (openKey === studyKey && opener?.matches('[data-callout]')) {
+  if (openKey === id && opener?.matches('[data-callout]')) {
     inspector.close();
     return;
   }
   inspector.open(id, which, opener || canvas);
-  openKey = studyKey;
+  openKey = id;
   mark(id, which);
   if (matchMedia('(max-width: 1039px)').matches) {
     const box = document.querySelector('#part-study').getBoundingClientRect();
@@ -70,12 +72,21 @@ function openStudy(id, side, opener) {
 }
 
 function setEngaged(value) {
+  awaitingOrbit = Boolean(value && stage.dataset.mode === 'loading');
   engaged = Boolean(value && controller && stage.dataset.mode === 'live');
   controller?.setEngaged(engaged);
   stage.dataset.engaged = String(engaged);
-  engageButton.textContent = engaged ? 'Done' : 'Explore in 3D';
+  stage.dataset.awaitingOrbit = String(awaitingOrbit);
+  engageButton.textContent = engaged ? 'Done' : awaitingOrbit ? 'Cancel' : 'Explore in 3D';
   engageButton.setAttribute('aria-pressed', String(engaged));
+  updateHint();
 }
+function updateHint() {
+  if (orbitHint) orbitHint.textContent = awaitingOrbit ? 'Loading 3D…' : engaged ?
+    (touchInput.matches ? 'Drag to rotate · Pinch to zoom' : 'Drag to rotate · Scroll to zoom') : '';
+}
+touchInput.addEventListener('change', updateHint);
+
 function activate() {
   setEngaged(true);
   if (engaged) canvas.focus({ preventScroll: true });
@@ -85,9 +96,9 @@ function showStill(id = cameraView, side = cameraSide) {
   const base = 'stills/' + (side === 'right' ? 'right-' : '') + id;
   still.dataset.part = id;
   still.dataset.side = side;
-  still.querySelector('source').srcset = base + '-mobile.webp?v=field-1';
-  image.src = base + '.webp?v=field-1';
-  image.alt = 'Dyna Taku, ' + (robotParts[id].bilateral ? side + ' ' : '') + robotParts[id].label.toLowerCase() + ' view.';
+  still.querySelector('source').srcset = base + '-mobile.webp?v=drift-1';
+  image.src = base + '.webp?v=drift-1';
+  image.alt = 'Dyna Taku, ' + robotParts[id].label.toLowerCase() + ' view.';
   if (stage.dataset.mode !== 'live' && image.complete) updatePosterLinks();
 }
 function posterGeometry() {
@@ -175,33 +186,34 @@ addEventListener('hashchange', () => {
   inspector.init(...target);
 });
 
-// An ordinary touch swipe belongs to the page. An inactive mouse press may start a drag immediately.
-let inactiveTouch;
-surface.addEventListener('pointerdown', event => {
-  if (event.target !== canvas || !controller || engaged || event.button !== 0) return;
-  if (event.pointerType === 'mouse') activate();
-  else if (!event.isPrimary || inactiveTouch) inactiveTouch = null;
-  else inactiveTouch = { id: event.pointerId, x: event.clientX, y: event.clientY };
-}, true);
-surface.addEventListener('pointermove', event => {
-  if (inactiveTouch?.id === event.pointerId && Math.hypot(event.clientX - inactiveTouch.x, event.clientY - inactiveTouch.y) > 7)
-    inactiveTouch = null;
-});
-surface.addEventListener('pointercancel', () => { inactiveTouch = null; });
-surface.addEventListener('pointerup', event => {
-  if (!engaged && event.target === canvas && inactiveTouch?.id === event.pointerId) {
-    activate();
-    controller?.pickAt(event.clientX, event.clientY);
-  }
-  inactiveTouch = null;
-});
+// A completed tap on empty canvas can enter orbit. An inactive drag, including the
+// first drag after Done, belongs to the page. Both physical arms remain inspectable.
+let inactivePress, inputSequence = 0;
 document.addEventListener('pointerdown', event => {
-  if (engaged && !stage.contains(event.target)) setEngaged(false);
+  inputSequence++;
+  if ((engaged || awaitingOrbit) && !instrument.contains(event.target)) setEngaged(false);
+  inactivePress = !engaged && controller && event.target === canvas && event.isPrimary && event.button === 0 ?
+    { id: event.pointerId, x: event.clientX, y: event.clientY, sequence: inputSequence } : undefined;
 }, true);
+document.addEventListener('pointermove', event => {
+  if (inactivePress?.id === event.pointerId && Math.hypot(event.clientX - inactivePress.x, event.clientY - inactivePress.y) > 7)
+    inactivePress = undefined;
+}, { passive: true });
+document.addEventListener('pointercancel', () => { inactivePress = undefined; });
+document.addEventListener('pointerup', event => {
+  const press = inactivePress;
+  inactivePress = undefined;
+  if (engaged || event.target !== canvas || press?.id !== event.pointerId ||
+      Math.hypot(event.clientX - press.x, event.clientY - press.y) > 7) return;
+  controller?.pickAt(event.clientX, event.clientY, () => {
+    if (inputSequence === press.sequence && !disposed) activate();
+  });
+});
 document.addEventListener('focusin', event => {
-  if (engaged && !stage.contains(event.target)) setEngaged(false);
+  if ((engaged || awaitingOrbit) && !instrument.contains(event.target)) setEngaged(false);
 });
 document.addEventListener('keydown', event => {
+  inputSequence++;
   if (event.target === canvas && !engaged && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault();
     event.stopPropagation();
@@ -209,7 +221,7 @@ document.addEventListener('keydown', event => {
   }
 }, true);
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && (engaged || openKey)) {
+  if (event.key === 'Escape' && (engaged || awaitingOrbit || openKey)) {
     event.preventDefault();
     if (openKey) inspector.close();
     setEngaged(false);
@@ -217,18 +229,20 @@ document.addEventListener('keydown', event => {
 });
 tools.addEventListener('click', event => {
   const b = event.target.closest('button');
-  if (!controller || !b) return;
+  if (!b) return;
   if (b === engageButton) {
-    if (engaged) setEngaged(false);
+    if (engaged || awaitingOrbit) setEngaged(false);
     else activate();
-  } else if (b.id === 'reset') {
+    return;
+  }
+  if (!controller || !engaged) return;
+  if (b.id === 'reset') {
     cameraView = 'overview';
     cameraSide = 'left';
     stage.dataset.view = cameraView;
     controller.reset();
     controller.selectPart(selectedPart, selectedSide);
   } else {
-    activate();
     controller.zoom(Number(b.dataset.zoom));
   }
 });
@@ -339,7 +353,7 @@ async function openRenderer(graphics) {
         return response.arrayBuffer();
       });
       assetData.catch(() => {});
-      const [{ mountTaku }] = await Promise.all([import('./taku-viewer.min.js?v=field-1'), assetData]);
+      const [{ mountTaku }] = await Promise.all([import('./taku-viewer.min.js?v=teardown-2'), assetData]);
       if (stale()) return;
       deadline = setTimeout(() => {
         if (!stale()) openRenderer('unavailable');
@@ -355,7 +369,7 @@ async function openRenderer(graphics) {
         },
       });
     } else {
-      const { mountCpu } = await import('./taku-cpu.js?v=field-2');
+      const { mountCpu } = await import('./taku-cpu.js?v=teardown-2');
       if (stale()) return;
       next = await mountCpu(callbacks);
     }
@@ -378,11 +392,13 @@ async function openRenderer(graphics) {
     if (cameraView !== opening || cameraSide !== openingSide) controller.setView(cameraView, { immediate: true, side: cameraSide });
     else stage.dataset.settled = cameraView;
     controller.selectPart(selectedPart, selectedSide);
-    setEngaged(engaged);
-    status.textContent = '';
-    tools.hidden = false;
+    const focusWhenReady = awaitingOrbit && document.activeElement === engageButton;
     canvas.removeAttribute('aria-hidden');
     canvas.tabIndex = 0;
+    setEngaged(engaged || awaitingOrbit);
+    if (focusWhenReady) canvas.focus({ preventScroll: true });
+    status.textContent = '';
+    tools.hidden = false;
     performance.mark('taku-interactive');
   } catch (error) {
     if (stale()) return;
@@ -402,6 +418,8 @@ async function openRenderer(graphics) {
 
 async function start() {
   stage.dataset.mode = 'loading';
+  setEngaged(false);
+  tools.hidden = false;
   status.textContent = 'Loading model';
   const graphics = await graphicsReady();
   if (!disposed) await openRenderer(graphics);
@@ -412,6 +430,7 @@ addEventListener('pagehide', (event) => {
   disposed = true;
   clearTimeout(deadline);
   request?.abort();
+  touchInput.removeEventListener('change', updateHint);
   callouts.dispose();
   atmosphere.dispose();
   posterSize.disconnect();

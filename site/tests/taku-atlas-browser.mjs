@@ -199,7 +199,9 @@ try {
     for (const id of ['side', 'claw', 'waist', 'base']) {
       await page.click('[data-atlas-part="' + id + '"]');
       await page.waitForSelector('#supply-map[data-part="' + id + '"]');
-      await page.click('#engage-model');
+      if (await page.$eval('#engage-model', (el) => el.getAttribute('aria-pressed') !== 'true'))
+        await page.click('#engage-model');
+      await page.focus('#taku-canvas');
       await page.keyboard.press('Enter');
       await page.waitForSelector('#part-study:not([hidden]) #part-study-host[data-part="' + id + '"]');
       assert.equal(await page.$('.study-piece, .cutaway-canvas'), null);

@@ -19,10 +19,7 @@ function sideOf(id, side) {
 export function mountInlineStudy(host, id, side, { onTrace, onClose, allow3D = true } = {}) {
   const part = robotParts[id];
   const study = studyCatalog[part.study];
-  const sided = part.bilateral
-    ? side[0].toUpperCase() + side.slice(1) + ' ' + part.label.toLowerCase()
-    : part.label;
-  const heading = element('h3', 'study-title', sided);
+  const heading = element('h3', 'study-title', part.label);
   heading.tabIndex = -1;
   const header = element('div', 'study-head');
   const close = button('study-close', '×');
@@ -102,7 +99,7 @@ export function mountInlineStudy(host, id, side, { onTrace, onClose, allow3D = t
   const ready = (async () => {
     if (!study) return false;
     try {
-      const { mountTakuCutaway } = await import('../../hero/taku-cutaways.js?v=inline-1');
+      const { mountTakuCutaway } = await import('../../hero/taku-cutaways.js?v=drift-1');
       if (dead) return false;
       renderer = mountTakuCutaway(viewport, {
         part: part.study,

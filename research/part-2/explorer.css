@@ -83,8 +83,8 @@ body { font-family: Geist, Arial, sans-serif; }
 #part-study { z-index: 4; position: relative; justify-self: end; align-self: center; margin: 12px var(--viewer-inset) 12px 0; width: clamp(290px, 24%, 362px); }
 #part-study[hidden], .robot-callouts[hidden], .stage-tools[hidden] { display: none; }
 .stage-status, .stage-tools { position: absolute; z-index: 3; bottom: 10px; color: var(--bright); font-size: 12px; }
-.stage-status { left: var(--viewer-inset); padding: 5px 10px; pointer-events: none; }
-.stage-status:empty { display: none; }
+.stage-status { right: var(--viewer-inset); padding: 5px 10px; pointer-events: none; }
+.stage-status:empty, .taku-stage[data-awaiting-orbit="true"] .stage-status { display: none; }
 .stage-tools {
   left: var(--viewer-inset); display: flex; align-items: center;
   border: 1px solid #444848; background: #131718;
@@ -94,6 +94,11 @@ body { font-family: Geist, Arial, sans-serif; }
   border-inline-start: 1px solid #444848; background: none; color: inherit; font: inherit; cursor: pointer;
 }
 .stage-tools button:first-child { border-inline-start: 0; min-width: 92px; }
+.stage-tools button, .robot-callout { touch-action: manipulation; }
+.taku-stage:not([data-engaged="true"]) .stage-tools :is([data-zoom], #reset) { display: none; }
+.taku-stage[data-engaged="true"] #engage-model { color: #101415; background: #e3e5e1; min-width: 54px; }
+.orbit-hint { color: #c0c6c3; padding: 0 11px; line-height: 1.35; }
+.orbit-hint:empty { display: none; }
 .stage-tools [data-zoom] { font-size: 18px; }
 .stage-tools button:hover { background: #262a2b; }
 .stage-tools button:disabled { opacity: .42; cursor: default; }
@@ -127,6 +132,7 @@ body { font-family: Geist, Arial, sans-serif; }
   .stage-tools { position: static; width: 100%; justify-content: flex-end; border: 0; border-bottom: 1px solid var(--line); background: var(--paper); }
   .stage-tools button { min-height: 44px; }
   .stage-tools button:first-child { margin-right: auto; }
+  .orbit-hint { flex: 1; padding-inline: 8px; font-size: 11px; }
 }
 @media (max-width: 760px) and (orientation: portrait) {
   .taku-surface { aspect-ratio: .86; }
