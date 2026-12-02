@@ -36,24 +36,14 @@ main:focus { outline: none; }
 }
 .chapter-features > a[href] { display: block; min-width: 0; padding: 0; text-decoration: none; }
 .chapter-plate { position: relative; display: block; width: 100%; aspect-ratio: 2 / 1; overflow: hidden; background: #101715; }
-.eye-shell, .eye-shell img, .eye-cutaway { display: block; width: 100%; height: 100%; object-fit: cover; }
-.eye-shell img { transform: scale(1.8); transform-origin: 53% 55%; }
-.eye-cutaway { position: absolute; inset: 0; clip-path: inset(0 100% 0 0); }
-.bauxite-trace { fill: none; stroke: currentColor; color: var(--accent); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.chapter-plate img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.chapter-plate .specimen-plane { position: absolute; inset: 0; opacity: 0; transition: opacity 100ms linear; }
+@media (prefers-reduced-motion: reduce) {
+  .chapter-plate .specimen-plane { display: none; }
+}
 .chapter-caption { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; color: var(--bright); font-size: 18px; line-height: 1.4; }
 .chapter-caption small { color: var(--muted); font-size: 13px; }
 .chapter-caption::after { content: ""; align-self: center; margin-left: auto; width: 16px; height: 16px; background: url(media/arrow-up-right.svg) center / contain no-repeat; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .eye-cutaway { transition: clip-path 650ms cubic-bezier(.35, 0, .2, 1); }
-  .bauxite-trace { transition: stroke-dashoffset 850ms ease-in-out; }
-  .chapter-features a:is(:hover, :focus-visible) .eye-cutaway { clip-path: inset(0); }
-  .chapter-features a:is(:hover, :focus-visible) .bauxite-trace { stroke-dashoffset: 0; }
-}
-@media (hover: none), (prefers-reduced-motion: reduce) {
-  .eye-shell { width: 30%; overflow: hidden; }
-  .eye-shell img { transform: none; }
-  .eye-cutaway { left: 30%; width: 70%; clip-path: none; }
-}
 .chapter-bar { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 72px; padding-block: 16px; border-block: 1px solid var(--line); }
 .chapter-bar .chapter-title { color: var(--bright); font-size: clamp(18px, 2vw, 24px); line-height: 1.25; letter-spacing: -.025em; }
 .chapter-bar nav { gap: clamp(16px, 2.8vw, 40px); font-size: 14px; }

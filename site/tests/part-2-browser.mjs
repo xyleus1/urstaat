@@ -7,10 +7,12 @@ let browser;
 try {
   browser = await puppeteer.launch({ headless: true });
   const page = await browser.newPage();
+  const specimenRequests = [];
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.setRequestInterception(true);
   page.on('request', request => {
     const url = new URL(request.url());
+    if (url.pathname.includes('/media/specimens/')) specimenRequests.push(url.pathname);
     if (url.origin !== origin || url.pathname.includes('/hero/mount.js')) request.abort();
     else request.continue();
   });
@@ -22,6 +24,33 @@ try {
     assert.equal(page.url(), url);
   };
   const label = selector => page.$eval(selector, node => node.textContent.trim());
+  const checkSpecimens = async () => {
+    const plates = await page.$$('.chapter-plate');
+    for (const plate of plates) {
+      await plate.hover();
+      await plate.$eval('img', poster => poster.decode());
+      assert.equal((await plate.$$('img')).length, 1);
+    }
+    assert.equal(specimenRequests.length, 2);
+    assert.ok(specimenRequests.every(path => /-middle-\d+\.webp$/.test(path)));
+
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+    const inspections = [
+      [['optics-near', 0.14, 0.70], ['optics-far', 0.86, 0.22]],
+      [['relief-left', 0.52, 0.22], ['relief-right', 0.53, 0.75]],
+    ];
+    for (const [index, states] of inspections.entries()) {
+      const plate = plates[index];
+      const box = await plate.boundingBox();
+      for (const [state, x, y] of states) {
+        await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+        await page.waitForFunction((target, name) => [...target.querySelectorAll('img')].some(image =>
+          image.currentSrc.includes('/' + name + '-') && image.naturalWidth > 0 && Number(getComputedStyle(image).opacity) > 0.9
+        ), { timeout: 5000 }, plate, state);
+      }
+    }
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  };
   const checkChapterLinks = async (selector, home, current = null) => {
     const links = await page.$$eval(selector, nodes => nodes.map(node => {
       const box = node.getBoundingClientRect();
@@ -92,6 +121,7 @@ try {
     });
     assert.ok(positions.between);
     assert.ok(mobile ? positions.stacked : positions.sideBySide);
+    if (!mobile) await checkSpecimens();
     assert.deepEqual(await page.$eval('.footer-read', link => [link.textContent.trim(), link.href]), ['Read Part 1', part1]);
 
     await page.waitForSelector('.graph-open-year', { visible: true });

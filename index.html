@@ -20,7 +20,7 @@
   <link rel="preload" href="https://cdn.fontshare.com/wf/LHQJ5KSAL7VGAEIDSTEXCCOIUKFLT2I6/GW57XUEG4ZBVMLZZTQZTGYPROITRRQ5W/JA3IZUEMJ2J6WWT2OQVJOAWDXO3YL4YG.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="revision/styles.css?v=hero-refinement-20261118-1">
   <link rel="stylesheet" href="hero/hero.css?v=epigraph-1">
-  <link rel="stylesheet" href="site/site.css?v=chapter-entrances-1">
+  <link rel="stylesheet" href="site/site.css?v=specimens-1">
   <link rel="stylesheet" href="site/videos.css?v=finish-1">
   <link rel="stylesheet" href="site/graph.css?v=sketch-context-20261118-1">
   <link rel="stylesheet" href="site/footer.css?v=finish-1">
@@ -124,24 +124,26 @@
           </a>
         </div>
       </section>
-      <nav class="chapter-features" aria-label="Teardown and supply chain">
-        <a href="research/part-2/#face">
-          <span class="chapter-plate optics-plate" aria-hidden="true">
-            <picture class="eye-shell">
-              <source media="(max-width: 720px)" srcset="research/part-2/stills/face-mobile.webp">
-              <img src="research/part-2/stills/face.webp" width="1440" height="702" alt="" loading="lazy" decoding="async">
-            </picture>
-            <img class="eye-cutaway" src="research/part-2/cutaways/optics.webp" width="1080" height="550" alt="" fetchpriority="low" decoding="async">
+      <nav class="chapter-features" id="specimens" aria-label="Teardown and supply chain">
+        <a href="research/part-2/#face" aria-describedby="optical-specimen">
+          <span class="chapter-plate" data-planes="optics-near optics-far" aria-hidden="true">
+            <img src="site/media/specimens/optics-middle-640.webp"
+                 srcset="site/media/specimens/optics-middle-640.webp 640w, site/media/specimens/optics-middle-800.webp 800w, site/media/specimens/optics-middle-1200.webp 1200w, site/media/specimens/optics-middle-1536.webp 1536w"
+                 sizes="(max-width: 720px) calc(100vw - 40px), (max-width: 1100px) calc(50vw - 44px), (max-width: 1680px) calc(50vw - 76px), 764px"
+                 width="1200" height="600" alt="" loading="lazy" decoding="async">
           </span>
           <span class="chapter-caption">Teardown</span>
+          <span id="optical-specimen" hidden>An illustrative optical barrel in section, from the machined rim through the glass to the sensor.</span>
         </a>
         <a href="research/part-3/" aria-describedby="bauxite-routes">
-          <svg class="chapter-plate bauxite-plate" viewBox="0 0 720 360" aria-hidden="true" focusable="false">
-            <desc id="bauxite-routes">Bauxite reaches the Alunorte refinery in Pará, Brazil, by ship from Porto Trombetas and by pipeline from Paragominas.</desc>
-            <use href="site/media/para-bauxite.svg#plate"></use>
-            <use class="bauxite-trace" href="site/media/para-bauxite.svg#route-lines"></use>
-          </svg>
+          <span class="chapter-plate" data-planes="relief-left relief-right" aria-hidden="true">
+            <img src="site/media/specimens/relief-middle-640.webp"
+                 srcset="site/media/specimens/relief-middle-640.webp 640w, site/media/specimens/relief-middle-800.webp 800w, site/media/specimens/relief-middle-1200.webp 1200w, site/media/specimens/relief-middle-1536.webp 1536w"
+                 sizes="(max-width: 720px) calc(100vw - 40px), (max-width: 1100px) calc(50vw - 44px), (max-width: 1680px) calc(50vw - 76px), 764px"
+                 width="1200" height="600" alt="" loading="lazy" decoding="async">
+          </span>
           <span class="chapter-caption">Supply chain <small>Forthcoming</small></span>
+          <span id="bauxite-routes" hidden>A sculpted interpretation of two bauxite routes to the Alunorte refinery in Pará, Brazil. Ore from Porto Trombetas travels by ship to Vila do Conde. Ore from Paragominas arrives by pipeline.</span>
         </a>
       </nav>
       <section id="trajectories" aria-label="Robotics trajectories"><div id="robotics-graph"></div></section>
@@ -166,5 +168,6 @@
 </footer>
   </div>
   <script type="module" src="site/app.js?v=orbit-2"></script>
+  <script type="module" src="site/specimens.js?v=1" fetchpriority="low"></script>
 </body>
 </html>
