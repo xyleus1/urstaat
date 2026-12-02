@@ -14,20 +14,31 @@
     "build:taku-globe": "node scripts/build-taku-globe.mjs",
     "render:taku-stills": "node scripts/render-taku-stills.mjs",
     "build:supply": "node build-supply.mjs",
-    "test:supply": "node --test tests/supply-map.test.mjs",
+    "test:supply": "node --test tests/supply-*.test.mjs",
     "test:supply:browser": "node tests/supply-map-browser.mjs",
-    "test:supply:integration": "node tests/supply-browser.mjs"
+    "test:supply:integration": "node tests/supply-network-browser.mjs"
   },
   "dependencies": {
+    "@awesome.me/webawesome": "3.15.0",
     "@floating-ui/dom": "1.8.0",
+    "@sigma/layer-webgl": "4.0.0",
+    "@sigma/node-border": "4.0.0",
+    "@sigma/utils": "4.0.0",
     "d3-geo": "3.1.1",
     "d3-scale": "4.0.2",
     "d3-selection": "3.0.1",
     "d3-zoom": "3.0.1",
     "echarts": "6.1.0",
-    "motion": "14.14.0"
+    "graphology": "0.26.0",
+    "leader-line": "1.0.8",
+    "lucide": "1.85.0",
+    "maplibre-gl": "6.20.0",
+    "motion": "14.14.0",
+    "sigma": "4.0.6"
   },
   "devDependencies": {
+    "d3-hierarchy": "3.1.3",
+    "elkjs": "0.12.2",
     "esbuild": "0.28.2",
     "puppeteer": "25.17.0"
   }

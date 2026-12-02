@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-type="software">
+<html lang="en" data-type="software" class="wa-dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#080A0B">
-  <meta name="description" content="The materials behind robotics. Explore production sites, producers, and industrial concentration across 18 critical materials.">
+  <meta name="description" content="Explore the materials, companies, and production locations behind robotics.">
   <meta name="page-type" content="software">
   <meta name="site-kind" content="tech">
   <title>The materials behind robotics — Run before you walk</title>
@@ -12,7 +12,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Run before you walk">
   <meta property="og:title" content="The materials behind robotics">
-  <meta property="og:description" content="An atlas of the producers, production sites, and industrial concentration behind robotics.">
+  <meta property="og:description" content="An explorable network of materials, producers, and documented production locations.">
   <meta property="og:url" content="https://runbeforeyouwalk.com/supply-chain/">
   <meta property="og:image" content="https://runbeforeyouwalk.com/supply-chain/assets/atlas-preview.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -34,72 +34,46 @@
       </nav>
     </div>
   </header>
-  <div class="atlas-page">
-    <main>
-      <section class="atlas-opening" aria-labelledby="page-title">
-        <div class="atlas-intro">
-          <div><p class="eyebrow">Part 03 / Supply chain</p><h1 id="page-title">The materials<br class="mobile-break"> behind robotics.</h1></div>
-          <p class="atlas-deck">Follow the producers, production sites,<br>and industrial concentration.</p>
-        </div>
-        <div class="material-groups" id="material-groups" role="group" aria-label="Robotics material categories">
-          <button data-group="motor-drive" aria-pressed="false">Motor / drive</button>
-          <button data-group="energy-storage" aria-pressed="false">Energy storage</button>
-          <button data-group="electronics" aria-pressed="true">Electronics</button>
-          <button data-group="body-frame" aria-pressed="false">Body / frame</button>
-        </div>
-        <div id="atlas" tabindex="-1">
-          <div class="atlas-toolbar">
-            <div class="material-heading"><span class="element-symbol" id="element-symbol" aria-hidden="true">Ga</span><label class="material-label" for="material-select"><span class="sr-only">Material</span><select id="material-select" aria-label="Material"><option value="gallium">Gallium</option></select></label></div>
-            <div class="measure-label"><span id="cohort-basis">Primary low-purity production</span><span id="cohort-measure">Share of world production</span></div>
-            <label class="year-label" for="year-select"><span>Year</span><select id="year-select"><option>2024</option></select></label>
-          </div>
-          <div class="atlas-layout">
-            <div class="map-column">
-              <div class="map-frame" id="map-frame">
-                <div class="map-caption"><span id="map-caption">Production locations</span><span id="location-count"></span></div>
-                <svg id="supply-map" role="img" aria-label="World map of material production sites" viewBox="0 0 960 600"><!-- ATLAS_BASE_MAP --></svg>
-                <div class="map-controls"><div role="group" aria-label="Map region"><button data-camera="world" aria-pressed="true">World</button><button data-camera="china" aria-pressed="false">China</button></div><div role="group" aria-label="Map zoom"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="map-expand" aria-label="Expand map">⤢</button></div></div>
-              </div>
-              <div class="map-key"><div class="bubble-key" id="bubble-key"><span><i style="--key-size:6px"></i>1%</span><span><i style="--key-size:18px"></i>5%</span><span><i style="--key-size:40px"></i>10%</span><span class="key-description">Area = world production share</span></div><p id="location-note">Only documented production locations are mapped.</p></div>
-            </div>
-            <aside class="atlas-rail" id="atlas-rail" aria-label="Producers and company details">
-              <div id="rail-list"><div class="rail-heading"><h2>Producers</h2><span id="producer-count">3</span></div><label class="producer-search"><span class="sr-only">Find a producer</span><input id="producer-search" type="search" placeholder="Find a producer" autocomplete="off"></label><div class="producer-list" id="producer-list"><!-- ATLAS_STATIC_PRODUCERS --></div><p class="rail-note" id="rail-note">Three plant operators within one corporate group.</p></div>
-              <div id="company-inspector" hidden></div>
-            </aside>
-          </div>
-          <div class="atlas-findings" aria-live="polite">
-            <div class="country-finding"><div class="finding-number" id="country-number">99<span>%</span></div><div><h2 id="country-title">China’s share of production</h2><p id="country-description">Primary low-purity gallium, 2024.</p><div class="share-strip" aria-hidden="true"><span id="country-strip" style="width:98.94%"></span></div><a id="country-source" href="https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-gallium.pdf" target="_blank" rel="noopener">USGS Mineral Commodity Summaries</a></div></div>
-            <div class="coverage-finding"><span class="eyebrow">In this comparison</span><p id="coverage-summary"><strong>27%</strong> of world output is attributed to the three plants shown.</p><p id="coverage-detail">The remaining output is not attributed to these producers.</p></div>
-          </div>
-          <p id="atlas-status" class="atlas-status" role="status"></p>
-          <noscript><p class="no-script">The opening gallium comparison is shown above. Enable JavaScript to change materials and explore company records.</p></noscript>
-        </div>
-      </section>
-
-      <section class="concentration-section" aria-labelledby="concentration-title">
-        <div class="story-copy"><p class="eyebrow">From ore to movement</p><h2 id="concentration-title">Concentration<br>compounds.</h2><p>The bottleneck is not always where the material comes out of the ground. Follow magnet rare earths through three production stages.</p><p class="story-scope">Neodymium, praseodymium, dysprosium and terbium. China’s shares in 2024.</p><a class="text-link" href="https://www.iea.org/reports/rare-earth-elements/executive-summary" target="_blank" rel="noopener">IEA · Rare earth elements</a></div>
-        <div class="concentration-chart">
-          <div class="stage-buttons" role="group" aria-label="Rare-earth production stage"><button data-stage="0" aria-pressed="true"><span>Mining</span><strong>60%</strong><i style="--share:60%"></i></button><button data-stage="1" aria-pressed="false"><span>Separation / refining</span><strong>91%</strong><i style="--share:91%"></i></button><button data-stage="2" aria-pressed="false"><span>Permanent magnets</span><strong>94%</strong><i style="--share:94%"></i></button></div>
-          <div class="stage-explanation" aria-live="polite"><span class="stage-step" id="stage-step">01 / 03</span><p id="stage-explanation">China accounted for 60% of mining for these four magnet rare earths. Production outside China is more substantial at this first stage than further downstream.</p></div>
-          <button class="text-button" id="explore-rare-earths">Explore rare-earth producers <span aria-hidden="true">↗</span></button>
-        </div>
-      </section>
-
-      <section class="portfolio-section" aria-labelledby="portfolio-title">
-        <p class="eyebrow">Ownership and geography</p><h2 id="portfolio-title">One company.<br>More than one place.</h2><div class="portfolio-copy"><p>A producer’s global output belongs to its portfolio. Its plants belong to particular places. The atlas keeps the two connected without counting the same production twice.</p><button class="text-button" id="explore-copper">Explore copper producers <span aria-hidden="true">↗</span></button></div>
-      </section>
-
-      <section class="directory-section" id="directory" aria-labelledby="directory-title">
-        <div class="directory-heading"><h2 id="directory-title">Materials &amp; producers</h2><label><span class="sr-only">Search all materials and producers</span><input id="directory-search" type="search" placeholder="Search the atlas" autocomplete="off"></label></div>
-        <div class="directory" id="material-directory"><p>18 materials across motor / drive, energy storage, electronics, and body / frame.</p></div>
-      </section>
-
-      <section class="methodology-section" aria-label="Sources and methodology"><details><summary>Sources &amp; measurement</summary><div class="methodology-body"><p>Production shares compare the same material, stage, reporting period, geography, and unit. A company’s global output is shown once. Individual plants receive proportional bubbles only when the quantity is attributable to that site.</p><p>Reported output, source estimates, and operating capacity retain their original basis. An unscaled marker means a comparable share is unavailable; it does not mean zero production.</p><p>Locations describe production facilities, not headquarters. Regional locations are marked separately from verified facility coordinates. Producers without usable locations remain in the directory.</p><p>Country shares describe national production, independently of how many companies or sites have been researched. Material-to-component categories do not establish commercial supplier relationships.</p><div id="atlas-sources"></div><p class="geography-credit">Geography: <a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener">Natural Earth</a>. Typography: General Sans, <a href="https://www.fontshare.com/fonts/general-sans" target="_blank" rel="noopener">Fontshare</a>.</p></div></details></section>
-    </main>
-    <footer class="atlas-footer"><a href="../">Run before you walk</a><nav aria-label="Footer"><a href="../research/">Research</a><a href="../sources/">Contributors &amp; sources</a><a href="#top">Back to top</a></nav></footer>
-  </div>
-  <svg class="preview-leader" id="preview-leader" aria-hidden="true"><path></path></svg>
-  <div class="company-preview" id="company-preview" hidden aria-label="Producer preview"></div>
-  <dialog id="company-sheet" class="company-sheet" aria-label="Company details"><div id="sheet-content"></div></dialog>
+  <main id="atlas" class="network-atlas" tabindex="-1" aria-labelledby="page-title">
+    <h1 id="page-title" class="sr-only">The materials behind robotics</h1>
+    <!-- Graph marks, controls, and the connector use library components. -->
+    <div id="network-canvas" role="img" aria-label="Network of robotics materials, their producers, and documented production locations"></div>
+    <div id="network-fallback" class="network-fallback" hidden><!-- NETWORK_STATIC_LIST --></div>
+    <div class="network-dock" aria-label="Explore the supply network">
+      <form id="network-search-form" class="network-search" role="search">
+        <span data-icon="search" aria-hidden="true"></span>
+        <label class="sr-only" for="network-search">Find a material, company, or location</label>
+        <input id="network-search" type="search" list="network-suggestions" placeholder="Find a material or company" autocomplete="off" spellcheck="false">
+        <datalist id="network-suggestions"></datalist>
+      </form>
+      <div id="family-controls" class="family-controls" role="group" aria-label="Material family">
+        <wa-button appearance="plain" data-family="" aria-pressed="true">All</wa-button>
+        <wa-button appearance="plain" data-family="motor-drive" aria-pressed="false">Motor / drive</wa-button>
+        <wa-button appearance="plain" data-family="energy-storage" aria-pressed="false">Energy storage</wa-button>
+        <wa-button appearance="plain" data-family="electronics" aria-pressed="false">Electronics</wa-button>
+        <wa-button appearance="plain" data-family="body-frame" aria-pressed="false">Body / frame</wa-button>
+      </div>
+      <wa-select id="family-select" class="family-select" value="" aria-label="Material family" appearance="outlined" size="m">
+        <wa-option value="">All materials</wa-option>
+        <wa-option value="motor-drive">Motor / drive</wa-option>
+        <wa-option value="energy-storage">Energy storage</wa-option>
+        <wa-option value="electronics">Electronics</wa-option>
+        <wa-option value="body-frame">Body / frame</wa-option>
+      </wa-select>
+      <div class="network-camera" role="group" aria-label="Network camera">
+        <wa-button id="zoom-out" appearance="plain" aria-label="Zoom out"><span data-icon="minus" aria-hidden="true"></span></wa-button>
+        <wa-button id="zoom-in" appearance="plain" aria-label="Zoom in"><span data-icon="plus" aria-hidden="true"></span></wa-button>
+        <wa-button id="network-reset" appearance="plain" aria-label="Reset network view"><span data-icon="scan" aria-hidden="true"></span></wa-button>
+      </div>
+    </div>
+    <div id="network-status" class="sr-only" role="status" aria-live="polite"></div>
+  </main>
+  <wa-popup id="entity-popup" placement="right-start" distance="28" hover-bridge flip shift>
+    <div id="entity-panel" class="entity-panel" role="dialog" aria-labelledby="entity-title"></div>
+  </wa-popup>
+  <wa-drawer id="entity-drawer" placement="bottom" label="Research details">
+    <div id="drawer-content"></div>
+  </wa-drawer>
+  <noscript><style>.network-fallback[hidden]{display:block!important}.network-dock,#network-canvas{display:none!important}</style></noscript>
 </body>
 </html>

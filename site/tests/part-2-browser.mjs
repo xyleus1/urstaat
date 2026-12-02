@@ -152,8 +152,8 @@ try {
     await follow('.chapter-features a[href$="part-3/"]', part3, activateFeature);
     await checkRibbon(home, 'Supply chain');
     await page.waitForFunction(() => document.documentElement.dataset.atlasReady === 'true');
-    assert.equal(await label('#page-title'), 'The materials behind robotics.');
-    assert.equal(await page.$$eval('#material-directory .directory-entry', nodes => nodes.length), 18);
+    assert.equal(await label('#page-title'), 'The materials behind robotics');
+    assert.equal(await page.evaluate(() => window.__supplyAtlas.network.nodes.filter(node => node.type === 'material').length), 18);
     await follow('.chapter-home', home);
     await page.waitForSelector('.graph-open-year', { visible: true });
     await follow('.site-footer a[href$="sources/"]', home + 'sources/');

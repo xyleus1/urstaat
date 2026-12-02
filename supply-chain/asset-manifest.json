@@ -1,33 +1,77 @@
 {
-  "script": "./assets/atlas-939f06163a22.js",
-  "style": "./assets/atlas-fe8d505ef784.css",
+  "script": "./assets/network-BMWCDVM7.js",
+  "style": "./assets/network-GIXIPJIC.css",
+  "network": "./data/network.json",
   "world": "./data/world.json",
   "data": "./data/atlas.json",
-  "scriptBytes": 144427,
-  "styleBytes": 26817,
-  "dataVersion": "98e4f90f718b",
+  "leaderLine": "./assets/leader-line-1.0.8.min.js",
+  "dataVersion": "2ad3ffe0f18d",
+  "mapWorker": "./assets/maplibre-gl-worker-6.20.0.js",
+  "scriptBytes": 756968,
+  "initialJavaScriptBytes": 757545,
+  "initialJavaScriptGzipBytes": 195685,
+  "networkBytes": 140663,
+  "networkGzipBytes": 20419,
+  "initialJavaScriptAndNetworkGzipBytes": 216104,
+  "styleBytes": 133921,
+  "styleGzipBytes": 19925,
+  "totalJavaScriptBytes": 1830551,
+  "totalStyleBytes": 205426,
   "dependencies": [
+    "@awesome.me/webawesome",
     "@floating-ui/core",
     "@floating-ui/dom",
     "@floating-ui/utils",
-    "d3-array",
-    "d3-color",
-    "d3-dispatch",
-    "d3-drag",
-    "d3-ease",
-    "d3-format",
-    "d3-geo",
-    "d3-interpolate",
-    "d3-scale",
-    "d3-selection",
-    "d3-time",
-    "d3-time-format",
-    "d3-timer",
-    "d3-transition",
-    "d3-zoom",
-    "framer-motion",
-    "motion",
-    "motion-dom",
-    "motion-utils"
+    "@lit/reactive-element",
+    "@shoelace-style/localize",
+    "@sigma/layer-webgl",
+    "@sigma/node-border",
+    "@sigma/utils",
+    "composed-offset-position",
+    "events",
+    "graphology",
+    "graphology-utils",
+    "lit",
+    "lit-element",
+    "lit-html",
+    "lucide",
+    "maplibre-gl",
+    "sigma"
+  ],
+  "buildDependencies": [
+    "d3-hierarchy",
+    "elkjs"
+  ],
+  "files": [
+    {
+      "path": "./assets/network-BMWCDVM7.js",
+      "bytes": 756968,
+      "gzipBytes": 195324,
+      "initial": true
+    },
+    {
+      "path": "./assets/network-chunk-CISIWFGM.js",
+      "bytes": 1073006,
+      "gzipBytes": 297968,
+      "initial": false
+    },
+    {
+      "path": "./assets/network-chunk-YMHWHSO4.js",
+      "bytes": 577,
+      "gzipBytes": 361,
+      "initial": true
+    },
+    {
+      "path": "./assets/network-GIXIPJIC.css",
+      "bytes": 133921,
+      "gzipBytes": 19925,
+      "initial": true
+    },
+    {
+      "path": "./assets/network-chunk-KISI4GVR.css",
+      "bytes": 71505,
+      "gzipBytes": 10179,
+      "initial": false
+    }
   ]
 }
