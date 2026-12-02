@@ -18,6 +18,7 @@ function mountSpecimen(plate) {
   let pass = 0;
   let animations = [];
   let sawArrival = false;
+  let inspecting = false;
 
   function setPosition(value) {
     position = value;
@@ -62,6 +63,7 @@ function mountSpecimen(plate) {
 
   function rest() {
     stop();
+    inspecting = false;
     setPosition(0);
   }
 
@@ -79,6 +81,10 @@ function mountSpecimen(plate) {
 
   function inspect(event) {
     if (event.pointerType === 'touch' || stillOnly()) return;
+    if (!inspecting) {
+      inspecting = true;
+      prepare();
+    }
     stop();
     const box = plate.getBoundingClientRect();
     const x = (event.clientX - box.left) / box.width;
@@ -91,14 +97,13 @@ function mountSpecimen(plate) {
       : lateral + 4 * (y - 0.5) * (1 - lateral ** 2);
     setPosition(Math.max(-1, Math.min(1, value)));
   }
-  plate.addEventListener('pointerenter', event => {
-    if (event.pointerType !== 'touch') prepare();
-    inspect(event);
-  });
+  plate.addEventListener('pointerenter', inspect);
   plate.addEventListener('pointermove', inspect);
   plate.addEventListener('pointerleave', event => { if (event.pointerType !== 'touch') rest(); });
   link.addEventListener('focus', () => { if (link.matches(':focus-visible')) sweep(); });
   link.addEventListener('blur', rest);
+  window.addEventListener('pagehide', rest);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) rest(); });
 
   if (!('IntersectionObserver' in window)) return;
   const observer = new IntersectionObserver(async entries => {
