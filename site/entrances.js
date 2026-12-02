@@ -74,11 +74,20 @@ for (const stage of document.querySelectorAll('#specimens [data-field]')) {
     }
   }
   if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
+    const target = sky ? section : stage;
+    function syncViewport() {
+      // Rotation can queue an exit and an entry together. Read the settled
+      // bounds, including when picture finishes selecting its next plate.
+      const bounds = target.getBoundingClientRect();
+      visible = bounds.top < innerHeight && bounds.bottom > 0 && bounds.width > 0;
       update();
-    });
-    observer.observe(sky ? section : stage);
+    }
+    const observer = new IntersectionObserver(syncViewport);
+    observer.observe(target);
+    if (!sky) {
+      window.addEventListener('resize', syncViewport);
+      stage.querySelector('picture img').addEventListener('load', syncViewport);
+    }
   } else { visible = true; update(); }
   document.addEventListener('visibilitychange', update);
   motion.addEventListener('change', update);

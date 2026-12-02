@@ -235,22 +235,19 @@ try {
   for (const [width, height] of [[844, 390], [390, 844]]) {
     await page.setViewport({ width, height, hasTouch: true, isMobile: true });
     await supply.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await page.waitForFunction((stage, previous) => {
+    await page.waitForFunction((stage, previous, width, height) => {
+      if (innerWidth !== width || innerHeight !== height) return false;
       const img = stage.querySelector('picture img');
-      return img.complete && img.naturalWidth > 0 && img.currentSrc !== previous;
-    }, {}, supply, source);
-    const print = await supply.$eval('picture img', async img => {
-      const url = img.currentSrc;
-      const response = await fetch(url);
-      const svg = new DOMParser().parseFromString(await response.text(), 'image/svg+xml').documentElement;
-      return { url, viewBox: svg.getAttribute('viewBox') };
-    });
-    await page.waitForFunction((stage, viewBox) => {
+      const choice = [...stage.querySelectorAll('picture source')].find(node => matchMedia(node.media).matches) || img;
+      const expected = new URL(choice.getAttribute('srcset') || img.src, location.href).href;
       const mounted = stage.querySelectorAll(':scope > svg');
-      return mounted.length === 1 && mounted[0].getAttribute('viewBox') === viewBox;
-    }, {}, supply, print.viewBox);
+      const box = mounted[0]?.viewBox.baseVal;
+      return img.complete && img.currentSrc === expected && expected !== previous
+        && mounted.length === 1 && box.width === Number(choice.getAttribute('width'))
+        && box.height === Number(choice.getAttribute('height'));
+    }, {}, supply, source, width, height);
     await checkWinding(supply);
-    source = print.url;
+    source = await supply.$eval('picture img', img => img.currentSrc);
   }
 
   await page.setJavaScriptEnabled(false);
