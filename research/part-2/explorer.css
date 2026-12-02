@@ -13,7 +13,7 @@ body { font-family: Geist, Arial, sans-serif; }
   padding-inline: 0;
   padding-block-end: 24px;
 }
-.taku-page :is(.reading-header, .taku-heading, .static-studies, .supply-map, .model-credit) {
+.taku-page :is(.taku-heading, .static-studies, .supply-map, .model-credit) {
   width: var(--reading-width);
   margin-inline: auto;
 }
@@ -23,33 +23,29 @@ body { font-family: Geist, Arial, sans-serif; }
 @media (max-width: 720px) {
   .taku-page { --reading-gutter: 20px; }
 }
-.reading-header, .taku-heading, .model-credit {
+.taku-heading, .model-credit {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
 }
-.reading-header {
-  min-height: 72px;
-  border-bottom: 1px solid var(--line);
-}
-.reading-header h1, .back-link, .model-credit {
+.taku-heading h1, .model-credit {
   margin: 0;
   font-size: 13px;
   line-height: 1.45;
   letter-spacing: 0;
   font-weight: 400;
 }
-.reading-header h1 { color: var(--muted); text-align: right; }
-.back-link, .model-credit a {
+.taku-heading h1 { color: var(--muted); text-align: right; }
+.model-credit a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
 }
-.back-link { gap: 10px; }
-.back-link:hover, .model-credit a:hover { color: var(--bright); text-decoration: underline; text-underline-offset: 4px; }
-.taku-heading { padding-block: 24px 20px; align-items: baseline; }
+.model-credit a:hover { color: var(--bright); text-decoration: underline; text-underline-offset: 4px; }
+.taku-heading { padding-block: 24px 20px; align-items: baseline; flex-direction: row-reverse; }
 .taku-heading h2 {
+  flex-shrink: 0;
   color: var(--bright);
   font-size: clamp(38px, 4.2vw, 64px);
   line-height: 1.05;
@@ -120,9 +116,8 @@ body { font-family: Geist, Arial, sans-serif; }
   #part-study { grid-area: auto; justify-self: stretch; width: min(100% - 2 * var(--reading-gutter), 500px); margin: 12px auto 0; }
 }
 @media (max-width: 760px) {
-  .reading-header { min-height: 60px; gap: 12px; }
-  .reading-header h1, .back-link { font-size: 12px; }
-  .taku-heading { padding-block: 18px 15px; }
+  .taku-heading h1 { font-size: 12px; }
+  .taku-heading { padding-block: 18px 15px; align-items: center; gap: 12px; }
   .robot-callout { font-size: 11px; min-height: 38px; }
   .robot-callout span { padding: 4px 5px; }
   .stage-tools { position: static; width: 100%; justify-content: flex-end; border: 0; border-bottom: 1px solid var(--line); background: var(--paper); }

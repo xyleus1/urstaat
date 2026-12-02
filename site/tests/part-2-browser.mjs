@@ -15,20 +15,26 @@ try {
     else request.continue();
   });
 
-  const follow = async (selector, url) => {
-    const [response] = await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click(selector)]);
+  const follow = async (selector, url, activate = link => link.click()) => {
+    const link = await page.waitForSelector(selector, { visible: true });
+    const [response] = await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), activate(link)]);
     assert.equal(response.status(), 200);
     assert.equal(page.url(), url);
   };
   const label = selector => page.$eval(selector, node => node.textContent.trim());
-  const checkRibbon = async (home, current) => {
-    const links = await page.$$eval('.chapter-ribbon nav a', nodes => nodes.map(node => [
-      node.textContent.trim(), node.href, node.getAttribute('aria-current'), node.offsetHeight > 0,
-    ]));
+  const checkChapterLinks = async (selector, home, current = null) => {
+    const links = await page.$$eval(selector, nodes => nodes.map(node => {
+      const box = node.getBoundingClientRect();
+      return [node.textContent.trim(), node.href, node.getAttribute('aria-current'),
+        box.width > 0 && box.height > 0 && box.left >= 0 && box.right <= innerWidth];
+    }));
     assert.deepEqual(links, [
       ['Paper', 'research/'], ['Teardown', 'research/part-2/'], ['Supply chain', 'research/part-3/'],
     ].map(([name, path]) => [name, home + path, name === current ? 'page' : null, true]));
-    if (current) assert.equal(await page.$eval('.chapter-home', node => node.href), home);
+  };
+  const checkRibbon = async (home, current = null) => {
+    await checkChapterLinks('.chapter-ribbon nav a', home, current);
+    if (page.url() !== home) assert.equal(await page.$eval('.chapter-home', node => node.href), home);
     const sticky = await page.evaluate(async () => {
       window.scrollTo({ top: 250, behavior: 'instant' });
       await new Promise(requestAnimationFrame);
@@ -49,16 +55,43 @@ try {
       };
     });
     assert.equal(placement.expanded, expanded);
-    assert.ok(placement.fits, 'Read Part 2 stays below the graph and above the footer');
+    assert.ok(placement.fits, 'Chapter navigation stays below the graph and above the footer');
+  };
+  const checkReadingAnchor = async hash => {
+    const toggle = await page.$('.reading-contents-toggle');
+    if (await toggle?.isVisible()) await toggle.click();
+    await page.click(`.reading-contents a[href="${hash}"]`);
+    await page.waitForFunction(hash => {
+      const top = document.querySelector(hash).getBoundingClientRect().top;
+      const ribbon = document.querySelector('.chapter-ribbon').getBoundingClientRect();
+      return top >= ribbon.bottom && top < ribbon.bottom + 56
+        && document.querySelector('.reading-contents [aria-current="location"]')?.hash === hash;
+    }, {}, hash);
   };
 
   for (const mount of ['/', '/urstaat/']) {
     const home = origin + mount, part1 = home + 'research/', part2 = part1 + 'part-2/', part3 = part1 + 'part-3/';
-    await page.setViewport(mount === '/' ? { width: 1280, height: 720 } : { width: 390, height: 640 });
+    const mobile = mount === '/urstaat/';
+    await page.setViewport(mobile ? { width: 390, height: 640, hasTouch: true, isMobile: true } : { width: 1280, height: 720 });
     await page.goto(home);
-    await checkRibbon(home, null);
-    const barTitle = await label('.chapter-bar .chapter-title');
-    assert.equal(await label('.chapter-bar .chapter-action'), 'Read Part 2 →');
+    await checkRibbon(home);
+    await checkChapterLinks('.chapter-bar a', home);
+    assert.equal(await label('#contents-title'), 'Contents');
+    const videos = await page.$$eval('#contents .contents-tile', links => links.map(link => link.href));
+    assert.equal(videos.length, 8);
+    assert.equal(new Set(videos).size, 8);
+    assert.ok(videos.every(href => href.startsWith(part1 + '#')));
+    assert.deepEqual(await page.$$eval('nav.chapter-features a', links => links.map(link => link.href)), [part2 + '#face', part3]);
+    assert.match(await label('.chapter-features a[href$="part-3/"]'), /Forthcoming/i);
+    const positions = await page.evaluate(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const strip = box('.chapter-features');
+      const [first, second] = [...document.querySelectorAll('.chapter-features a')].map(link => link.getBoundingClientRect());
+      return { between: strip.top >= box('#contents').bottom - 1 && strip.bottom <= box('#trajectories').top + 1,
+        stacked: second.top >= first.bottom - 1, sideBySide: second.left >= first.right - 1 };
+    });
+    assert.ok(positions.between);
+    assert.ok(mobile ? positions.stacked : positions.sideBySide);
     assert.deepEqual(await page.$eval('.footer-read', link => [link.textContent.trim(), link.href]), ['Read Part 1', part1]);
 
     await page.waitForSelector('.graph-open-year', { visible: true });
@@ -73,38 +106,53 @@ try {
     await page.waitForSelector('.graph-panel', { hidden: true });
     await checkGraphBar(false);
 
-    await follow('.chapter-bar', part2);
-    assert.equal(await label('article h1'), barTitle);
+    const activateFeature = mobile ? link => link.tap() : async link => {
+      await link.focus();
+      await page.keyboard.press('Enter');
+    };
+    await follow('.chapter-features a[href$="#face"]', part2 + '#face', activateFeature);
+    await checkRibbon(home, 'Teardown');
+    await page.waitForFunction(() => document.querySelector('#supply-title')?.textContent.trim() === 'Head optics');
+    assert.equal(await label('article h1'), 'Run before you walk — Part 2');
     assert.equal(await label('#model-title'), 'Dyna Taku');
     assert.ok(await page.$('#supply-map #supply-globe'), 'The robot page includes its original supply map');
-    assert.equal(await label('.reading-header .back-link'), 'Back to Part 1');
-    await follow('.reading-header .back-link', part1);
-    await follow('.chapter-ribbon nav a:last-child', part3);
+    await page.goBack({ waitUntil: 'domcontentloaded' });
+    assert.equal(page.url(), home);
+    await follow('.chapter-features a[href$="part-3/"]', part3, activateFeature);
     await checkRibbon(home, 'Supply chain');
     assert.equal(await page.$eval('main', node => node.innerHTML.trim()), '', 'Supply chain has an empty content area');
     assert.equal(await page.$('script'), null, 'The empty page loads no atlas scripts');
     await follow('.chapter-home', home);
-    await follow('.chapter-ribbon nav a:first-child', part1);
+    await page.waitForSelector('.graph-open-year', { visible: true });
+    await follow('.site-footer a[href$="sources/"]', home + 'sources/');
+    await checkRibbon(home);
+    await checkReadingAnchor('#footage');
+    await follow('.chapter-home', home);
+    await page.waitForSelector('.graph-open-year', { visible: true });
+    await follow('.chapter-bar a[href="research/"]', part1);
     await checkRibbon(home, 'Paper');
-    const contentsButton = await page.$('.reading-contents-toggle');
-    if (await contentsButton?.isVisible()) await contentsButton.click();
-    await page.click('.reading-contents a[href="#generalization"]');
-    await page.waitForFunction(() => {
-      const top = document.querySelector('#generalization').getBoundingClientRect().top;
-      const ribbon = document.querySelector('.chapter-ribbon').getBoundingClientRect();
-      return top >= ribbon.bottom && top < ribbon.bottom + 56
-        && document.querySelector('.reading-contents [aria-current="location"]')?.hash === '#generalization';
-    });
+    assert.ok(await page.evaluate(urls => urls.every(url => document.getElementById(new URL(url).hash.slice(1))), videos));
+    await checkReadingAnchor('#generalization');
     assert.ok(await page.$eval('.chapter-turn', link => {
       const row = link.getBoundingClientRect();
       return row.height > 0 && row.top >= document.querySelector('.essay-body').getBoundingClientRect().bottom - 1
         && row.bottom <= document.querySelector('.essay-end').getBoundingClientRect().top + 1;
     }), 'The chapter link follows the essay and precedes its utility footer');
     assert.equal(await label('.chapter-turn .chapter-action'), 'Read Part 2 →');
-    assert.equal(await label('.chapter-turn .chapter-title'), barTitle);
+    assert.equal(await label('.chapter-turn .chapter-title'), 'Run before you walk — Part 2');
     await follow('.chapter-turn', part2);
   }
-  console.log('Chapter navigation, restored robot page, empty Supply chain page and graph layout passed at / and /urstaat/.');
+
+  await page.setJavaScriptEnabled(false);
+  await page.setViewport({ width: 320, height: 568, hasTouch: true, isMobile: true });
+  const home = origin + '/urstaat/';
+  await page.goto(home);
+  await checkChapterLinks('.chapter-ribbon nav a', home);
+  await checkChapterLinks('.chapter-bar a', home);
+  await follow('.chapter-features a[href$="#face"]', home + 'research/part-2/#face', link => link.tap());
+  await follow('.chapter-home', home);
+  await follow('.chapter-features a[href$="part-3/"]', home + 'research/part-3/', link => link.tap());
+  console.log('All chapter entrances, sticky navigation, Paper links and graph interactions passed at / and /urstaat/.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));
