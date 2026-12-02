@@ -141,6 +141,18 @@ try {
       camera,
       'Atlas tabs keep the same camera',
     );
+    async function activateInView(selector) {
+      const control = await page.waitForSelector(selector, { visible: true });
+      // The sticky chapter ribbon can cover a control after a jump between the two sections.
+      await control.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await frame(page);
+      assert.ok(await control.evaluate((el) => {
+        const { left, top, width, height } = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+      }), 'The pointer must reach ' + selector);
+      if (width < 500) await control.tap();
+      else await control.click();
+    }
     // A camera deep link establishes a visible physical callout. Independently choose
     // another atlas network, then open the callout without submitting a Trace.
     for (const [id, study, piece, expected] of [
@@ -154,11 +166,10 @@ try {
         location.hash = part;
       }, id);
       await page.waitForSelector('.taku-stage[data-view="' + id + '"]');
-      await page.click('[data-atlas-part="base"]');
+      await activateInView('[data-atlas-part="base"]');
       await page.waitForSelector('#supply-map[data-part="base"]');
       const opener = '[data-callout][data-part="' + id + '"]:not([hidden])';
-      await page.waitForSelector(opener, { visible: true, timeout: 20000 });
-      await page.click(opener);
+      await activateInView(opener);
       await page.waitForSelector('#part-study:not([hidden]) [data-cutaway-mode="live"]');
       assert.equal(await page.$eval('#supply-map', (el) => el.dataset.part), 'base');
       const controls = await page.$$('.study-piece');
@@ -197,7 +208,7 @@ try {
       );
     }
     for (const id of ['side', 'claw', 'waist', 'base']) {
-      await page.click('[data-atlas-part="' + id + '"]');
+      await activateInView('[data-atlas-part="' + id + '"]');
       await page.waitForSelector('#supply-map[data-part="' + id + '"]');
       await page.focus('#taku-canvas');
       await page.keyboard.press('Enter');
