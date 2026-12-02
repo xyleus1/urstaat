@@ -1,0 +1,12 @@
+{
+  "name": "urstaat-lineage-engraving",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@viz-js/viz": "3.31.0",
+    "svgo": "4.1.0"
+  }
+}

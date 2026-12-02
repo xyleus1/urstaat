@@ -47,6 +47,12 @@ await build({
 });
 const legalFile = join(root, 'vendor/graph-vendor.js.LEGAL.txt');
 await writeFile(legalFile, (await readFile(legalFile, 'utf8')).replace(/[\t ]+$/gm, ''));
+// The landing-page dial uses a numeric timeline independently of the chart.
+await build({
+  stdin: { contents: "export { animateValue } from 'motion';", resolveDir: root },
+  bundle: true, format: 'esm', target: 'es2020', minify: true, legalComments: 'none',
+  outfile: join(root, 'vendor/entrance-motion.js'),
+});
 const licenses = await Promise.all([
   ['echarts', 'Apache ECharts 6.1.0'],
   ['zrender', 'ZRender'],

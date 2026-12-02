@@ -21,7 +21,8 @@ or deploy the committed website. ES modules require HTTP rather than file://.
 - `index.html`: homepage; page styles are in `revision/styles.css` and `site/`.
 - `research/index.html` and `research/media/`: research article and its figures.
 - [Teardown](research/part-2/) opens the Taku viewer, its exploded component studies and the inline supply atlas. The editable model pipeline lives in [tools/taku](tools/taku/).
-- [Supply chain](research/part-3/) is an empty chapter.
+- [Supply chain](research/part-3/) opens the materials network. The landing-page engraving opens its aluminum view.
+- The editable homepage figures are in [tools/transmission](tools/transmission/) and [tools/lineage](tools/lineage/).
 - `sources/index.html`: asset sources and licenses.
 - `site/graph.js`, `site/graph-data.js`, `site/graph-model.js`, `site/graph.css`: interactive graph.
 - `site/videos.js` and `site/video-manifest.json`: real footage previews.
