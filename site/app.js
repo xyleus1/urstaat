@@ -49,3 +49,16 @@ if (!document.querySelector('#hero-motor') || matchMedia('(prefers-reduced-motio
   document.addEventListener('click', onNavigation);
   fallbackTimer = setTimeout(startSections, 8000);
 }
+
+// Use installed Areal as live type. Else show the same lettering as the figures
+// once its print is ready, keeping the original text available for selection.
+const colophon = document.querySelector('.landing-colophon');
+if (colophon) {
+  document.fonts.load('400 13px "ABC Areal"').catch(() => []).then(async faces => {
+    if (faces.length) return;
+    const print = new Image();
+    print.src = new URL('./media/areal-footer.png', import.meta.url);
+    await print.decode();
+    colophon.dataset.arealPrint = '';
+  }).catch(() => {});
+}
