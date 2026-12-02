@@ -20,7 +20,8 @@
   <link rel="preload" href="https://cdn.fontshare.com/wf/LHQJ5KSAL7VGAEIDSTEXCCOIUKFLT2I6/GW57XUEG4ZBVMLZZTQZTGYPROITRRQ5W/JA3IZUEMJ2J6WWT2OQVJOAWDXO3YL4YG.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="revision/styles.css?v=hero-refinement-20261118-1">
   <link rel="stylesheet" href="hero/hero.css?v=epigraph-1">
-  <link rel="stylesheet" href="site/site.css?v=research-entrances-1">
+  <link rel="stylesheet" href="site/site.css?v=chapter-fields-1">
+  <link rel="stylesheet" href="site/drive-field.css">
   <link rel="stylesheet" href="site/videos.css?v=finish-1">
   <link rel="stylesheet" href="site/graph.css?v=sketch-context-20261118-1">
   <link rel="stylesheet" href="site/footer.css?v=finish-1">
@@ -38,9 +39,8 @@
       </nav>
     </div>
   </header>
-  <div class="page">
-
-    <main id="main" tabindex="-1">
+  <main id="main" tabindex="-1">
+    <div class="page">
       <section class="hero hero-study has-epigraph" id="research" aria-labelledby="research-title">
         <div class="hero-art" id="hero-art" aria-hidden="true">
           <div class="hero-waves" id="hero-waves"></div>
@@ -124,45 +124,30 @@
           </a>
         </div>
       </section>
-      <nav class="chapter-features" id="specimens" aria-label="Teardown and supply chain">
-        <figure class="chapter-figure" data-study="transmission">
-          <div class="chapter-plate" aria-hidden="true" style="background-image:url('data:image/webp;base64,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')">
-            <picture>
-              <source media="(max-width: 519px), (min-width: 721px) and (max-width: 1047px), (min-width: 1101px) and (max-width: 1111px)" srcset="site/media/transmission/study-small.webp">
-              <img src="site/media/transmission/study.webp" alt="" width="1200" height="600" loading="lazy" decoding="async">
-            </picture>
-          </div>
-          <figcaption class="chapter-rail">
-            <a class="chapter-caption" href="research/part-2/#shoulder" aria-describedby="transmission-description">
-              Teardown <small>4:1 study</small><img src="site/media/arrow-up-right.svg" alt="" width="14" height="14">
-            </a>
-            <div class="study-controls transmission-control" hidden>
-              <label for="input-turn">Turn</label>
-              <input id="input-turn" type="range" min="0" max="360" step="1" value="0"
-                     aria-label="Turn the input gear" aria-valuetext="0 degrees input, 0 degrees output">
-              <output for="input-turn" aria-hidden="true"><span>0°</span> → <span>0°</span></output>
-            </div>
-            <span id="transmission-description" hidden>Open the Taku shoulder actuator. In this illustrative planetary gearset, one input revolution turns the output carrier a quarter turn.</span>
-          </figcaption>
-        </figure>
-        <figure class="chapter-figure" data-study="lineage">
-          <div class="chapter-plate" aria-hidden="true" style="background-image:url('data:image/webp;base64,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')">
-            <img src="site/media/lineage/study.svg" alt="" width="1200" height="600" loading="lazy" decoding="async">
-          </div>
-          <figcaption class="chapter-rail">
-            <a class="chapter-caption" href="research/part-3/?material=aluminum" aria-describedby="lineage-description">
-              Supply chain <img src="site/media/arrow-up-right.svg" alt="" width="14" height="14">
-            </a>
-            <div class="study-controls lineage-control" role="group" aria-label="Trace an aluminum route" hidden>
-              <button type="button" data-route="ore" aria-pressed="false" aria-describedby="ore-evidence">Ore</button>
-              <button type="button" data-route="offcuts" aria-pressed="true" aria-describedby="offcut-evidence">Offcuts</button>
-            </div>
-            <span id="lineage-description" hidden>Open aluminum in the supply network. Offcuts become rolled sheet at Neuf-Brisach. The ore route ends at Albras. Its connection to the French mill is unconfirmed.</span>
-            <span id="ore-evidence" hidden>Paragominas supplies Alunorte, and Alunorte supplies Albras. A shipment from Albras to the French rolling mill is unconfirmed.</span>
-            <span id="offcut-evidence" hidden>OSR sorts mixed 5xxx and 6xxx stamping offcuts by alloy. Constellium remelts, casts, and rolls the recovered metal at Neuf-Brisach.</span>
-          </figcaption>
-        </figure>
-      </nav>
+    </div>
+    <div id="specimens" class="chapter-fields">
+      <section class="chapter-field" id="teardown" data-chapter="teardown" aria-label="Teardown">
+        <canvas class="chapter-air" aria-hidden="true"></canvas>
+        <div class="drive-field" data-field="transmission" aria-hidden="true">
+          <img class="drive-body" src="site/media/transmission/field-body.webp" alt="" loading="lazy" decoding="async">
+          <img class="drive-sun" src="site/media/transmission/field-sun.webp" alt="" loading="lazy" decoding="async">
+          <img class="drive-planet" src="site/media/transmission/field-planet.webp" alt="" loading="lazy" decoding="async">
+          <img class="drive-carrier" src="site/media/transmission/field-carrier.webp" alt="" loading="lazy" decoding="async">
+        </div>
+        <a class="chapter-jump" href="research/part-2/#shoulder" aria-label="See more of the teardown">See more<img src="site/media/arrow-up-right.svg" alt="" width="15" height="15"></a>
+      </section>
+      <section class="chapter-field" id="supply-chain" data-chapter="supply-chain" aria-label="Supply chain">
+        <canvas class="chapter-air" aria-hidden="true"></canvas>
+        <div class="factory-field" data-field="lineage" aria-hidden="true">
+          <picture>
+            <source media="(max-width: 650px)" srcset="site/media/lineage/factory-field-small.webp">
+            <img src="site/media/lineage/factory-field.webp" alt="" width="1080" height="480" loading="lazy" decoding="async">
+          </picture>
+        </div>
+        <a class="chapter-jump" href="research/part-3/?material=aluminum">See the supply chain<img src="site/media/arrow-up-right.svg" alt="" width="15" height="15"></a>
+      </section>
+    </div>
+    <div class="page">
       <section id="trajectories" aria-label="Robotics trajectories"><div id="robotics-graph"></div></section>
       <div class="chapter-bar">
         <span class="chapter-title">Run before you walk</span>
@@ -172,7 +157,9 @@
           <a href="research/part-3/">Supply chain</a>
         </nav>
       </div>
-    </main>
+    </div>
+  </main>
+  <div class="page">
     <footer class="site-footer footer-refined" id="research-footer">
   <span class="footer-name">Run before you walk</span>
   <nav aria-label="Footer">
@@ -185,6 +172,6 @@
 </footer>
   </div>
   <script type="module" src="site/app.js?v=orbit-2"></script>
-  <script type="module" src="site/entrances.js" fetchpriority="low"></script>
+  <script type="module" src="site/entrances.js?v=chapter-fields-1" fetchpriority="low"></script>
 </body>
 </html>

@@ -21,8 +21,8 @@ or deploy the committed website. ES modules require HTTP rather than file://.
 - `index.html`: homepage; page styles are in `revision/styles.css` and `site/`.
 - `research/index.html` and `research/media/`: research article and its figures.
 - [Teardown](research/part-2/) opens the Taku viewer, its exploded component studies and the inline supply atlas. The editable model pipeline lives in [tools/taku](tools/taku/).
-- [Supply chain](research/part-3/) opens the materials network. The landing-page engraving opens its aluminum view.
-- The editable homepage figures are in [tools/transmission](tools/transmission/) and [tools/lineage](tools/lineage/).
+- [Supply chain](research/part-3/) opens the materials network. The aluminum production line on the homepage links to its aluminum view.
+- The two full-width homepage studies use the [transmission CAD](tools/transmission/) and the [aluminum machine models](tools/lineage/). Run `npm run build:entrance-previews` from `site/` to regenerate their stills.
 - `sources/index.html`: asset sources and licenses.
 - `site/graph.js`, `site/graph-data.js`, `site/graph-model.js`, `site/graph.css`: interactive graph.
 - `site/videos.js` and `site/video-manifest.json`: real footage previews.

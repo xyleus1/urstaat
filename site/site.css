@@ -30,74 +30,44 @@ main:focus { outline: none; }
 .part-two-nav, .chapter-action { display: inline-flex; align-items: baseline; gap: .45em; white-space: nowrap; }
 .part-two-nav span, .chapter-action span { color: var(--accent); }
 .chapter-action { color: var(--ink); font-size: 14px; line-height: 1.4; }
-.chapter-features {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
-  gap: 24px; padding-block: 32px; border-bottom: 1px solid var(--line);
+/* These chapter entrances share one full-width ground between Contents and the graph. */
+#contents { border-bottom: 0; }
+.chapter-fields {
+  --field-edge: max(64px, calc((100% - 1680px) / 2 + 64px));
+  position: relative; isolation: isolate;
+  background:
+    radial-gradient(ellipse at 85% 70%, #74797a15, transparent 47%),
+    linear-gradient(180deg, var(--paper), #141617 13%, #17191a 33%, #1b1d1e 48%,
+      #2a2d2e 66%, #2e3031 76%, #1b1d1e 90%, var(--paper));
 }
-.chapter-figure { position: relative; min-width: 0; margin: 0; isolation: isolate; container-type: inline-size; }
-.chapter-plate { position: relative; width: 100%; aspect-ratio: 2 / 1; overflow: hidden; background: #1a1c1d center / cover no-repeat; }
-.chapter-figure[data-study="lineage"] .chapter-plate { background-color: #ede9df; }
-.chapter-plate img, .chapter-plate > canvas, .chapter-plate > svg {
-  display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none;
+.chapter-field {
+  position: relative; height: clamp(400px, 44.5vw, 730px);
+  overflow: hidden;
 }
-.chapter-rail { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; padding-top: 6px; }
-.chapter-rail > .chapter-caption { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; color: var(--bright); font-size: 18px; line-height: 1.25; text-decoration: none; }
-.chapter-caption small { color: var(--muted); font-size: 12px; }
-.chapter-caption > img { width: 13px; height: 13px; }
-/* The entire drawing opens its chapter. The controls occupy their own hit targets above the link. */
-.chapter-caption::after { content: ""; position: absolute; inset: 0; z-index: 1; }
-.chapter-caption:hover { color: white; }
-.chapter-caption:hover > img { transform: translate(1px, -1px); }
-.chapter-caption > img { transition: transform 140ms ease-out; }
-.chapter-caption:focus-visible { outline: none; }
-.chapter-caption:focus-visible::after { outline: 2px solid var(--bright); outline-offset: 3px; }
-.study-controls { position: relative; z-index: 2; display: inline-flex; align-items: center; min-height: 44px; font: 13px/1 var(--site-font); }
-.study-controls[hidden] { display: none; }
-.study-controls :is(button, input):focus-visible { outline: 2px solid var(--bright); outline-offset: 1px; }
-.transmission-control { gap: 6px; color: var(--muted); }
-.transmission-control label { flex: 0 0 2em; }
-.transmission-control output {
-  display: inline-grid; grid-auto-flow: column; gap: 3px; flex: none;
-  text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap;
+.chapter-air { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.chapter-field [data-field] { position: absolute; pointer-events: none; }
+.chapter-field .drive-field { inset: 0 0 62px; }
+.chapter-field .factory-field { inset: 3% clamp(20px, 3.5vw, 78px) 68px auto; width: 80%; }
+.factory-field :is(picture, img, canvas) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.chapter-jump {
+  position: absolute; left: var(--field-edge); bottom: clamp(14px, 2.2vw, 38px); z-index: 1;
+  display: inline-flex; align-items: center; gap: 9px; min-height: 44px;
+  font: 400 15px/1.3 var(--site-font); color: var(--bright);
+  text-decoration: underline; text-decoration-color: #7d8385; text-underline-offset: .27em;
 }
-.transmission-control output span:last-child { text-align: left; }
-/* Reserve the widest readings at the reader's actual font size. */
-.transmission-control output span::before { content: "360°"; display: block; height: 0; visibility: hidden; }
-.transmission-control output span:last-child::before { content: "89.75°"; }
-.transmission-control input {
-  appearance: none; width: clamp(85px, 23cqw, 160px); height: 44px;
-  padding: 0; margin: 0; background: transparent; color: var(--bright); cursor: ew-resize;
-  --dial-scale: linear-gradient(var(--muted),var(--muted)) center / 100% 1px no-repeat,
-    repeating-linear-gradient(90deg,var(--muted) 0 1px,transparent 1px 25%) left / calc(100% - 1px) 100%;
-}
-.transmission-control input::-webkit-slider-runnable-track { height: 8px; background: var(--dial-scale); }
-.transmission-control input::-moz-range-track { height: 8px; background: var(--dial-scale); }
-.transmission-control input::-webkit-slider-thumb {
-  appearance: none; width: 6px; height: 16px; margin-top: -4px; border: 1px solid var(--paper); border-radius: 1px; background: var(--bright);
-}
-.transmission-control input::-moz-range-thumb { width: 5px; height: 16px; border: 1px solid var(--paper); border-radius: 1px; background: var(--bright); }
-.lineage-control { gap: 2px; }
-.lineage-control button {
-  min-width: 44px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 0; background: none; color: var(--muted);
-  font: inherit; cursor: pointer; text-underline-offset: 5px;
-}
-.lineage-control button[aria-pressed="true"] { color: var(--bright); text-decoration: underline; }
-.lineage-control button:hover { color: white; }
-@container (max-width: 430px) {
-  .chapter-rail { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .chapter-rail > .chapter-caption { width: 100%; }
-  .chapter-caption > img { margin-inline-start: auto; }
-  .study-controls { justify-self: start; }
-  .transmission-control { justify-self: stretch; flex-wrap: wrap; gap: 0 10px; }
-  .transmission-control input { flex: 1; min-width: 72px; }
+#supply-chain .chapter-jump { left: auto; right: var(--field-edge); }
+.chapter-jump img { width: 15px; height: 15px; transition: transform .18s ease-out; }
+.chapter-jump:is(:hover, :focus-visible) { color: white; text-decoration-color: currentColor; }
+.chapter-jump:is(:hover, :focus-visible) img { transform: translate(2px, -2px); }
+@media (max-width: 1100px) { .chapter-fields { --field-edge: 32px; } }
+@media (max-width: 720px) {
+  .chapter-fields { --field-edge: 20px; }
+  .chapter-field { height: clamp(388px, 104vw, 490px); }
+  .chapter-field .drive-field { bottom: 55px; }
+  .chapter-field .factory-field { width: 96%; inset: 3% 1% 55px auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .chapter-caption:hover > img { transform: none; }
-}
-@media (forced-colors: active) {
-  .transmission-control input { appearance: auto; }
-  .transmission-control input::-webkit-slider-thumb { appearance: auto; }
-  .lineage-control button[aria-pressed="true"] { outline: 1px solid Highlight; }
+  .chapter-jump:is(:hover, :focus-visible) img { transform: none; }
 }
 .chapter-bar { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 72px; padding-block: 16px; border-block: 1px solid var(--line); }
 .chapter-bar .chapter-title { color: var(--bright); font-size: clamp(18px, 2vw, 24px); line-height: 1.25; letter-spacing: -.025em; }
@@ -138,7 +108,6 @@ main:focus { outline: none; }
   .hero.hero-study { height: 690px; min-height: 690px; }
 }
 @media (max-width: 720px) {
-  .chapter-features { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
   .header nav a:first-child { display: inline-flex; }
   .contents-grid { row-gap: 34px; }
   .contents-tile h3 { font-size: 18px; line-height: 25px; }

@@ -35,6 +35,10 @@ The geometry export samples contact occlusion against the actual attached subass
 
 For the optional mesh-clearance audit, install Shapely 2.2.0 and run `tools/transmission/verify-motion.py`. For the independent path-traced lighting comparison, install Mitsuba 3.9.1 and Pillow 12.3.0 into the geometry environment, then run `tools/transmission/optical_reference.py` with that interpreter. Proofs and intermediate meshes go into the ignored `.qa/transmission/` directory.
 
+## Landing field
+
+From the repository root, run `node tools/transmission/render-field.mjs` with the hero and site dependencies installed and FFmpeg on PATH (or set `FFMPEG_PATH`). It renders four transparent WebP stills and a synchronized 32-second film of the assembly, input spindle, planetary mesh and carrier from the checked-in CAD. The 24 fps H.264 film (1.61 MB) carries the silhouette of each frame alongside its color. Browsers without usable video frame readback can play the same 32-second turn as an 8 fps, 320 × 240 transparent animated WebP (1.77 MB). Use `--poster-only` to regenerate just the stills.
+
 ## Libraries and source assets
 
 - CadQuery and cq_gears provide BRep solid operations and involute construction under Apache-2.0. The Python binding to Intel Embree supplies short-range ray queries under its BSD license. [CadQuery](https://github.com/CadQuery/cadquery) · [cq_gears](https://github.com/meadiode/cq_gears) · [embreex](https://github.com/trimesh/embreex)

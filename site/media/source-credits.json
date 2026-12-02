@@ -5,15 +5,15 @@
     {
       "files": "transmission/",
       "title": "Planetary transmission",
-      "production": "An original CadQuery and cq_gears model of a fixed-ring planetary reduction. The live model, projection and posters are derived from the same geometry.",
+      "production": "An original CadQuery and cq_gears model of a fixed-ring planetary reduction. Four synchronized camera views of the same assembly supply the moving projection and its transparent stills.",
       "interpretation": "Dyna describes low-ratio planetary actuators in Taku's arms. The 18-tooth sun, three 18-tooth planets, 54-tooth ring and 4:1 reduction are dimensions selected for this illustrative study.",
       "source": "https://www.dyna.co/dyna-2.1",
       "master": "../../tools/transmission/"
     },
     {
-      "files": "lineage/study.svg",
+      "files": "lineage/",
       "title": "Two histories of rolled aluminum",
-      "production": "An original vector engraving of aluminum sorting, refining, casting and rolling. Station ranks come from the project's supply records. Machinery and sight lines are illustrative.",
+      "production": "Original 3D process models and an engraved study of aluminum sorting, refining, casting and rolling. The homepage follows material through the machines. Station relationships come from the project's supply records. The equipment geometry is illustrative.",
       "documentedOffcutsRoute": "https://www.constellium.com/aluminum-expert-series/revolutionizing-aluminium-recycling-automotive-scrap-sorting-by-libs",
       "documentedOreRoute": "https://www.hydro.com/en/global/about-hydro/hydro-worldwide/americas/brazil/barcarena/alunorte/",
       "interpretation": "The documented Brazilian route ends at Albras. The open junction records the unknown supplier relationship with the French mill.",
