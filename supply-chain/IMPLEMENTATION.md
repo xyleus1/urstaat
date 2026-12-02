@@ -1,0 +1,82 @@
+# Part 3 — material world
+
+This view connects the existing research records to photographed material specimens.
+It does not add downstream buyers or infer factory-to-factory transactions.
+
+## Reused software
+
+- [Three.js](https://threejs.org/), MIT: WebGLRenderer, image planes, InstancedMesh,
+  EdgesGeometry and the stock LineSegments2 / LineMaterial addons.
+- [camera-controls](https://github.com/yomotsu/camera-controls), MIT: pointer and
+  touch navigation, interrupted transitions, framing and camera restoration.
+- [D3 hierarchy](https://github.com/d3/d3-hierarchy), ISC: deterministic packing.
+- [MapLibre GL JS](https://maplibre.org/), BSD-3-Clause: geographic view,
+  GeoJSON facilities, country boundaries and camera controls. Its worker is
+  self-hosted; the map does not request external tiles.
+- [Web Awesome](https://webawesome.com/), MIT: buttons, selection controls,
+  connected popups, the depth slider, evidence disclosures and the mobile drawer.
+- [LeaderLine](https://anseki.github.io/leader-line/), MIT: the record connector.
+- [Lucide](https://lucide.dev/), ISC: interface icons.
+- [Sharp](https://sharp.pixelplumbing.com/), Apache-2.0: build-time image encoding.
+
+Exact installed versions are pinned in `site/package.json` and its lockfile.
+Bundled license texts are in `assets/LICENSES.txt`. The integration code binds
+these libraries to the project's canonical IDs, controls and research records.
+
+## Photographs and geography
+
+The material photographs are existing licensed work, not generated specimens.
+`assets/materials/manifest.json` records the photographer, original source,
+license, original file hash, depicted material state and derivative URLs for
+each photograph. Credits are also available inside the selected record's
+Evidence disclosure. Neodymium and praseodymium remain two distinct samples.
+
+Adobe Photoshop removed the photographic backgrounds and produced proportional
+overview previews. Full-resolution cutouts are retained for closer inspection.
+The unchanged originals remain under `assets/materials/originals/`; derivative
+licenses remain those of their original photographs, including CC BY-SA where
+applicable. No reference site's artwork is redistributed.
+
+Country boundaries are public-domain [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/).
+Facility coordinates, their precision and their sources come from the published
+atlas. Map symbols are documented locations, not a volume or market-share map.
+
+## Research semantics
+
+`data/network.json` retains 183 canonical entities and 200 typed associations.
+`data/world-materials.json` exposes the underlying observations, ownership,
+source references and comparable cohorts without changing the source workbook
+or database. Specimen size and the world layout are compositional. Relationship
+lines do not encode tonnage, delivery time or buyer transactions.
+
+The copper / Freeport-McMoRan / Morenci path includes the recorded 72% ownership
+for its documented period. Gallium and magnesium concentration readouts retain
+their distinct years, production stages and denominators. They are not combined
+into an overall share of robotics development.
+
+## Interaction and delivery
+
+The same selection drives the specimen, company record and geographic view.
+Layers separate those entities in depth without changing their identities or
+layout. A short trace follows existing connections on explicit selection and
+then stops. Camera controls and depth transitions respect reduced motion.
+Rendering sleeps when the scene is unchanged or hidden.
+
+The initial poster is a browser capture of the actual completed world. Overview
+images load first; full-resolution specimens load for inspection. Bundled application code and
+specimen images use content-hashed filenames; vendor files are versioned.
+Geography is a separate lazy module.
+Both `/supply-chain/` and `/research/part-3/` use the same build and data revision.
+
+## Visual methods studied
+
+The implementation borrows methods rather than redistributing reference assets:
+[Tiny Tapeout Explorer](https://znah.net/tiny_explorer/) for connected depth
+layers; [Analytic Scape](https://ssbkyh.com/works/analytic_scape/) for technical
+marks anchored to actual objects; [(moth) in relay](https://moth-in-relay.net/)
+for persistent objects across geographic scale; [A Hidden Infrastructure](https://truth-and-beauty.net/projects/spun-a-hidden-infrastructure)
+for geographic exploration; [Ladon](https://www.visualcinnamon.com/portfolio/blank-bio/)
+for visual density with restrained annotation; [Spirit Plant](https://variable.io/expo-2025-spirit-plant/)
+for richness from a bounded asset library; [Lumafield](https://www.lumafield.com/scan-of-the-month/byd)
+for progressive inspection; and [MICrONS](https://www.microns-explorer.org/cortical-mm3)
+for linked physical evidence and connectivity.

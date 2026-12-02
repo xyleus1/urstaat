@@ -13,15 +13,17 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Run before you walk">
   <meta property="og:title" content="The materials behind robotics">
-  <meta property="og:description" content="An explorable network of materials, producers, and documented production locations.">
+  <meta property="og:description" content="An explorable world of materials, producers, and documented production locations.">
   <meta property="og:url" content="https://runbeforeyouwalk.com/supply-chain/">
-  <meta property="og:image" content="https://runbeforeyouwalk.com/supply-chain/assets/atlas-preview.png">
+  <meta property="og:image" content="https://runbeforeyouwalk.com/supply-chain/assets/world-poster.webp">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../site/media/cog.svg" type="image/svg+xml">
   <link rel="preload" href="./fonts/general-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/world-poster.webp" as="image" media="(min-width: 680px)" fetchpriority="high">
+  <link rel="preload" href="./assets/world-poster-mobile.webp" as="image" media="(max-width: 679px)" fetchpriority="high">
   <link rel="stylesheet" href="../site/chapters.css?v=chapters-1">
-  <link rel="stylesheet" href="./assets/network-GIXIPJIC.css">
-  <script type="module" src="./assets/network-BMWCDVM7.js"></script>
+  <link rel="stylesheet" href="./assets/network-G6CZM4IE.css">
+  <script type="module" src="./assets/network-NDDBXYV3.js"></script>
 </head>
 <body class="supply-chain" id="top">
   <a class="atlas-skip" href="#atlas">Skip to the atlas</a>
@@ -36,9 +38,18 @@
     </div>
   </header>
   <main id="atlas" class="network-atlas" tabindex="-1" aria-labelledby="page-title">
-    <h1 id="page-title" class="sr-only">The materials behind robotics</h1>
-    <!-- Graph marks, controls, and the connector use library components. -->
-    <div id="network-canvas" role="img" aria-label="Network of robotics materials, their producers, and documented production locations"></div>
+    <!-- The startup image is captured from the completed Three.js world at build time. -->
+    <picture class="world-poster-frame" aria-hidden="true">
+      <source media="(max-width: 679px)" srcset="./assets/world-poster-mobile.webp" type="image/webp">
+      <img id="world-poster" class="world-poster" src="./assets/world-poster.webp" alt="" fetchpriority="high" decoding="async">
+    </picture>
+    <div id="network-canvas" role="group" aria-label="Explore robotics materials, their producers, and documented production locations"></div>
+    <div id="world-map" class="world-map" role="region" aria-label="Geographic supply view" hidden></div>
+    <div id="record-boundary" aria-hidden="true"></div>
+    <div class="world-intro">
+      <h1 id="page-title">Material supply</h1>
+      <div id="world-context" class="world-context" aria-live="polite" aria-atomic="true"></div>
+    </div>
     <div id="network-fallback" class="network-fallback" hidden><ul class="network-records"><li><a href="./data/atlas.json" data-entity="neodymium-praseodymium">Neodymium + praseodymium</a></li>
 <li><a href="data/companies/co-3dd759fb11bdda05.json" data-entity="co-3dd759fb11bdda05">China Northern Rare Earth (Group) High-Tech</a></li>
 <li><a href="data/companies/co-6d485672e250730b.json" data-entity="co-6d485672e250730b">China Rare Earth Group</a></li>
@@ -218,11 +229,11 @@
 <li><a href="./data/atlas.json" data-entity="gallois-antsirakambo-graphite">Antsirakambo — Gallois</a></li>
 <li><a href="./data/atlas.json" data-entity="tsingshan-morowali-nickel-indonesia">Tsingshan operations — Morowali</a></li>
 <li><a href="./data/atlas.json" data-entity="yunnan-tin-wenshan-indium">Wenshan Zinc–Indium Refinery</a></li></ul></div>
-    <div class="network-dock" aria-label="Explore the supply network">
+    <div class="network-dock" aria-label="Explore the material world">
       <form id="network-search-form" class="network-search" role="search">
         <span data-icon="search" aria-hidden="true"></span>
         <label class="sr-only" for="network-search">Find a material, company, or location</label>
-        <input id="network-search" type="search" list="network-suggestions" placeholder="Find a material or company" autocomplete="off" spellcheck="false">
+        <input id="network-search" type="search" list="network-suggestions" placeholder="Find a material or company" autocomplete="off" spellcheck="false" enterkeyhint="search">
         <datalist id="network-suggestions"></datalist>
       </form>
       <div id="family-controls" class="family-controls" role="group" aria-label="Material family">
@@ -239,20 +250,34 @@
         <wa-option value="electronics">Electronics</wa-option>
         <wa-option value="body-frame">Body / frame</wa-option>
       </wa-select>
-      <div class="network-camera" role="group" aria-label="Network camera">
-        <wa-button id="zoom-out" appearance="plain" aria-label="Zoom out"><span data-icon="minus" aria-hidden="true"></span></wa-button>
-        <wa-button id="zoom-in" appearance="plain" aria-label="Zoom in"><span data-icon="plus" aria-hidden="true"></span></wa-button>
-        <wa-button id="network-reset" appearance="plain" aria-label="Reset network view"><span data-icon="scan" aria-hidden="true"></span></wa-button>
+      <div class="network-tools" role="group" aria-label="World view">
+        <wa-button id="world-layers" class="world-view-button" appearance="plain" aria-controls="layers-popup" aria-expanded="false" aria-pressed="false">
+          <span data-icon="layers" aria-hidden="true"></span><span>Layers</span>
+        </wa-button>
+        <wa-button id="world-geography" class="world-view-button" appearance="plain" aria-label="Geography view" aria-controls="world-map" aria-pressed="false">
+          <span data-icon="map" aria-hidden="true"></span><span class="view-button-label">Geography</span>
+        </wa-button>
+        <div class="network-camera" role="group" aria-label="World camera">
+          <wa-button id="zoom-out" appearance="plain" aria-label="Zoom out"><span data-icon="minus" aria-hidden="true"></span></wa-button>
+          <wa-button id="zoom-in" appearance="plain" aria-label="Zoom in"><span data-icon="plus" aria-hidden="true"></span></wa-button>
+        </div>
+        <wa-button id="network-reset" class="world-reset" appearance="plain" aria-label="Reset material world"><span data-icon="scan" aria-hidden="true"></span></wa-button>
       </div>
     </div>
     <div id="network-status" class="sr-only" role="status" aria-live="polite"></div>
   </main>
-  <wa-popup id="entity-popup" placement="right-start" distance="28" hover-bridge flip shift>
+  <wa-popup id="layers-popup" anchor="world-layers" placement="top-end" distance="16" flip shift shift-padding="20">
+    <div class="layers-panel">
+      <wa-slider id="layer-separation" label="Layer separation" min="0" max="1" step="0.01" value="0" size="m"></wa-slider>
+      <div class="layers-endpoints" aria-hidden="true"><span>Joined</span><span>Separated</span></div>
+    </div>
+  </wa-popup>
+  <wa-popup id="entity-popup" placement="right-start" distance="28" hover-bridge flip shift shift-padding="20">
     <div id="entity-panel" class="entity-panel" role="dialog" aria-labelledby="entity-title"></div>
   </wa-popup>
   <wa-drawer id="entity-drawer" placement="bottom" label="Research details">
     <div id="drawer-content"></div>
   </wa-drawer>
-  <noscript><style>.network-fallback[hidden]{display:block!important}.network-dock,#network-canvas{display:none!important}</style></noscript>
+  <noscript><style>.network-fallback[hidden]{display:block!important}.network-dock,.world-intro,#network-canvas,#world-poster,#world-map{display:none!important}</style></noscript>
 </body>
 </html>

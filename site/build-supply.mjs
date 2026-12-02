@@ -6,6 +6,7 @@ import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { baseMapMarkup, escapeMarkup, createMapProjection, normalizeMapSites, shareRadius } from './supply-map.js';
 import { writeSupplyNetwork } from './scripts/build-supply-network.mjs';
+import { writeSupplyWorld } from './scripts/build-supply-world.mjs';
 
 const site = dirname(fileURLToPath(import.meta.url));
 const publication = resolve(site, '../supply-chain');
@@ -64,13 +65,16 @@ async function packageLicense(name) {
 export async function buildSupply() {
   await mkdir(assets, { recursive: true });
   const network = await writeSupplyNetwork();
-  const [template, atlasSource, networkSource, worldSource] = await Promise.all([
+  await writeSupplyWorld();
+  const [template, atlasSource, networkSource, worldSource, materialsSource, evidenceSource] = await Promise.all([
     readFile(join(publication, 'index.template.html'), 'utf8'),
     readFile(join(publication, 'data/atlas.json'), 'utf8'),
     readFile(join(publication, 'data/network.json'), 'utf8'),
     readFile(join(publication, 'data/world.json'), 'utf8'),
+    readFile(join(publication, 'assets/materials/manifest.json'), 'utf8'),
+    readFile(join(publication, 'data/world-materials.json'), 'utf8'),
   ]);
-  const dataVersion = hash(atlasSource + '\n' + networkSource);
+  const dataVersion = hash(atlasSource + '\n' + networkSource + '\n' + materialsSource + '\n' + evidenceSource);
   const result = await build({
     absWorkingDir: site,
     entryPoints: ['supply-chain.js'],
@@ -128,6 +132,7 @@ export async function buildSupply() {
   }))].sort();
   const packageNames = [...new Set([...runtimePackages, 'd3-hierarchy', 'elkjs', 'leader-line'])].sort();
   const licenses = await Promise.all(packageNames.map(packageLicense));
+  const legacyLicenses = await readFile(join(site, 'supply-legacy-LICENSES.txt'), 'utf8');
   const leaderLine = await readFile(join(site, 'node_modules/leader-line/leader-line.min.js'));
   const leaderName = 'leader-line-1.0.8.min.js';
   const mapWorker = await readFile(join(site, 'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs'));
@@ -139,6 +144,7 @@ export async function buildSupply() {
   const manifest = {
     script: scriptPath, style: stylePath,
     network: './data/network.json', world: './data/world.json', data: './data/atlas.json',
+    materials: './assets/materials/manifest.json', evidence: './data/world-materials.json',
     leaderLine: `./assets/${leaderName}`, dataVersion,
     mapWorker: `./assets/${mapWorkerName}`,
     scriptBytes: entryMetadata.bytes,
@@ -162,7 +168,7 @@ export async function buildSupply() {
     }),
     writeFile(join(assets, leaderName), leaderLine),
     writeFile(join(assets, mapWorkerName), mapWorker),
-    writeFile(join(assets, 'LICENSES.txt'), `${licenses.join('\n\n----------------\n\n')}\n\nELK is used unmodified at build time under EPL-2.0.\nNatural Earth country boundaries: public domain.\nhttps://www.naturalearthdata.com/about/terms-of-use/\n`),
+    writeFile(join(assets, 'LICENSES.txt'), `${licenses.join('\n\n----------------\n\n')}\n\n${legacyLicenses}\n\nELK is used unmodified at build time under EPL-2.0.\nNatural Earth country boundaries: public domain.\nhttps://www.naturalearthdata.com/about/terms-of-use/\n`),
     writeFile(join(publication, 'index.html'), page),
     writeFile(join(chapterDirectory, 'index.html'), chapterPage),
     writeFile(join(publication, 'asset-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`),

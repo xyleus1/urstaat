@@ -25,6 +25,7 @@
     "@sigma/layer-webgl": "4.0.0",
     "@sigma/node-border": "4.0.0",
     "@sigma/utils": "4.0.0",
+    "camera-controls": "3.1.2",
     "d3-geo": "3.1.1",
     "d3-scale": "4.0.2",
     "d3-selection": "3.0.1",
@@ -35,7 +36,9 @@
     "lucide": "1.85.0",
     "maplibre-gl": "6.20.0",
     "motion": "14.14.0",
-    "sigma": "4.0.6"
+    "sharp": "0.35.6",
+    "sigma": "4.0.6",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "d3-hierarchy": "3.1.3",
