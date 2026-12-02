@@ -51,21 +51,20 @@ function atmosphere(canvas) {
 
 const fields = {
   transmission: () => import('./drive-field.js').then(m => m.mountDriveField),
-  lineage: () => import('./factory-field.js?v=engraved-1').then(m => m.mountFactoryField),
+  lineage: () => import('./lineage.js?v=landing-print-1').then(m => m.mountLineage),
 };
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const connection = navigator.connection;
 
 for (const stage of document.querySelectorAll('#specimens [data-field]')) {
   const section = stage.closest('section');
-  const setBackgroundPlaying = stage.dataset.field === 'transmission'
-    ? atmosphere(section.querySelector('.chapter-air'))
-    : playing => stage.toggleAttribute('data-inking', playing);
+  const sky = section.querySelector('.chapter-air');
+  const setBackgroundPlaying = sky && atmosphere(sky);
   let visible = false, away = false, scene, loading;
   function update() {
     const saveData = connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType);
     const playing = visible && !away && !document.hidden && !motion.matches && !saveData;
-    setBackgroundPlaying(playing);
+    setBackgroundPlaying?.(playing);
     if (scene) scene.setPlaying(playing);
     else if (playing && !loading) {
       loading = fields[stage.dataset.field]().then(mount => mount(stage)).then(result => {
@@ -79,7 +78,7 @@ for (const stage of document.querySelectorAll('#specimens [data-field]')) {
       visible = entry.isIntersecting;
       update();
     });
-    observer.observe(section);
+    observer.observe(sky ? section : stage);
   } else { visible = true; update(); }
   document.addEventListener('visibilitychange', update);
   motion.addEventListener('change', update);

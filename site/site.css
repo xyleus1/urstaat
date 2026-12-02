@@ -49,35 +49,11 @@ main:focus { outline: none; }
 .chapter-air { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .chapter-field [data-field] { position: absolute; pointer-events: none; }
 .chapter-field .drive-field { inset: 0 0 62px; }
-.chapter-field .factory-field { inset: 3% clamp(20px, 3.5vw, 78px) 68px auto; width: 80%; container-type: size; }
-.factory-field :is(picture, img, canvas) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
-/* Register the engraved plate to the same contained image and ground plane as the mill. */
-.factory-engraving {
-  inset: 50% auto auto 50%; transform: translate(-50%, -50%);
-  width: min(100cqw, 225cqh); height: auto; aspect-ratio: 2.25;
-}
-.factory-projection { transform: matrix(12.659, 4.452, -4.359, 12.930, 502.038, 615.732); }
-.engraved-route, .route-stop, .travelling-ink {
-  fill: none; stroke-linecap: round; stroke-linejoin: round;
-}
-.engraved-route, .route-stop { stroke: #79786c; stroke-width: .095; }
-.travelling-ink {
-  stroke: #9c4927; stroke-width: .22; stroke-dasharray: 5 95;
-  animation: follow-material 14s linear infinite paused;
-  animation-delay: -3s;
-}
-.ore-ink { stroke-width: .19; animation-duration: 21s; animation-delay: -12s; }
-@keyframes follow-material { from { stroke-dashoffset: 5; } to { stroke-dashoffset: -95; } }
-@media (prefers-reduced-motion: no-preference) {
-  .factory-field[data-inking] .travelling-ink { animation-play-state: running; }
-}
-@media (max-width: 650px) {
-  .factory-engraving { width: min(100cqw, 140cqh); aspect-ratio: 1.4; }
-  .factory-projection { transform: matrix(9.551, 8.729, -10.607, 7.859, 517.968, 608.336); }
-  .ore-impression { transform: translate(-13px, -5px); }
-  .travelling-ink { stroke-width: .30; }
-  .engraved-route, .route-stop { stroke-width: .13; }
-}
+.chapter-field .lineage-print { inset: 2% clamp(20px, 3.5vw, 78px) 62px auto; width: 80%; }
+.lineage-print > :is(img, svg) { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: right center; }
+.lineage-print > svg { visibility: hidden; }
+.lineage-print[data-press-running] > svg { visibility: visible; }
+.lineage-print[data-press-running] > img { visibility: hidden; }
 .chapter-jump {
   position: absolute; left: var(--field-edge); bottom: clamp(14px, 2.2vw, 38px); z-index: 1;
   display: inline-flex; align-items: center; gap: 9px; min-height: 44px;
@@ -96,7 +72,7 @@ main:focus { outline: none; }
   .chapter-fields { --field-edge: 20px; }
   .chapter-field { height: clamp(388px, 104vw, 490px); }
   .chapter-field .drive-field { bottom: 55px; }
-  .chapter-field .factory-field { width: 96%; inset: 3% 1% 55px auto; }
+  .chapter-field .lineage-print { width: 96%; inset: 3% 2% 55px auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .chapter-jump:is(:hover, :focus-visible) img { transform: none; }
