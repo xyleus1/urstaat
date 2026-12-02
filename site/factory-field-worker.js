@@ -1,4 +1,4 @@
-import { loadFactoryMesh, paintFactory } from './factory-field.js';
+import { loadFactoryMesh, paintFactory } from './factory-field.js?v=engraved-1';
 
 const surface = new OffscreenCanvas(1, 1);
 let render, compact;
