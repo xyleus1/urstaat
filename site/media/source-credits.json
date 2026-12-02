@@ -1,6 +1,23 @@
 {
   "retrieved": "2026-11-12",
   "purpose": "Local research website previews; source attribution and rights provenance.",
+  "specimens": [
+    {
+      "files": "specimens/optics-*.webp",
+      "description": "Illustrative cutaway of a machine-vision lens and sensor for the Teardown chapter.",
+      "production": "Original Recraft and Adobe artwork with three registered focus planes.",
+      "reference": "https://www.edmundoptics.com/knowledge-center/application-notes/imaging/the-anatomy-of-a-lens/",
+      "designReference": "https://annualreport.gallery/#paulrand-ibm-1978"
+    },
+    {
+      "files": "specimens/relief-*.webp",
+      "description": "Conceptual bauxite relief showing the marine and slurry-pipeline supply routes to Alunorte. The vessel and pipe appear at different scales.",
+      "production": "Original Recraft and Adobe artwork with three registered lighting states.",
+      "reference": "https://www.hydro.com/en/global/about-hydro/hydro-worldwide/americas/brazil/barcarena/alunorte/",
+      "shippingReference": "https://www.hbsa.com.br/wp-content/uploads/2024/06/Hidrovias_RI2023_D5.pdf#page=21",
+      "designReference": "https://annualreport.gallery/#McGillLibrary-638766-33907"
+    }
+  ],
   "videos": [
     {
       "key": "1",

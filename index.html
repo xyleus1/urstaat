@@ -20,7 +20,7 @@
   <link rel="preload" href="https://cdn.fontshare.com/wf/LHQJ5KSAL7VGAEIDSTEXCCOIUKFLT2I6/GW57XUEG4ZBVMLZZTQZTGYPROITRRQ5W/JA3IZUEMJ2J6WWT2OQVJOAWDXO3YL4YG.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="revision/styles.css?v=hero-refinement-20261118-1">
   <link rel="stylesheet" href="hero/hero.css?v=epigraph-1">
-  <link rel="stylesheet" href="site/site.css?v=chapter-entrances-1">
+  <link rel="stylesheet" href="site/site.css?v=specimens-1">
   <link rel="stylesheet" href="site/videos.css?v=finish-1">
   <link rel="stylesheet" href="site/graph.css?v=sketch-context-20261118-1">
   <link rel="stylesheet" href="site/footer.css?v=finish-1">
@@ -124,24 +124,28 @@
           </a>
         </div>
       </section>
-      <nav class="chapter-features" aria-label="Teardown and supply chain">
-        <a href="research/part-2/#face">
-          <span class="chapter-plate optics-plate" aria-hidden="true">
-            <picture class="eye-shell">
-              <source media="(max-width: 720px)" srcset="research/part-2/stills/face-mobile.webp">
-              <img src="research/part-2/stills/face.webp" width="1440" height="702" alt="" loading="lazy" decoding="async">
-            </picture>
-            <img class="eye-cutaway" src="research/part-2/cutaways/optics.webp" width="1080" height="550" alt="" fetchpriority="low" decoding="async">
+      <nav class="chapter-features" id="specimens" aria-label="Teardown and supply chain">
+        <a href="research/part-2/#face" aria-describedby="optical-specimen">
+          <span class="chapter-plate" data-planes="optics-near optics-far" aria-hidden="true"
+                style="background-image: url(data:image/webp;base64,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)">
+            <img src="site/media/specimens/optics-middle-640.webp"
+                 srcset="site/media/specimens/optics-middle-640.webp 640w, site/media/specimens/optics-middle-800.webp 800w, site/media/specimens/optics-middle-1200.webp 1200w, site/media/specimens/optics-middle-1536.webp 1536w"
+                 sizes="(max-width: 720px) calc(100vw - 40px), (max-width: 1100px) calc(50vw - 44px), (max-width: 1680px) calc(50vw - 76px), 764px"
+                 width="1200" height="600" alt="" loading="lazy" decoding="async">
           </span>
           <span class="chapter-caption">Teardown</span>
+          <span id="optical-specimen" hidden>An illustrative optical barrel in section, from the machined rim through the glass to the sensor.</span>
         </a>
         <a href="research/part-3/" aria-describedby="bauxite-routes">
-          <svg class="chapter-plate bauxite-plate" viewBox="0 0 720 360" aria-hidden="true" focusable="false">
-            <desc id="bauxite-routes">Bauxite reaches the Alunorte refinery in Pará, Brazil, by ship from Porto Trombetas and by pipeline from Paragominas.</desc>
-            <use href="site/media/para-bauxite.svg#plate"></use>
-            <use class="bauxite-trace" href="site/media/para-bauxite.svg#route-lines"></use>
-          </svg>
+          <span class="chapter-plate" data-planes="relief-left relief-right" aria-hidden="true"
+                style="background-image: url(data:image/webp;base64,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)">
+            <img src="site/media/specimens/relief-middle-640.webp"
+                 srcset="site/media/specimens/relief-middle-640.webp 640w, site/media/specimens/relief-middle-800.webp 800w, site/media/specimens/relief-middle-1200.webp 1200w, site/media/specimens/relief-middle-1536.webp 1536w"
+                 sizes="(max-width: 720px) calc(100vw - 40px), (max-width: 1100px) calc(50vw - 44px), (max-width: 1680px) calc(50vw - 76px), 764px"
+                 width="1200" height="600" alt="" loading="lazy" decoding="async">
+          </span>
           <span class="chapter-caption">Supply chain <small>Forthcoming</small></span>
+          <span id="bauxite-routes" hidden>A sculpted interpretation of two bauxite routes to the Alunorte refinery in Pará, Brazil. Ore from Porto Trombetas travels by ship to Vila do Conde. Ore from Paragominas arrives by pipeline.</span>
         </a>
       </nav>
       <section id="trajectories" aria-label="Robotics trajectories"><div id="robotics-graph"></div></section>
@@ -166,5 +170,6 @@
 </footer>
   </div>
   <script type="module" src="site/app.js?v=orbit-2"></script>
+  <script type="module" src="site/specimens.js?v=1" fetchpriority="low"></script>
 </body>
 </html>
