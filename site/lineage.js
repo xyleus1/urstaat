@@ -59,6 +59,8 @@ function prepareWinding(svg, spec) {
     ];
     return { front, back, lengths, span: lengths.at(-1), print };
   });
+  // The second witness mark should reach the coil even on the longest sheet.
+  const feedLength = Math.max(395, 44 * spec.rollRadius / 3.7 + 1.48 * dies[0].span + 1.3 * spec.coilRadius);
   const project = (x, y, z) =>
     spec.basis[0].map((a, k) => a * x + spec.basis[1][k] * y + spec.basis[2][k] * z);
   const determinant = (a, b) => a[0] * b[1] - a[1] * b[0];
@@ -81,7 +83,7 @@ function prepareWinding(svg, spec) {
   function draw(u, transform) {
     if (u === last) return;
     last = u;
-    const distance = ease(u) * 395;
+    const distance = ease(u) * feedLength;
     const index = Math.round(3 * Math.min(1, phase(u, 0, 0.17), 1 - phase(u, 0.85, 1)));
     const die = dies[index];
     if (index !== lastDie) {
@@ -149,14 +151,62 @@ function prepareWinding(svg, spec) {
   };
 }
 
-export async function mountLineage(stage) {
+export function mountResponsiveLineage(stage) {
+  const print = stage.querySelector('picture img');
+  let source, controller, press, playback, playing = false;
+
+  // The browser chooses the composition for both the static print and its
+  // moving paths. A rotation can finish loading a different print mid-take.
+  function update() {
+    if (print.currentSrc !== source) {
+      source = print.currentSrc;
+      if (press) {
+        playback = press.playback();
+        press.dispose();
+        press = null;
+      }
+      controller?.abort();
+      controller = null;
+    }
+    if (press) {
+      press.setPlaying(playing);
+      return;
+    }
+    if (!source || !playing || controller) return;
+    const job = new AbortController();
+    controller = job;
+    mountLineage(stage, { source, signal: job.signal, playback })
+      .then(result => {
+        if (job.signal.aborted) { result.dispose(); return; }
+        press = result;
+        press.setPlaying(playing);
+      })
+      .catch(() => { /* The native print remains visible if the live copy fails. */ })
+      .finally(() => { if (controller === job) controller = null; });
+  }
+  print.addEventListener('load', update);
+  return {
+    setPlaying(active) { playing = active; update(); },
+    dispose() {
+      playing = false;
+      print.removeEventListener('load', update);
+      controller?.abort();
+      press?.dispose();
+    },
+  };
+}
+
+export async function mountLineage(stage, { source, signal: fetchSignal, playback } = {}) {
   const print = stage.querySelector('img');
-  const response = await fetch(print?.currentSrc || print?.src || new URL('./media/lineage/study.svg', import.meta.url));
+  const url = source || print?.currentSrc || print?.src || new URL('./media/lineage/study.svg', import.meta.url);
+  const response = await fetch(url, { signal: fetchSignal });
   if (!response.ok) throw new Error(`Aluminium drawing unavailable (${response.status})`);
   const documentSVG = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
   const svg = document.importNode(documentSVG.documentElement, true);
   if (svg.localName !== 'svg' || !svg.classList.contains('ll-plate'))
     throw new Error('Invalid aluminium drawing');
+  if (fetchSignal?.aborted) throw new DOMException('The print changed', 'AbortError');
+  if (playback) svg.dataset.route = playback.route;
   svg.setAttribute('aria-hidden', 'true');
   stage.append(svg);
 
@@ -206,7 +256,7 @@ export async function mountLineage(stage) {
     request = 0,
     disposed = false,
     canonical = true;
-  let playing = false, elapsed = 0;
+  let playing = false, elapsed = playback?.elapsed || 0;
 
   const compact = () => {
     const width = stage.clientWidth;
@@ -513,6 +563,7 @@ export async function mountLineage(stage) {
   if (viewportObserver) viewportObserver.observe(stage);
   return {
     setRoute,
+    playback() { return { route: svg.dataset.route, elapsed }; },
     setPlaying(active) {
       if (playing === active || disposed) return;
       playing = active;

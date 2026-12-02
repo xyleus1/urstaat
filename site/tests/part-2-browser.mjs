@@ -35,7 +35,7 @@ try {
   const checkFields = async home => {
     const sections = await page.$$('#specimens section');
     assert.equal(sections.length, 2);
-    const width = await page.evaluate(() => document.documentElement.clientWidth);
+    const [width, height] = await page.evaluate(() => [document.documentElement.clientWidth, innerHeight]);
     let previousBottom = await page.$eval('#contents', node => node.getBoundingClientRect().bottom + scrollY);
     for (const [i, section] of sections.entries()) {
       await section.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -68,7 +68,10 @@ try {
       assert.ok(Math.abs(info.left) <= 1 && Math.abs(info.right - width) <= 1, info.name + ' spans the page');
       assert.ok(info.top >= previousBottom - 1, info.name + ' follows the previous section');
       assert.ok(info.ctaY >= 0.7 && info.ctaY <= 1, info.name + ' link sits at the bottom');
-      if (i === 1) assert.ok(info.ctaX > 0.5, 'The supply chain link is on the right');
+      if (i === 1) {
+        assert.ok(Math.abs(info.bottom - info.top - height) <= 1, 'Supply chain fills the viewport height');
+        assert.ok(info.ctaX > 0.5, 'The supply chain link is on the right');
+      }
       previousBottom = info.bottom;
     }
     assert.ok(await page.$eval('#trajectories', el => el.getBoundingClientRect().top + scrollY) >= previousBottom - 1);
@@ -202,16 +205,19 @@ try {
   // Isolate the machinery from the ambient background so drifting dots cannot
   // make a still gearbox or production line pass the motion check.
   await page.addStyleTag({ content: '.chapter-air { visibility: hidden !important; }' });
+  const checkWinding = async field => {
+    const winding = await field.waitForSelector('svg [data-motion="winding"]', { visible: true });
+    await page.waitForFunction(el => getComputedStyle(el).transform !== 'none', {}, winding);
+    const initial = await winding.evaluate(el => getComputedStyle(el).transform);
+    await page.waitForFunction((el, before) => getComputedStyle(el).transform !== before, {}, winding, initial);
+  };
   for (const field of await page.$$('#specimens [data-field]')) {
     await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await field.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
     if (await field.evaluate(el => el.dataset.field === 'lineage')) {
-      const winding = await field.waitForSelector('svg [data-motion="winding"]', { visible: true });
+      await checkWinding(field);
       assert.ok(await field.$('svg [data-motion="charge-door"]'), 'The drawing includes the furnace door');
       assert.equal(await field.$('canvas'), null, 'The machines are drawn as vectors');
-      await page.waitForFunction(el => getComputedStyle(el).transform !== 'none', {}, winding);
-      const initial = await winding.evaluate(el => getComputedStyle(el).transform);
-      await page.waitForFunction((el, initial) => getComputedStyle(el).transform !== initial, {}, winding, initial);
     }
     let previous = Buffer.from(await field.screenshot()), changes = 0;
     const deadline = Date.now() + 10000;
@@ -222,6 +228,26 @@ try {
       previous = next;
     }
     assert.equal(changes, 2, 'Each field keeps animating its mechanical artwork');
+  }
+
+  const supply = await page.$('#supply-chain [data-field]');
+  let source = await supply.$eval('picture img', img => img.currentSrc);
+  for (const [width, height] of [[844, 390], [390, 844]]) {
+    await page.setViewport({ width, height, hasTouch: true, isMobile: true });
+    await supply.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.waitForFunction((stage, previous, width, height) => {
+      if (innerWidth !== width || innerHeight !== height) return false;
+      const img = stage.querySelector('picture img');
+      const choice = [...stage.querySelectorAll('picture source')].find(node => matchMedia(node.media).matches) || img;
+      const expected = new URL(choice.getAttribute('srcset') || img.src, location.href).href;
+      const mounted = stage.querySelectorAll(':scope > svg');
+      const box = mounted[0]?.viewBox.baseVal;
+      return img.complete && img.currentSrc === expected && expected !== previous
+        && mounted.length === 1 && box.width === Number(choice.getAttribute('width'))
+        && box.height === Number(choice.getAttribute('height'));
+    }, {}, supply, source, width, height);
+    await checkWinding(supply);
+    source = await supply.$eval('picture img', img => img.currentSrc);
   }
 
   await page.setJavaScriptEnabled(false);

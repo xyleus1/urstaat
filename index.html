@@ -20,7 +20,7 @@
   <link rel="preload" href="https://cdn.fontshare.com/wf/LHQJ5KSAL7VGAEIDSTEXCCOIUKFLT2I6/GW57XUEG4ZBVMLZZTQZTGYPROITRRQ5W/JA3IZUEMJ2J6WWT2OQVJOAWDXO3YL4YG.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="revision/styles.css?v=hero-refinement-20261118-1">
   <link rel="stylesheet" href="hero/hero.css?v=epigraph-1">
-  <link rel="stylesheet" href="site/site.css?v=lineage-print-1">
+  <link rel="stylesheet" href="site/site.css?v=full-screen-print-1">
   <link rel="stylesheet" href="site/drive-field.css">
   <link rel="stylesheet" href="site/videos.css?v=finish-1">
   <link rel="stylesheet" href="site/graph.css?v=sketch-context-20261118-1">
@@ -138,7 +138,14 @@
       </section>
       <section class="chapter-field" id="supply-chain" data-chapter="supply-chain" aria-label="Supply chain">
         <div class="lineage-print" data-field="lineage" aria-hidden="true">
-          <img src="site/media/lineage/landing-engraving.svg" alt="" width="960" height="510" loading="lazy" decoding="async">
+          <picture>
+            <source media="(max-aspect-ratio: 17/25) and (max-height: 650px), (min-aspect-ratio: 8/15) and (max-aspect-ratio: 17/25)" srcset="site/media/lineage/landing-engraving-compact.svg" width="420" height="688">
+            <source media="(max-aspect-ratio: 17/25)" srcset="site/media/lineage/landing-engraving-portrait.svg" width="420" height="808">
+            <source media="(max-aspect-ratio: 27/25)" srcset="site/media/lineage/landing-engraving-square.svg" width="700" height="760">
+            <source media="(max-aspect-ratio: 151/100)" srcset="site/media/lineage/landing-engraving-landscape.svg" width="880" height="640">
+            <source media="(min-aspect-ratio: 213/100)" srcset="site/media/lineage/landing-engraving-panorama.svg" width="1260" height="480">
+            <img src="site/media/lineage/landing-engraving.svg?v=full-screen-1" alt="" width="960" height="520" loading="lazy" decoding="async">
+          </picture>
         </div>
         <a class="chapter-jump" href="research/part-3/?material=aluminum">See the supply chain<img src="site/media/arrow-up-right.svg" alt="" width="15" height="15"></a>
       </section>
@@ -168,6 +175,6 @@
 </footer>
   </div>
   <script type="module" src="site/app.js?v=orbit-2"></script>
-  <script type="module" src="site/entrances.js?v=lineage-print-1" fetchpriority="low"></script>
+  <script type="module" src="site/entrances.js?v=full-screen-print-1" fetchpriority="low"></script>
 </body>
 </html>
