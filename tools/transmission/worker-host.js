@@ -15,9 +15,12 @@
     dead = false;
   return new Promise((resolve, reject) => {
     let attached = false;
+    // A suspended GPU process can leave the offscreen canvas silent without an error event.
+    const startupTimer = setTimeout(fallback, 6500);
     function dispose() {
       if (dead) return;
       dead = true;
+      clearTimeout(startupTimer);
       worker.terminate();
       paper.remove();
       metal.remove();
@@ -66,6 +69,7 @@
         return;
       }
       if (data.type === 'ready') {
+        clearTimeout(startupTimer);
         stage.append(paper, metal);
         attached = true;
         resolve(api);

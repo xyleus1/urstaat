@@ -217,6 +217,23 @@ try {
     await follow('.chapter-turn', part2);
   }
 
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+  const silentStudio = await page.evaluateOnNewDocument(() => {
+    const NativeWorker = Worker;
+    window.Worker = class extends NativeWorker {
+      constructor(url, options) {
+        super(String(url).endsWith('transmission-worker.js')
+          ? URL.createObjectURL(new Blob(['self.onmessage = () => {}'], { type: 'text/javascript' }))
+          : url, options);
+      }
+    };
+  });
+  await page.goto(origin + '/#specimens');
+  await page.$eval('[data-study="transmission"]', el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page.waitForSelector('[data-transmission-renderer="canvas"]', { timeout: 18000 });
+  await page.waitForFunction(() => document.querySelector('#input-turn').value === '360');
+  await page.removeScriptToEvaluateOnNewDocument(silentStudio.identifier);
+
   await page.setJavaScriptEnabled(false);
   await page.setViewport({ width: 320, height: 568, hasTouch: true, isMobile: true });
   const home = origin + '/urstaat/';
