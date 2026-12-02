@@ -1,25 +1,15 @@
 .landing-colophon {
-  padding: clamp(64px, 7vw, 112px) 24px;
+  padding-block: 16px;
   background: var(--supply-paper);
   color: #34382f;
   color-scheme: light;
-  text-align: center;
+  font-size: 13px;
+  line-height: 1.4;
 }
 
-.landing-colophon figure, .landing-colophon blockquote { margin: 0; }
-
-.landing-colophon p {
-  max-width: 34ch;
-  margin: 0 auto;
-  font-size: clamp(21px, 2.2vw, 32px);
-  line-height: 1.28;
-  letter-spacing: -.025em;
-  text-wrap: balance;
-}
+.landing-colophon blockquote { margin: 0; }
 
 .landing-colophon figcaption {
-  margin-top: 12px;
+  margin-top: 2px;
   color: #575a50;
-  font-size: 13px;
-  line-height: 1.5;
 }
