@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
 import { startPreviewServer } from './preview-server.mjs';
+import { getProductionChart } from '../supply-production-chart.mjs';
 
 const { server, origin } = await startPreviewServer();
 const screenshots = fileURLToPath(new URL('../../.qa/network/', import.meta.url));
@@ -13,6 +14,7 @@ const PLS = 'co-436bcffefb8ebe99';
 const PLS_ALIAS = 'co-74002a440d895473';
 const MP = 'co-4ef9c3a520813a50';
 const KOREA = 'co-1839650d72706cf5';
+const evidence = JSON.parse(await readFile(new URL('../../supply-chain/data/world-materials.json', import.meta.url), 'utf8'));
 try {
   browser = await puppeteer.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] });
   const page = await browser.newPage();
@@ -54,6 +56,65 @@ try {
     const response = await page.goto(origin + path, { waitUntil: 'networkidle0' });
     assert.equal(response.status(), 200); await ready();
   };
+  const production = async (host, materialId, year = null) => {
+    const expected = getProductionChart(evidence, materialId, { year });
+    const selector = `${host} .entity-production[data-material="${materialId}"]`;
+    await page.waitForSelector(selector, { timeout: 10000 });
+    if (expected.rows.length) await page.waitForSelector(`${selector} .production-chart[data-chart-ready="true"] svg`, { timeout: 10000 });
+    const actual = await page.evaluate(({ selector, host }) => {
+      const section = document.querySelector(selector), chart = section.querySelector('.production-chart');
+      const rows = [...section.querySelectorAll('.production-rows .production-row')].map(row => ({
+        companyId: row.querySelector('[data-entity]')?.dataset.entity,
+        share: Number(row.dataset.share), name: row.querySelector('.production-name').textContent,
+        value: row.querySelector('.production-value').textContent,
+      }));
+      const first = section.querySelector('.production-rows .production-row');
+      const plotWidth = chart && first ? chart.clientWidth
+        - first.querySelector('.production-name').getBoundingClientRect().width
+        - first.querySelector('.production-value').getBoundingClientRect().width - 24 : 0;
+      const bars = [...section.querySelectorAll('.production-marks svg path, .production-marks svg rect')].flatMap(shape => {
+        const style = getComputedStyle(shape), bounds = shape.getBBox();
+        return style.fill === 'rgb(255, 255, 255)' && Number(style.fillOpacity) === 1
+          && bounds.height >= 6 && bounds.height <= 8 ? [{ width: bounds.width, y: bounds.y }] : [];
+      }).sort((a, b) => a.y - b.y);
+      return { rows, bars, plotWidth, domainMax: Number(chart?.dataset.domainMax),
+        scaleLabels: [...section.querySelectorAll('.production-scale span')].map(element => element.textContent.trim()),
+        heading: section.querySelector('.production-heading').textContent,
+        missing: section.querySelectorAll('.production-missing .production-row').length,
+        hasChart: !!chart, overflow: section.scrollWidth > section.clientWidth + 1,
+        pageOverflow: document.documentElement.scrollWidth > innerWidth,
+        evidence: [...document.querySelectorAll(`${host} wa-details, ${host} a, ${host} button`)]
+          .some(element => element.getAttribute('summary') === 'Evidence' || element.textContent.trim() === 'Evidence')
+          || !!document.querySelector(`${host} .entity-evidence`),
+      };
+    }, { selector, host });
+    assert.equal(actual.evidence, false, 'The Evidence control has been removed');
+    assert.equal(actual.overflow, false, 'Production details fit their panel');
+    assert.equal(actual.pageOverflow, false, 'Production details do not widen the page');
+    if (expected.year) assert.ok(actual.heading.includes(String(expected.year)), `${materialId}: dated production heading`);
+    assert.equal(actual.rows.length, expected.rows.length, `${materialId}: reported producers`);
+    assert.equal(actual.missing, expected.unavailable.length, `${materialId}: unreported shares remain unreported`);
+    actual.rows.forEach((row, index) => {
+      assert.equal(row.companyId, expected.rows[index].companyId, `${materialId}: descending company order`);
+      assert.ok(Math.abs(row.share - expected.rows[index].share) < 1e-12);
+      assert.ok(row.name.trim() && row.value.endsWith('%'));
+      assert.equal(row.value, `${(expected.rows[index].share * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`,
+        'Displayed values remain global shares when the visual scale is expanded');
+      assert.ok(!index || actual.rows[index - 1].share >= row.share);
+    });
+    assert.equal(actual.bars.length, expected.rows.length, `${materialId}: every reported producer has a white SVG bar`);
+    if (expected.rows.length) {
+      assert.ok(actual.domainMax >= Math.max(...expected.rows.map(row => row.share * 100)) && actual.domainMax <= 100,
+        'The percentage axis includes every company without exceeding global production');
+      assert.deepEqual(actual.scaleLabels, ['0%', `${actual.domainMax.toLocaleString('en-US')}%`],
+        'The expanded percentage scale is explicitly labeled');
+    }
+    actual.bars.forEach((bar, index) => {
+      assert.ok(Math.abs(bar.width - actual.plotWidth * expected.rows[index].share * 100 / actual.domainMax) <= 1.25,
+        `${materialId}: bar ${index} uses the labeled percentage scale and preserves its actual global share`);
+    });
+    assert.equal(actual.hasChart, expected.rows.length > 0, 'Unavailable production shares have no fabricated bars');
+  };
 
   await go('/supply-chain/');
   const originalPositions = await page.evaluate(() => window.__supplyAtlas.state.view.positions);
@@ -79,13 +140,15 @@ try {
   assert.equal(await page.evaluate(() => window.__supplyAtlas.state.hover), 'copper', 'Hover preview survives crossing into its controls');
   await openRecord.click();
   await selected('copper');
+  await production('#entity-panel', 'copper');
+  await page.screenshot({ path: screenshots + '/production-copper-1440.png' });
   await page.click('#world-layers');
   await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===1);
   assert.deepEqual(await page.evaluate(()=>window.__supplyAtlas.state.view.positions),originalPositions,'Depth separation preserves canonical layout');
   await page.$eval('#layer-separation',element=>{element.value=.45;element.dispatchEvent(new Event('input',{bubbles:true}));});
   assert.equal(await page.evaluate(()=>window.__supplyAtlas.state.view.layerSeparation),.45);
   await page.click('#world-layers');
-  await page.click('#entity-panel [data-entity="co-68250e371b5901db"]');
+  await page.click('#entity-panel .production-rows [data-entity="co-68250e371b5901db"]');
   await selected('co-68250e371b5901db');
   await page.waitForSelector('#entity-panel .entity-locations');
   assert.match(await page.$eval('#entity-panel .entity-locations', element => element.textContent), /Morenci[\s\S]*72% ownership/);
@@ -108,8 +171,11 @@ try {
   await page.keyboard.press('Escape'); await closed();
   assert.equal(await page.evaluate(() => document.activeElement.id), 'network-search', 'Keyboard selection returns focus to search');
   await search('Korea Zinc'); await selected(KOREA);
-  await page.waitForSelector('#entity-panel .evidence-record');
-  assert.ok(await page.$eval('#entity-panel .entity-evidence', element => element.textContent.includes('Indium') && element.textContent.includes('2024')));
+  await production('#entity-panel', 'indium', '2024');
+  await page.keyboard.press('Escape'); await closed();
+  await search('Carbon fiber'); await selected('carbon-fiber');
+  await production('#entity-panel', 'carbon-fiber');
+  assert.equal(await page.$eval('#entity-panel .production-unavailable', element => element.textContent), 'Global production shares unavailable');
   await page.keyboard.press('Escape'); await closed();
 
   await page.click('[data-family="energy-storage"]');
@@ -125,7 +191,7 @@ try {
   for (const route of ['/supply-chain/', '/research/part-3/']) {
     await go(`${route}?company=${PLS_ALIAS}&material=tantalum`);
     assert.equal(await page.evaluate(() => window.__supplyAtlas.state.selected), PLS);
-    assert.ok(await page.$eval('#entity-panel .evidence-record', element => element.textContent.includes('Tantalum')));
+    await production('#entity-panel', 'tantalum');
     const nav = await page.$$eval('.chapter-ribbon nav a', nodes => nodes.map(node => ({ text: node.textContent, url: node.href, current: node.getAttribute('aria-current') })));
     assert.deepEqual(nav, [
       { text: 'Paper', url: origin + '/research/', current: null },
@@ -135,7 +201,7 @@ try {
   }
   await go(`/research/part-3/?company=${KOREA}&material=indium&year=2024`);
   assert.equal(await page.evaluate(() => window.__supplyAtlas.state.selected), KOREA);
-  assert.ok(await page.$eval('#entity-panel .entity-evidence', element => element.textContent.includes('2024')));
+  await production('#entity-panel', 'indium', '2024');
 
   // Competing dossier/map loads must never replace the most recent selection.
   await page.evaluate(async ({ first, second }) => {
@@ -144,7 +210,7 @@ try {
   await selected(KOREA);
   assert.equal(await page.$eval('#entity-panel h2', element => element.textContent), 'Korea Zinc');
   assert.ok(await page.$eval('#entity-panel .entity-locations', element => !element.textContent.includes('Mountain Pass')));
-  assert.ok(await page.$eval('#entity-panel .entity-evidence', element => element.textContent.includes('Indium')));
+  await production('#entity-panel', 'indium', '2024');
 
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   await go('/supply-chain/');
@@ -157,7 +223,16 @@ try {
   await page.waitForSelector('#drawer-content .entity-locations', { visible: true, timeout: 20000 });
   assert.equal(await page.$eval('#drawer-content h2', element => element.textContent), 'Korea Zinc');
   assert.equal(await page.$eval('#entity-popup', element => element.active), false);
+  await production('#drawer-content', 'indium', '2024');
   await page.screenshot({ path: screenshots + '/company-390.png' });
+  await page.keyboard.press('Escape'); await closed();
+  await search('Copper'); await selected('copper');
+  await production('#drawer-content', 'copper');
+  await page.screenshot({ path: screenshots + '/production-copper-390.png' });
+  await page.click('#drawer-content .production-rows [data-entity="co-68250e371b5901db"]');
+  await selected('co-68250e371b5901db');
+  await production('#drawer-content', 'copper');
+  assert.equal(await page.$eval('#drawer-content h2', element => element.textContent), 'Freeport-McMoRan');
   await page.keyboard.press('Escape'); await closed();
   await page.$eval('#family-select', element => { element.value = 'electronics'; element.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForFunction(() => window.__supplyAtlas.state.family === 'electronics');
@@ -189,7 +264,7 @@ try {
   assert.equal(new Set(foreign).size, 0, `Foreign assets: ${[...new Set(foreign)].join('\n')}`);
   assert.equal(new Set(missing).size, 0, `Missing assets: ${[...new Set(missing)].join('\n')}`);
   assert.equal(new Set(errors).size, 0, `Browser errors: ${[...new Set(errors)].join('\n')}`);
-  console.log('Supply network browser checks passed: pointer preview, pinned geography, alias/historical search, stable filters, deep links, rapid selection, mobile drawer, reduced motion, and local assets.');
+  console.log('Supply network browser checks passed: white global-production percentage bars, descending clickable companies, unavailable shares, pointer preview, pinned geography, alias/historical search, stable filters, deep links, rapid selection, mobile drawer, reduced motion, and local assets.');
 } catch (error) {
   console.error(JSON.stringify({ browserErrors: [...new Set(errors)], missing: [...new Set(missing)], foreign: [...new Set(foreign)] }, null, 2));
   throw error;

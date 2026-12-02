@@ -8,7 +8,8 @@ import '@awesome.me/webawesome/dist/components/details/details.js';
 import '@awesome.me/webawesome/dist/components/slider/slider.js';
 import { createElement, Plus, Minus, Scan, Search, X, Layers, MapPin, ArrowUpRight } from 'lucide';
 import { createMaterialWorld } from './supply-material-world.js';
-import { escaped as e, safeURL, countryName, quantity, percentage } from './supply-view-model.js';
+import { escaped as e, countryName, percentage } from './supply-view-model.js';
+import { getProductionChart } from './supply-production-chart.mjs';
 import './supply-chain.css';
 
 const $ = selector => document.querySelector(selector);
@@ -17,7 +18,7 @@ const narrow = matchMedia('(max-width: 768px)');
 const version = typeof __ATLAS_DATA_VERSION__ === 'undefined' ? 'dev' : __ATLAS_DATA_VERSION__;
 const cache = new Map();
 const state = { network:null, atlas:null, assets:null, evidence:null, view:null, geography:false, layerSeparation:0, selected:null, hover:null, family:null, token:0, year:null, material:null, restore:null, trigger:null };
-let hoverTimer, leaveTimer, leader, leaderPromise, mapView, mapPromise, worldMap, geographyToken=0, panelHasPointer = false;
+let hoverTimer, leaveTimer, leader, leaderPromise, mapView, mapPromise, worldMap, productionChart, productionChartModule, geographyToken=0, panelHasPointer = false;
 const popup = $('#entity-popup'), panel = $('#entity-panel'), drawer = $('#entity-drawer');
 const icons = {plus:Plus,minus:Minus,scan:Scan,search:Search,x:X,layers:Layers,map:MapPin,'map-pin':MapPin,arrow:ArrowUpRight};
 function paintIcons(root=document) {
@@ -56,11 +57,10 @@ function primaryMarkup(node) {
     return head?`<div class="entity-measurement"><span class="entity-value">${e(head.display)}</span><p class="entity-stage">${e(head.basis)} · ${e(countryName(head.country))}</p><span class="entity-period">${e(head.year)}</span></div>`:'';
   }
   if(node.type!=='company')return '';
-  const record=recordsFor(node).find(r=>r.material.id===material?.id&&(!state.year||String(r.cohort.year)===String(state.year)))||recordsFor(node)[0];
-  if(!record)return '';
-  const {company,cohort}=record;
-  const amount=typeof company.amount==='number'?(company.amount>=1e6?`${(company.amount/1e6).toLocaleString('en-US',{maximumFractionDigits:1})} million ${company.unit||''}`:company.amount>=10000?`${(company.amount/1e3).toLocaleString('en-US',{maximumFractionDigits:0})} thousand ${company.unit||''}`:quantity(company.amount,company.unit)):typeof company.share==='number'?percentage(company.share):null;
-  return amount?`<div class="entity-measurement"><span class="entity-value">${e(amount)}</span><p class="entity-stage">${e(company.basis||cohort.basis||'')}</p><span class="entity-period">${e(cohort.year||'')}${company.measure==='estimate'?' · estimated output':''}${cohort.shareBasis==='capacity'?' · capacity':''}</span></div>`:'';
+  const year=state.year??recordsFor(node).find(record=>record.material.id===material?.id)?.cohort.year??null;
+  const chart=material&&getProductionChart(state.evidence,material.id,{year});
+  const row=chart?.rows.find(company=>company.companyId===node.id);
+  return row?`<div class="entity-measurement"><span class="entity-value">${e(percentage(row.share,2))}</span><p class="entity-stage">${e(material.name)} · global production</p><span class="entity-period">${e(chart.year||'')}</span></div>`:'';
 }
 function updateContext(){
   const node=nodeById(state.selected), material=node&&materialFor(node);
@@ -70,7 +70,7 @@ function shellMarkup(node,pinned) {
   const peers=related(node.id).filter(n=>n.type!=='family');
   const material=materialFor(node),hasOwnership=state.evidence?.ownership.some(r=>r.facilityId===node.id);
   const visible=node.type==='company'?peers.filter(n=>n.type==='material'&&n.id!==material?.id):node.type==='location'&&hasOwnership?[]:peers;
-  return `<div class="entity-heading"><h2 id="${pinned&&narrow.matches?'drawer-entity-title':'entity-title'}">${e(node.label)}</h2><wa-button class="entity-close" appearance="plain" data-close-entity aria-label="Close details"><span data-icon="x"></span></wa-button></div>${specimenMarkup(material,{showName:node.type!=='material'})}${primaryMarkup(node)}${descriptionFor(node)?`<p class="entity-description">${e(descriptionFor(node))}</p>`:''}${relationsMarkup(pinned?visible:visible.slice(0,4))}${pinned?'<div class="entity-detail"></div>':`<button type="button" class="entity-open" data-entity="${e(node.id)}">Open record <span aria-hidden="true">↗</span></button>`}`;
+  return `<div class="entity-heading"><h2 id="${pinned&&narrow.matches?'drawer-entity-title':'entity-title'}">${e(node.label)}</h2><wa-button class="entity-close" appearance="plain" data-close-entity aria-label="Close details"><span data-icon="x"></span></wa-button></div>${specimenMarkup(material,{showName:node.type!=='material'})}${primaryMarkup(node)}${descriptionFor(node)?`<p class="entity-description">${e(descriptionFor(node))}</p>`:''}${relationsMarkup(pinned?visible.filter(n=>n.type!=='company'):visible.slice(0,4))}${pinned?'<div class="entity-detail"></div>':`<button type="button" class="entity-open" data-entity="${e(node.id)}">Open record <span aria-hidden="true">↗</span></button>`}`;
 }
 function removeLeader(){leader?.remove();leader=null;}
 async function ensureLeader(){
@@ -120,7 +120,7 @@ function writeURL(node){
 }
 async function selectEntity(id,{animate=true,updateURL=true}={}){
   const node=nodeById(id);if(!node)return;if(node.type==='family')return selectFamily(node.id);
-  clearTimeout(hoverTimer);clearTimeout(leaveTimer);removeLeader();
+  clearTimeout(hoverTimer);clearTimeout(leaveTimer);removeLeader();productionChart?.destroy();productionChart=null;
   if(!state.selected){state.restore=state.view?.getCameraState();state.trigger=document.activeElement;}
   state.hover=null;state.selected=node.id;if(node.type==='material')state.material=node.id;
   const token=++state.token;state.view?.setHover(null);state.view?.setFocus(node.id,{animate:animate&&!reduced.matches});
@@ -130,10 +130,6 @@ async function selectEntity(id,{animate=true,updateURL=true}={}){
   if(narrow.matches){popup.active=false;drawer.open=true;}
   else{drawer.open=false;popup.anchor=virtualAnchor(node.id);popup.active=true;popup.updateComplete.then(()=>updateLeader(node.id));}
   if(updateURL)writeURL(node);announce(node.label);await renderDetail(node,host,token);
-}
-function sourceMarkup(ids,extra={}){
-  const sources={...state.evidence?.sources,...state.atlas.sources,...extra};
-  return `<ul class="source-list">${[...new Set(ids)].map(id=>{const source=sources[id],url=safeURL(source?.url);return source&&url?`<li><a href="${e(url)}" target="_blank" rel="noopener noreferrer">${e(source.title||id)}</a>${source.locator?`<p>${e(source.locator)}</p>`:''}</li>`:'';}).join('')}</ul>`;
 }
 function locationIdsFor(node){
   if(!node)return state.atlas.facilities.filter(f=>!state.family||f.materialIds.some(id=>state.atlas.materials.find(m=>m.id===id)?.groupId===state.family)).map(f=>f.id);
@@ -206,29 +202,38 @@ function recordsFor(node){
 }
 async function renderDetail(node,host,token){
   const detailHost=host.querySelector('.entity-detail');if(!detailHost)return;
-  let details=[],failed=false;
-  if(node.type==='company'){const results=await Promise.allSettled((node.detailUrls||[]).map(path=>json(path)));details=results.filter(r=>r.status==='fulfilled').map(r=>r.value);failed=results.some(r=>r.status==='rejected');}
   if(token!==state.token||state.selected!==node.id)return;
   const locations=node.type==='location'?[state.atlas.facilities.find(f=>f.id===node.id)].filter(Boolean):(node.locationIds||[]).map(id=>state.atlas.facilities.find(f=>f.id===id)).filter(Boolean);
-  const sourceIds=[...(node.sourceIds||[]),...locations.flatMap(f=>f.sourceIds||[])],extra=Object.assign({},...details.map(d=>d.sources||{}));
+  const sourceIds=[];
   let records=recordsFor(node);
   if(state.material&&records.some(r=>r.material.id===state.material))records=records.filter(r=>r.material.id===state.material);
   if(state.year&&records.some(r=>String(r.cohort.year)===String(state.year)))records=records.filter(r=>String(r.cohort.year)===String(state.year));
   const locationOrder=[...new Set(records.flatMap(record=>record.company?.facilityIds||[]))];
   locations.sort((a,b)=>{const rank=id=>{const index=locationOrder.indexOf(id);return index<0?Number.MAX_SAFE_INTEGER:index;};return rank(a.id)-rank(b.id);});
-  const measurements=records.map(({material,cohort,company})=>{
-    sourceIds.push(...(company?.sourceIds||cohort.sourceIds||[]),...(cohort.denominatorSourceIds||[]));
-    const measurement=company?[typeof company.amount==='number'?quantity(company.amount,company.unit):'',typeof company.share==='number'?`${percentage(company.share)} of world ${cohort.shareBasis==='capacity'?'capacity':'production'}`:''].filter(Boolean).join(' · '):'';
-    return `<div class="evidence-record"><p>${e(material.name)}${cohort.year?` · ${e(cohort.year)}`:''}</p><p>${e(company?.basis||cohort.basis||'')}${measurement?` · ${e(measurement)}`:''}</p>${company?.qualification?`<p>${e(company.qualification)}</p>`:''}${!company&&material.note?`<p>${e(material.note)}</p>`:''}</div>`;
-  }).join('');
   const ownership=ownershipMarkup(node,sourceIds);
   const locationMarkup=locationsMarkup(node,locations,sourceIds);
-  const headline=state.evidence?.materials.find(m=>m.id===node.id)?.headline;sourceIds.push(...(headline?.sourceIds||[]));
-  detailHost.innerHTML=`${ownership}${locationMarkup}<wa-details class="entity-evidence" summary="Evidence">${measurements}${headline?.scopeNote?`<p>${e(headline.scopeNote)}</p>`:''}${node.type==='location'&&locations[0]?.locationNote?`<p>${e(locations[0].locationNote)}</p>`:''}${sourceMarkup(sourceIds,extra)}${imageCreditMarkup(node)}${failed?'<p>Additional company records could not load.</p><button type="button" data-retry-detail>Retry</button>':''}</wa-details>`;
+  const material=materialFor(node);
+  const year=state.year??(node.type==='company'?records.find(record=>record.material.id===material?.id)?.cohort.year:null)??null;
+  const chart=material?getProductionChart(state.evidence,material.id,{year}):null;
+  const percent=value=>`${(value*100).toLocaleString('en-US',{maximumFractionDigits:2})}%`;
+  const companyMarkup=(row,reported)=>{
+    const company=nodeById(row.companyId), selected=company?.id===node.id;
+    return `<li class="production-row${selected?' is-current':''}"${reported?` data-share="${row.share}"`:''}><button type="button" ${company?`data-entity="${e(company.id)}"`:'disabled'}${selected?' aria-current="true"':''}><span class="production-name">${e(company?.label||row.name)}</span><span class="production-value">${reported?percent(row.share):'—'}</span></button></li>`;
+  };
+  const chartMarkup=chart?`<section class="entity-production" data-material="${e(material.id)}" aria-label="${e(material.name)} company shares of global production"><div class="production-heading"><h3>${node.type==='material'?'Global production':`${e(material.name)} · global production`}</h3>${chart.year?`<span>${e(chart.year)}</span>`:''}</div>${chart.rows.length?`<div class="production-chart"><div class="production-scale" aria-hidden="true"><span>0%</span><span class="production-scale-max"></span></div><div class="production-marks" aria-hidden="true"></div><ol class="production-rows">${chart.rows.map(row=>companyMarkup(row,true)).join('')}</ol></div>`:''}${chart.unavailable.length?`<p class="production-unavailable">${chart.rows.length?'Share not reported':'Global production shares unavailable'}</p><ul class="production-missing">${chart.unavailable.map(row=>companyMarkup(row,false)).join('')}</ul>`:''}</section>`:'';
+  detailHost.innerHTML=`${chartMarkup}${ownership}${locationMarkup}${imageCreditMarkup(node)}`;
   reposition();
+  if(chart?.rows.length){
+    try{
+      productionChartModule||=import('./supply-production-bars.js').catch(error=>{productionChartModule=null;throw error;});
+      const {mountProductionBars}=await productionChartModule;
+      if(token!==state.token||state.selected!==node.id||!detailHost.isConnected)return;
+      productionChart=mountProductionBars(detailHost.querySelector('.production-chart'),chart.rows,{reducedMotion:reduced.matches});
+    }catch(error){console.warn('Production bars unavailable; the ranked company figures remain visible.',error);}
+  }
 }
 function closeEntity({restore=true,updateURL=true}={}){
-  const hadSelection=!!state.selected;++state.token;clearTimeout(hoverTimer);clearTimeout(leaveTimer);state.selected=null;state.hover=null;popup.active=false;drawer.open=false;removeLeader();mapView?.destroy();mapView=null;
+  const hadSelection=!!state.selected;++state.token;clearTimeout(hoverTimer);clearTimeout(leaveTimer);state.selected=null;state.hover=null;popup.active=false;drawer.open=false;removeLeader();mapView?.destroy();mapView=null;productionChart?.destroy();productionChart=null;
   state.view?.setFocus(null,{animate:false});state.view?.setHover(null);if(restore&&state.restore)state.view?.restoreCamera(state.restore);state.restore=null;
   if(restore&&state.view){state.layerSeparation=state.view.getState().layerSeparation;$('#layer-separation').value=state.layerSeparation;$('#world-layers').setAttribute('aria-pressed',String(state.layerSeparation>0));}
   updateContext();if(state.geography)updateGeography(null,{fit:false});
@@ -270,7 +275,7 @@ async function boot(){
   drawer.addEventListener('wa-after-hide',()=>{if(narrow.matches&&state.selected)closeEntity();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();$('#layers-popup').active=false;$('#world-layers').setAttribute('aria-expanded','false');state.selected?closeEntity():hidePreview();}});
   narrow.addEventListener('change',()=>{if(state.selected)selectEntity(state.selected,{animate:false,updateURL:false});else hidePreview();});window.addEventListener('resize',reposition);
-  window.addEventListener('pagehide',()=>{state.view?.destroy();mapView?.destroy();worldMap?.destroy();removeLeader();},{once:true});
+  window.addEventListener('pagehide',()=>{state.view?.destroy();mapView?.destroy();worldMap?.destroy();productionChart?.destroy();removeLeader();},{once:true});
   window.addEventListener('popstate',()=>{const params=new URL(location.href).searchParams,family=params.get('family')||null;if(family!==state.family)selectFamily(family,{animate:false,updateURL:false});state.material=params.get('material');state.year=params.get('year');const id=params.get('company')||params.get('location')||params.get('material');if(id)selectEntity(id,{animate:false,updateURL:false});else closeEntity({updateURL:false});});
   const params=new URL(location.href).searchParams;state.year=params.get('year');state.material=params.get('material');if(params.get('family'))selectFamily(params.get('family'),{animate:false});
   const initial=params.get('company')||params.get('location')||params.get('material');if(initial)await selectEntity(initial,{animate:false,updateURL:false});
