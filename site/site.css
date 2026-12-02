@@ -3,6 +3,7 @@
 :root {
   color-scheme: dark;
   --paper: #080A0B;
+  --supply-paper: #ede9df;
   --ink: #C7CDD0;
   --bright: #E0E5E7;
   --muted: #8D969C;
@@ -48,7 +49,7 @@ main:focus { outline: none; }
 #supply-chain {
   height: 100vh; height: 100dvh;
   scroll-margin-top: calc(0px - var(--chapter-height) - 12px);
-  background: #ede9df; color-scheme: light;
+  background: var(--supply-paper); color-scheme: light;
 }
 .chapter-air { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .chapter-field [data-field] { position: absolute; pointer-events: none; }
@@ -92,10 +93,6 @@ main:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) {
   .chapter-jump:is(:hover, :focus-visible) img { transform: none; }
 }
-.chapter-bar { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 72px; padding-block: 16px; border-block: 1px solid var(--line); }
-.chapter-bar .chapter-title { color: var(--bright); font-size: clamp(18px, 2vw, 24px); line-height: 1.25; letter-spacing: -.025em; }
-.chapter-bar nav { gap: clamp(16px, 2.8vw, 40px); font-size: 14px; }
-.chapter-bar nav a[href] { display: inline-flex; align-items: center; min-height: 44px; padding: 0; }
 .chapter-turn:is(:hover, :focus-visible) .chapter-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
 .hero-study .hero-title { color: var(--bright); }
 .hero-study .hero-motor { top: 135px; width: min(1160px,100%); height: 440px; }
@@ -142,7 +139,6 @@ main:focus { outline: none; }
   .header { height: auto; min-height: 84px; }
   .header nav { width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
   .header .part-two-nav { margin-inline-start: auto; }
-  .chapter-bar { flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding-block: 5px; }
   .chapter-action { font-size: 13px; }
   .hero.hero-study { height: 655px; min-height: 655px; overflow: visible; }
   .hero-study .hero-art { left: -20px; right: -20px; overflow: clip; }
