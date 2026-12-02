@@ -14,6 +14,7 @@ const setAttr = (el, name, value) => {
 // occludes that surface naturally because it is painted last in the SVG.
 function prepareWinding(svg, spec) {
   const get = (name) => svg.querySelector(`[data-live-path="${name}"]`);
+  const standScale = spec.rollRadius / (3.7 * Math.hypot(...spec.basis[0]));
   const stock = get('web-face'),
     edge = get('web-edge');
   const grains = [...svg.querySelectorAll('[data-live-path="web-grain"]')].map((node) => [
@@ -136,7 +137,7 @@ function prepareWinding(svg, spec) {
     transform('bottom-backup', `rotate(${-backup})`);
     transform('winding', `rotate(${((-distance / spec.coilRadius) * 180) / Math.PI})`);
     const pitch = 8,
-      advance = (distance / 1.38) % pitch;
+      advance = (distance / standScale) % pitch;
     transform('stock-scales', `translate(${spec.basis[0][0] * advance} ${spec.basis[0][1] * advance})`);
   }
   return {
@@ -149,7 +150,8 @@ function prepareWinding(svg, spec) {
 }
 
 export async function mountLineage(stage) {
-  const response = await fetch(new URL('./media/lineage/study.svg', import.meta.url));
+  const print = stage.querySelector('img');
+  const response = await fetch(print?.currentSrc || print?.src || new URL('./media/lineage/study.svg', import.meta.url));
   if (!response.ok) throw new Error(`Aluminium drawing unavailable (${response.status})`);
   const documentSVG = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
   const svg = document.importNode(documentSVG.documentElement, true);
@@ -204,6 +206,7 @@ export async function mountLineage(stage) {
     request = 0,
     disposed = false,
     canonical = true;
+  let playing = false, elapsed = 0;
 
   const compact = () => {
     const width = stage.clientWidth;
@@ -442,7 +445,7 @@ export async function mountLineage(stage) {
     opacity('ingot', phase(seconds, 3.66, 3.88));
     // The cast metal stays at Albras. No transfer starts on the open stubs.
   }
-  function setRoute(route, { animate = true } = {}) {
+  function setRoute(route, { animate = true, resumeAt = 0 } = {}) {
     if (disposed || !Object.hasOwn(routes, route)) return;
     stop();
     svg.dataset.route = route;
@@ -451,16 +454,16 @@ export async function mountLineage(stage) {
       !animate ||
       preference.matches ||
       document.hidden ||
-      bounds.bottom <= 0 ||
-      bounds.top >= innerHeight ||
+      (!playing && (bounds.bottom <= 0 || bounds.top >= innerHeight)) ||
       !bounds.width
     )
       return;
     const current = sequence;
     const started = performance.now();
-    const duration = route === 'ore' ? 4450 : 5900;
+    const duration = (route === 'ore' ? 4450 : 5900) * (playing ? 1.5 : 1);
     let lastFrame = started;
-    let played = 0;
+    let played = resumeAt;
+    let lastPose = -1;
     svg.dataset.transition = 'on';
     svg.dataset.animating = 'true';
     if (route === 'offcuts') {
@@ -477,20 +480,32 @@ export async function mountLineage(stage) {
       // frame resumes from the last visible operation instead of skipping
       // it. The sorter has shorter mechanical events than the ore route.
       const delta = Math.max(0, now - lastFrame);
+      if (playing && delta > 0 && delta < 1000 / 30) {
+        request = requestAnimationFrame(tick);
+        return;
+      }
       played += delta > 480 ? 80 : Math.min(delta, route === 'ore' ? 260 : 160);
       lastFrame = now;
+      if (playing) elapsed = played;
       const t = Math.min(1, played / duration);
-      if (route === 'ore') takeOre(t);
-      else takeOffcuts(t);
-      if (t >= 1) {
-        endFrames();
+      if (t !== lastPose) {
+        if (route === 'ore') takeOre(t);
+        else takeOffcuts(t);
+        lastPose = t;
+      }
+      // Hold the finished metal briefly before following the other route.
+      if (played >= duration + (playing ? 900 : 0)) {
+        if (playing) {
+          elapsed = 0;
+          setRoute(route === 'offcuts' ? 'ore' : 'offcuts');
+        } else endFrames();
         return;
       }
       request = requestAnimationFrame(tick);
     }
     tick(started);
   }
-  const viewportObserver =
+  const viewportObserver = stage.dataset.field !== 'lineage' &&
     'IntersectionObserver' in window &&
     new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting && request) stop();
@@ -498,6 +513,13 @@ export async function mountLineage(stage) {
   if (viewportObserver) viewportObserver.observe(stage);
   return {
     setRoute,
+    setPlaying(active) {
+      if (playing === active || disposed) return;
+      playing = active;
+      stage.toggleAttribute('data-press-running', active);
+      if (active) setRoute(svg.dataset.route || 'offcuts', { resumeAt: elapsed });
+      else endFrames();
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -507,6 +529,7 @@ export async function mountLineage(stage) {
       if (viewportObserver) viewportObserver.disconnect();
       document.removeEventListener('visibilitychange', stopIfHidden);
       preference.removeEventListener('change', stopIfHidden);
+      stage.removeAttribute('data-press-running');
       svg.remove();
     },
   };

@@ -41,8 +41,15 @@ try {
       await section.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       const field = await section.$('[data-field]');
       const images = await field.$$('img');
-      assert.ok(images.length, 'Each section has native artwork before the animation loads');
       for (const image of images) await image.evaluate(img => img.decode());
+      if (i === 1) {
+        const hasEngraving = await field.evaluate(el => Array.from(el.querySelectorAll('img')).some(img =>
+          img.naturalWidth > 0 && new URL(img.currentSrc).pathname.endsWith('.svg'))
+          || Boolean(el.querySelector('svg [data-motion="winding"]')));
+        assert.ok(hasEngraving, 'The native supply-chain artwork is an SVG engraving');
+      } else {
+        assert.ok(images.length, 'The teardown has native artwork before its animation loads');
+      }
       const info = await section.evaluate(el => {
         const box = el.getBoundingClientRect(), link = el.querySelector('a'), cta = link.getBoundingClientRect();
         const name = el.getAttribute('aria-label') || document.getElementById(el.getAttribute('aria-labelledby'))?.textContent.trim();
@@ -198,6 +205,14 @@ try {
   for (const field of await page.$$('#specimens [data-field]')) {
     await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await field.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
+    if (await field.evaluate(el => el.dataset.field === 'lineage')) {
+      const winding = await field.waitForSelector('svg [data-motion="winding"]', { visible: true });
+      assert.ok(await field.$('svg [data-motion="charge-door"]'), 'The drawing includes the furnace door');
+      assert.equal(await field.$('canvas'), null, 'The machines are drawn as vectors');
+      await page.waitForFunction(el => getComputedStyle(el).transform !== 'none', {}, winding);
+      const initial = await winding.evaluate(el => getComputedStyle(el).transform);
+      await page.waitForFunction((el, initial) => getComputedStyle(el).transform !== initial, {}, winding, initial);
+    }
     let previous = Buffer.from(await field.screenshot()), changes = 0;
     const deadline = Date.now() + 10000;
     while (changes < 2 && Date.now() < deadline) {
