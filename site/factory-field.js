@@ -19,17 +19,19 @@ const bearings = [
 ];
 const base = [69, 99, 136, 162, 201, 42, 111, 152, 220, 90];
 const gloss = [26, 18, 32, 42, 48, 13, 7, 29, 10, 16];
+// Iron and aluminum share the olive graphite ink of the lineage print.
+// Clay, brass and exposed furnace heat retain their separate pigments.
 const tint = [
-  [0, 2, 3],
-  [-2, 1, 2],
-  [-2, 1, 2],
-  [0, 1, 0],
-  [1, 1, 0],
-  [-2, 1, 2],
-  [5, 2, -4],
-  [11, 5, -9],
-  [19, 6, -23],
-  [1, 0, 0],
+  [0, 1, -8],
+  [1, 2, -9],
+  [1, 2, -8],
+  [2, 2, -7],
+  [5, 4, -7],
+  [-2, 1, -6],
+  [16, 4, -16],
+  [15, 5, -15],
+  [32, -43, -72],
+  [1, 1, -9],
 ];
 let sharedMesh;
 
@@ -236,6 +238,7 @@ export function rasterFactory(mesh, w, h, compact, image) {
   const loc = mesh.pos,
     norm = mesh.normal;
   const warmth = new Uint8Array(13);
+  warmth[1] = warmth[2] = 27; // Recovered trim passing the optical sorter.
   function project(indices, pose) {
     for (const i of indices) {
       const k = i * 3,
@@ -278,14 +281,11 @@ export function rasterFactory(mesh, w, h, compact, image) {
       const occlusion = 0.67 + 0.33 * smooth((localY + 0.6) / 3.7),
         panel = 0.54 * nx + 0.24 * ny + 0.63 * nz;
       const bounce = 14 * Math.max(0, panel) * Math.exp(-Math.pow((x + 2 * z - 1) / 6.7, 2));
-      lum[i] =
-        mat === 8
-          ? 201 + 13 * key
-          : base[mat] * (0.31 + 0.68 * key + 0.29 * back) * occlusion +
-            gloss[mat] * 1.26 * glint +
-            bounce +
-            10 * Math.pow(1 - ndv, 2) +
-            8;
+      const light = base[mat] * (0.31 + 0.68 * key + 0.29 * back) * occlusion +
+        gloss[mat] * 1.26 * glint + bounce + 10 * Math.pow(1 - ndv, 2) + 8;
+      // Diffuse paper light lifts the shadows while preserving continuous
+      // shading across the round tanks, cast frames and winding.
+      lum[i] = mat === 8 ? 132 + 16 * key : 231 * Math.pow(clamp(light / 255, 0, 1), 0.54);
     }
   }
   function draw(tris) {
@@ -322,9 +322,9 @@ export function rasterFactory(mesh, w, h, compact, image) {
         ds2 = lum[p] - s0;
       const color = tint[mesh.material[i]],
         heat = warmth[mesh.joint[i]],
-        dr = color[0] + heat,
-        dg = color[1] + (heat >> 2),
-        db = color[2] - heat;
+        dr = color[0] + (heat >> 2),
+        dg = color[1] - heat,
+        db = color[2] - (heat + (heat >> 1));
       for (let y = ylo; y <= yhi; y++) {
         const row = y * w,
           fy = y + 0.5 - y0,
@@ -347,7 +347,7 @@ export function rasterFactory(mesh, w, h, compact, image) {
       }
     }
   }
-  // Soft contact shadows remain transparent into the section's own gray field.
+  // A dilute graphite contact shadow lets the surrounding paper show through.
   for (const [s, [x, z]] of c.sites.entries()) {
     const px = c.x + c.scale * (c.ca * x - c.sa * z),
       py = c.y + c.scale * (c.sa * c.se * x + c.ca * c.se * z);
@@ -357,8 +357,8 @@ export function rasterFactory(mesh, w, h, compact, image) {
       for (let x0 = Math.max(0, Math.floor(px - rx * 1.5)); x0 < Math.min(w, px + rx * 1.5); x0++) {
         const ax = (x0 - px) / rx,
           ay = (y - py - (x0 - px) * c.sa * c.se) / ry;
-        const alpha = Math.round(74 * Math.exp(-2.2 * (ax * ax + ay * ay)));
-        if (alpha > 1) pixels[y * w + x0] = (alpha << 24) | 0x0a0b0b;
+        const alpha = Math.round(59 * Math.exp(-2.2 * (ax * ax + ay * ay)));
+        if (alpha > 1) pixels[y * w + x0] = (alpha << 24) | 0x454c4b;
       }
     }
   }
@@ -374,7 +374,7 @@ export function rasterFactory(mesh, w, h, compact, image) {
       [4, 0.23],
       [5, 0.73],
     ])
-      warmth[id] = 14 * (1 - wrap(seconds / 13.9 + lag));
+      warmth[id] = 14 + 23 * (1 - wrap(seconds / 13.9 + lag));
     project(mesh.movingVertices, movements(seconds));
     draw(mesh.moving);
     return image;
@@ -463,7 +463,7 @@ export function mountFactoryField(stage) {
     if (!mesh && !worker && !loading) {
       if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function') {
         try {
-          worker = new Worker(new URL('./factory-field-worker.js', import.meta.url), {
+          worker = new Worker(new URL('./factory-field-worker.js?v=engraved-1', import.meta.url), {
             type: 'module',
           });
           worker.onerror = local;

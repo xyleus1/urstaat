@@ -1,6 +1,6 @@
 // A stationary dot grid catches a slowly travelling band of light. Points vary in
 // brightness instead of changing position, like the stipple on the front page.
-function atmosphere(canvas, reverse) {
+function atmosphere(canvas) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
   let width = 0, height = 0, dots = [], timer, elapsed = 0, started;
@@ -15,7 +15,7 @@ function atmosphere(canvas, reverse) {
       dots = [];
       for (let row = 0, y = 3; y < h; row++, y += pitch) {
         for (let col = 0, x = row % 2 * pitch / 2; x < w; col++, x += pitch) {
-          const u = reverse ? 1 - x / w : x / w;
+          const u = x / w;
           const n = ((row * 71 + col * 37 + col * row * 11) % 101) / 101;
           const bent = y / h + .14 * Math.sin(u * 5.7 - .9) - .09 * u;
           const weight = Math.exp(-15 * (bent - .49) ** 2) * (.22 + .78 * u);
@@ -24,8 +24,8 @@ function atmosphere(canvas, reverse) {
       }
     }
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = reverse ? '#b7b9b8' : '#abb1b2';
-    const phase = time * (reverse ? -.00023 : .00026);
+    ctx.fillStyle = '#abb1b2';
+    const phase = time * .00026;
     for (const [x, y, path, gain] of dots) {
       const light = .5 + .5 * Math.cos(path + phase + .38 * Math.sin(path * .63 - phase * .3));
       ctx.globalAlpha = (.023 + .32 * light ** 3) * gain;
@@ -51,19 +51,21 @@ function atmosphere(canvas, reverse) {
 
 const fields = {
   transmission: () => import('./drive-field.js').then(m => m.mountDriveField),
-  lineage: () => import('./factory-field.js').then(m => m.mountFactoryField),
+  lineage: () => import('./factory-field.js?v=engraved-1').then(m => m.mountFactoryField),
 };
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const connection = navigator.connection;
 
 for (const stage of document.querySelectorAll('#specimens [data-field]')) {
   const section = stage.closest('section');
-  const air = atmosphere(section.querySelector('.chapter-air'), stage.dataset.field === 'lineage');
+  const setBackgroundPlaying = stage.dataset.field === 'transmission'
+    ? atmosphere(section.querySelector('.chapter-air'))
+    : playing => stage.toggleAttribute('data-inking', playing);
   let visible = false, away = false, scene, loading;
   function update() {
     const saveData = connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType);
     const playing = visible && !away && !document.hidden && !motion.matches && !saveData;
-    air(playing);
+    setBackgroundPlaying(playing);
     if (scene) scene.setPlaying(playing);
     else if (playing && !loading) {
       loading = fields[stage.dataset.field]().then(mount => mount(stage)).then(result => {
