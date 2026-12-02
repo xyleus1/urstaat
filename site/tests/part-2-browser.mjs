@@ -27,6 +27,7 @@ try {
   const checkSpecimens = async () => {
     const plates = await page.$$('.chapter-plate');
     for (const plate of plates) {
+      assert.match(await plate.evaluate(node => getComputedStyle(node).backgroundImage), /^url\(["']?data:image\/webp;base64,/);
       await plate.hover();
       await plate.$eval('img', poster => poster.decode());
       assert.equal((await plate.$$('img')).length, 1);

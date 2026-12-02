@@ -27,31 +27,32 @@ function mountSpecimen(plate) {
     planes[1].style.opacity = Math.max(0, value);
   }
 
+  async function loadPlanes() {
+    await poster.decode();
+    if (!inspecting || stillOnly() || document.hidden) return false;
+    const images = plate.dataset.planes.split(' ').map(name => {
+      const image = new Image();
+      const prefix = new URL(name, directory).href;
+      image.className = 'specimen-plane';
+      image.alt = '';
+      image.decoding = 'async';
+      image.fetchPriority = 'low';
+      image.sizes = poster.sizes;
+      image.srcset = [640, 800, 1200, 1536].map(width => `${prefix}-${width}.webp ${width}w`).join(', ');
+      image.src = `${prefix}-640.webp`;
+      return image;
+    });
+    await Promise.all(images.map(image => image.decode()));
+    planes = images;
+    plate.append(...images);
+    setPosition(position);
+    return true;
+  }
+
   function prepare() {
-    if (stillOnly() || !poster.decode) return;
-    if (!loading) {
-      const images = plate.dataset.planes.split(' ').map(name => {
-        const image = new Image();
-        const prefix = new URL(name, directory).href;
-        image.className = 'specimen-plane';
-        image.alt = '';
-        image.decoding = 'async';
-        image.fetchPriority = 'low';
-        image.sizes = poster.sizes;
-        image.srcset = [640, 800, 1200, 1536].map(width => `${prefix}-${width}.webp ${width}w`).join(', ');
-        image.src = `${prefix}-640.webp`;
-        return image;
-      });
-      loading = Promise.all([poster, ...images].map(image => image.decode())).then(() => {
-        planes = images;
-        plate.append(...images);
-        setPosition(position);
-        return true;
-      }, () => {
-        loading = undefined;
-        return false;
-      });
-    }
+    if (stillOnly() || !poster.decode) return false;
+    if (planes) return true;
+    loading ??= loadPlanes().catch(() => false).finally(() => { loading = undefined; });
     return loading;
   }
 
@@ -69,7 +70,8 @@ function mountSpecimen(plate) {
 
   async function sweep() {
     rest();
-    if (!plate.animate) return false;
+    if (!plate.animate || stillOnly()) return false;
+    inspecting = true;
     const current = pass;
     if (!await prepare() || pass !== current || stillOnly() || document.hidden) return false;
     animations = planes.map((image, index) => image.animate(
@@ -115,9 +117,11 @@ function mountSpecimen(plate) {
   }, { threshold: [0, 0.6] });
 
   function refresh() {
-    rest();
-    observer.unobserve(plate);
-    observer.observe(plate);
+    if (stillOnly()) return rest();
+    if (touchInput.matches && !sawArrival) {
+      observer.unobserve(plate);
+      observer.observe(plate);
+    }
   }
   observer.observe(plate);
   reduceMotion.addEventListener('change', refresh);
