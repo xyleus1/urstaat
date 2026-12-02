@@ -1,0 +1,700 @@
+.ll-plate {
+  --ll-paper: #ede9df;
+  --ll-ink: #242724;
+  --ll-stroke: #464740;
+  --ll-mid: #94948a;
+  --ll-accent: #9c4927;
+  color: var(--ll-ink);
+  background: var(--ll-paper);
+}
+.ll-plate * {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ll-plate .line,
+.ll-plate .detail,
+.ll-plate .fine,
+.ll-plate .hair,
+.ll-plate .rim {
+  fill: none;
+  stroke: var(--ll-stroke);
+  stroke-width: 1;
+}
+.ll-plate .detail {
+  stroke-width: 0.8;
+}
+.ll-plate .fine {
+  stroke-width: 0.52;
+}
+.ll-plate .hair {
+  stroke-width: 0.34;
+}
+.ll-plate .rim {
+  stroke-width: 0.78;
+}
+.ll-plate .base,
+.ll-plate .shade,
+.ll-plate .top,
+.ll-plate .band {
+  stroke: none;
+}
+.ll-plate .base {
+  fill: #8d8d81;
+}
+.ll-plate .shade.s0 {
+  fill: #6f736a;
+}
+.ll-plate .shade.s1 {
+  fill: #989a8d;
+}
+.ll-plate .shade.s2 {
+  fill: #bebfb0;
+}
+.ll-plate .shade.s3 {
+  fill: #d5d4c6;
+}
+.ll-plate .top {
+  fill: #e7e4d6;
+}
+.ll-plate .dark .base,
+.ll-plate .dark .shade {
+  fill: #454940;
+}
+.ll-plate .dark .top {
+  fill: #77796c;
+}
+.ll-plate .graphite .base,
+.ll-plate .graphite .shade {
+  fill: #77796f;
+}
+.ll-plate .graphite .top {
+  fill: #a6a79a;
+}
+.ll-plate .bright .base,
+.ll-plate .bright .top {
+  fill: #eeece0;
+}
+.ll-plate .ground .base,
+.ll-plate .ground .shade {
+  fill: #a7a798;
+}
+.ll-plate .ground .top {
+  fill: #d7d6c7;
+}
+.ll-plate .heat .base,
+.ll-plate .heat .top {
+  fill: #ac7051;
+}
+.ll-plate .bright,
+.ll-plate .shell {
+  fill: #d6d5c8;
+  stroke: var(--ll-stroke);
+  stroke-width: 0.8;
+}
+.ll-plate .ink,
+.ll-plate .hub {
+  fill: #43473e;
+  stroke: none;
+}
+.ll-plate .laser {
+  fill: var(--ll-accent);
+  opacity: 0.58;
+  stroke: none;
+}
+.ll-plate .tube-dark {
+  fill: none;
+  stroke: #46483f;
+}
+.ll-plate .tube-light {
+  fill: none;
+  stroke: #cecfc0;
+}
+.ll-plate .band {
+  fill: #afafa2;
+}
+.ll-plate .band0,
+.ll-plate .band1 {
+  fill: #85867b;
+}
+.ll-plate .band2,
+.ll-plate .band3 {
+  fill: #a3a498;
+}
+.ll-plate .band5,
+.ll-plate .band6 {
+  fill: #c4c5b8;
+}
+.ll-plate .band7,
+.ll-plate .band8 {
+  fill: #d5d6c9;
+}
+.ll-plate .band9,
+.ll-plate .band10 {
+  fill: #e4e3d6;
+}
+.ll-plate .band11,
+.ll-plate .band12 {
+  fill: #eae9de;
+}
+.ll-plate .band13 {
+  fill: #cbcbbb;
+}
+.ll-plate .coil .shell {
+  fill: #d0d0c2;
+  stroke-width: 0.85;
+}
+.ll-plate .sheet-strip {
+  fill: #e4e2d5;
+  stroke: #696c60;
+  stroke-width: 1.1;
+}
+.ll-plate .sheet-striation,
+.ll-plate .strip-edge {
+  fill: none;
+  stroke: #929586;
+  stroke-width: 0.56;
+}
+.ll-plate .strip-edge {
+  stroke: #4f5348;
+  stroke-width: 1.2;
+}
+.ll-plate .edge-outer,
+.ll-plate .edge-inner,
+.ll-plate .end,
+.ll-plate .leader {
+  fill: none;
+  stroke: var(--ll-ink);
+  stroke-width: 2.1;
+}
+.ll-plate .edge-inner {
+  stroke: var(--ll-paper);
+  stroke-width: 0.8;
+}
+.ll-plate [data-scope='documented-process'] .edge-outer {
+  stroke-dasharray: 1 4;
+  stroke-width: 2.2;
+}
+.ll-plate [data-scope='documented-process'] .edge-inner {
+  display: none;
+}
+.ll-plate .leader {
+  stroke-width: 0.8;
+}
+.ll-plate .end {
+  stroke-width: 1.2;
+}
+.ll-plate .lane {
+  transition: opacity 0.32s ease;
+}
+.ll-plate[data-route='offcuts'] .ore,
+.ll-plate[data-route='ore'] .offcuts {
+  opacity: 0.37;
+}
+.ll-plate[data-route='ore'] .ore,
+.ll-plate[data-route='offcuts'] .offcuts {
+  opacity: 1;
+}
+.ll-plate text {
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  fill: var(--ll-ink);
+  paint-order: stroke;
+  stroke: var(--ll-paper);
+  stroke-width: 3px;
+  letter-spacing: -0.15px;
+}
+.ll-plate .location {
+  font-family: Georgia, serif;
+  font-size: 19px;
+  font-style: italic;
+  letter-spacing: -0.25px;
+}
+.ll-plate .gap-note {
+  font-family: Georgia, serif;
+  font-style: italic;
+  fill: #863d22;
+}
+.ll-plate .tag {
+  font-size: 10px;
+  letter-spacing: 0.45px;
+}
+.ll-plate .land-shadow {
+  fill: url(#ll-shadow);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ll-plate .lane {
+    transition: none;
+  }
+}
+.ll-plate[data-route='offcuts'] .only-word.ore,
+.ll-plate[data-route='ore'] .only-word.offcuts {
+  display: none;
+}
+.ll-plate .excavator {
+  fill: #797b66;
+  stroke: #3d4035;
+  stroke-width: 0.64;
+}
+.ll-plate .heavy-striation {
+  stroke: #b4b4a3;
+  stroke-width: 1.45;
+}
+.ll-plate .turns,
+.ll-plate .turns-mobile,
+.ll-plate .scuffed-turn,
+.ll-plate .shell-cut,
+.ll-plate .shell-grain,
+.ll-plate .shell-lustre,
+.ll-plate .eye-etch,
+.ll-plate .eye-scratch {
+  fill: none;
+  stroke: #61665b;
+  stroke-width: 0.5;
+}
+.ll-plate .coil-face {
+  fill: #cacdc0;
+  stroke: #4c5146;
+  stroke-width: 0.82;
+}
+.ll-plate .scuffed-turn {
+  stroke: #f5f1df;
+  stroke-width: 0.75;
+}
+.ll-plate .shell-cut {
+  stroke: #62685b;
+  stroke-width: 0.42;
+}
+.ll-plate .shell-grain {
+  stroke: #8c9180;
+  stroke-width: 0.25;
+  opacity: 0.8;
+}
+.ll-plate .shell-lustre {
+  stroke: #f6f3e5;
+  stroke-width: 0.64;
+}
+.ll-plate .lip {
+  fill: #d5d4c1;
+  stroke: #626758;
+  stroke-width: 0.55;
+}
+.ll-plate .deep-eye {
+  fill: #3c4238;
+  stroke: #525b4d;
+  stroke-width: 0.55;
+}
+.ll-plate .inner-lip {
+  fill: #babca9;
+  stroke: none;
+}
+.ll-plate .eye-etch {
+  stroke: #777f6a;
+  stroke-width: 0.72;
+}
+.ll-plate .eye-scratch {
+  stroke: #606b56;
+  stroke-width: 0.4;
+}
+.ll-plate .turns-mobile {
+  stroke-width: 0.85;
+}
+.ll-plate .optical-wind {
+  display: none;
+}
+.ll-plate .cuttings,
+.ll-plate .cuttings-light {
+  fill: #d5b690;
+  stroke: #5d594b;
+  stroke-width: 0.54;
+}
+.ll-plate .cuttings-light {
+  fill: #e4debd;
+}
+.ll-plate .guard,
+.ll-plate .bin-side {
+  fill: #a8a899;
+  stroke: #454a3f;
+  stroke-width: 0.68;
+}
+.ll-plate .guard-lip,
+.ll-plate .bin-front {
+  fill: #dbd9c5;
+  stroke: #50554a;
+  stroke-width: 0.74;
+}
+.ll-plate .bin-rear {
+  fill: #95998b;
+  stroke: #50554a;
+  stroke-width: 0.68;
+}
+.ll-plate .guard-hatch,
+.ll-plate .laser-core,
+.ll-plate .jet {
+  fill: none;
+  stroke: #65685c;
+  stroke-width: 0.52;
+}
+.ll-plate .laser-core {
+  stroke: #8c482d;
+  stroke-width: 0.8;
+}
+.ll-plate .jet {
+  stroke: #88745c;
+  stroke-width: 0.65;
+}
+.ll-plate [data-motion='jet'] {
+  opacity: 0.24;
+}
+.ll-plate .eye-wall {
+  fill: #808774;
+  stroke: none;
+}
+.ll-plate[data-route='offcuts'] [data-edge].offcuts .edge-outer,
+.ll-plate[data-route='ore'] [data-edge].ore .edge-outer {
+  stroke: #995435;
+}
+.ll-plate[data-route='ore'] [data-scope='representative'] .end,
+.ll-plate[data-route='ore'] .ore .leader {
+  stroke: #763f27;
+}
+.ll-plate .gap-note {
+  font-size: 16px;
+}
+.ll-plate .shell-section,
+.ll-plate .cathode,
+.ll-plate .liquid-metal,
+.ll-plate .bath,
+.ll-plate .bath-surface {
+  stroke: #45493c;
+  stroke-width: 0.63;
+}
+.ll-plate .shell-section {
+  fill: #9d9f8e;
+}
+.ll-plate .cathode {
+  fill: #5c6251;
+}
+.ll-plate .liquid-metal {
+  fill: #ded9b7;
+}
+.ll-plate .bath {
+  fill: #b99b74;
+}
+.ll-plate .bath-surface {
+  fill: #ccae80;
+}
+.ll-plate .section-ink,
+.ll-plate .pump-spoke {
+  fill: none;
+  stroke: #535a47;
+  stroke-width: 0.46;
+}
+.ll-plate .pump-spoke {
+  stroke-width: 0.66;
+}
+.ll-plate .char .base,
+.ll-plate .char .shade {
+  fill: #4c5144;
+}
+.ll-plate .char .top {
+  fill: #777c6c;
+}
+.ll-plate .busbar .base,
+.ll-plate .busbar .shade {
+  fill: #887d65;
+}
+.ll-plate .busbar .top {
+  fill: #b0a38a;
+}
+.ll-plate .furnace-back,
+.ll-plate .furnace-roof,
+.ll-plate .furnace-skin,
+.ll-plate .furnace-void,
+.ll-plate .hot-heel,
+.ll-plate .hot-surface,
+.ll-plate .firebrick,
+.ll-plate .metal-section,
+.ll-plate .hot-launder {
+  stroke: #494b3f;
+  stroke-width: 0.68;
+}
+.ll-plate .furnace-back {
+  fill: #777c6b;
+}
+.ll-plate .furnace-skin {
+  fill: #aaad9b;
+}
+.ll-plate .furnace-roof {
+  fill: #caccb9;
+}
+.ll-plate .furnace-void {
+  fill: #505348;
+}
+.ll-plate .hot-heel {
+  fill: #bd8962;
+}
+.ll-plate .hot-surface {
+  fill: #dcc09b;
+}
+.ll-plate .firebrick {
+  fill: #c9b79a;
+}
+.ll-plate .metal-section {
+  fill: #999d89;
+}
+.ll-plate .hot-launder {
+  fill: #aa8565;
+}
+.ll-plate .brick-joint,
+.ll-plate .melt-thread,
+.ll-plate .metal-glint,
+.ll-plate .water-mark {
+  fill: none;
+  stroke: #645c48;
+  stroke-width: 0.62;
+}
+.ll-plate .metal-glint {
+  stroke: #eee5c7;
+  stroke-width: 0.6;
+}
+.ll-plate .melt-thread {
+  stroke: #a9633c;
+  stroke-width: 1.4;
+}
+.ll-plate .water-mark {
+  stroke: #7a8877;
+  stroke-width: 0.52;
+}
+.ll-plate .mill-frame,
+.ll-plate .mill-back,
+.ll-plate .cap-face,
+.ll-plate .rolling-stock-top,
+.ll-plate .rolling-stock-face {
+  fill: #a8ab9a;
+  stroke: #4b5044;
+  stroke-width: 0.72;
+}
+.ll-plate .mill-back {
+  fill: #878c7b;
+}
+.ll-plate .cap-face {
+  fill: #c8cbb8;
+}
+.ll-plate .roll-scribe,
+.ll-plate .chock-seam,
+.ll-plate .stock-mark {
+  fill: none;
+  stroke: #626959;
+  stroke-width: 0.72;
+}
+.ll-plate .stock-mark {
+  stroke: #858774;
+  stroke-width: 0.7;
+}
+.ll-plate .rolling-stock-top {
+  fill: #ced0ba;
+}
+.ll-plate .rolling-stock-face {
+  fill: #a4a995;
+}
+.ll-plate .trim-near,
+.ll-plate .trim-far {
+  fill: #c9976b;
+  stroke: #625542;
+  stroke-width: 0.65;
+}
+.ll-plate .trim-far {
+  fill: #d8cfad;
+  stroke: #686b58;
+}
+.ll-plate .strike {
+  fill: none;
+  stroke: #a9582d;
+  stroke-width: 0.8;
+}
+.ll-plate .point-hot {
+  fill: #e6c395;
+  stroke: none;
+}
+.ll-plate .transient {
+  opacity: 0;
+}
+.ll-plate[data-transition='off'] .lane {
+  transition: none;
+}
+.ll-plate [data-motion^='air-'] .trim-near,
+.ll-plate [data-motion^='air-'] .trim-far {
+  stroke-width: 1;
+}
+.ll-plate .hot-level,
+.ll-plate .gate-slat {
+  fill: none;
+  stroke: #efd9b6;
+  stroke-width: 0.53;
+}
+.ll-plate .gate-slat {
+  stroke: #6b6e60;
+  stroke-width: 0.6;
+}
+.ll-plate .sample {
+  opacity: 0;
+  pointer-events: none;
+}
+.ll-plate .sample > g {
+  display: none;
+}
+.ll-plate [data-material='trim'] .sample-trim,
+.ll-plate [data-material='slurry'] .sample-slurry,
+.ll-plate [data-material='powder'] .sample-powder {
+  display: block;
+}
+.ll-plate .transit-trim {
+  fill: #c89b70;
+  stroke: #755037;
+  stroke-width: 1.15;
+}
+.ll-plate .slurry-slug {
+  fill: none;
+  stroke: #9a5c37;
+  stroke-width: 1.5;
+}
+.ll-plate .alumina-grains {
+  fill: #e5dfc6;
+  stroke: #855438;
+  stroke-width: 0.86;
+}
+.ll-plate .edge-scuff,
+.ll-plate .edge-nick,
+.ll-plate .shell-witness,
+.ll-plate .web-witness {
+  fill: none;
+  stroke: #6e7463;
+  stroke-width: 0.68;
+}
+.ll-plate .edge-scuff {
+  stroke: #868d77;
+  stroke-width: 1.05;
+}
+.ll-plate .edge-nick {
+  stroke: #f2ecce;
+  stroke-width: 1.1;
+}
+.ll-plate .winding-lip {
+  fill: #626655;
+  stroke: #5d6252;
+  stroke-width: 0.32;
+}
+.ll-plate .web-witness {
+  stroke: #74816f;
+  stroke-width: 1.15;
+}
+.ll-plate .shell-witness {
+  stroke: #66725f;
+  stroke-width: 0.86;
+}
+.ll-plate .bucket-metal,
+.ll-plate .ore-chip,
+.ll-plate .ingot-cap,
+.ll-plate .ingot-side,
+.ll-plate .powder-pellet {
+  stroke: #505447;
+  stroke-width: 0.55;
+}
+.ll-plate .bucket-metal {
+  fill: #727463;
+}
+.ll-plate .ore-chip {
+  fill: #ac7951;
+  stroke: #736147;
+}
+.ll-plate .ingot-cap {
+  fill: #d7d9c5;
+}
+.ll-plate .ingot-side {
+  fill: #969f89;
+}
+.ll-plate .powder-pellet {
+  fill: #ece8d2;
+  stroke: #aaa78d;
+  stroke-width: 0.34;
+}
+.ll-plate .mine-earth,
+.ll-plate .bench-top,
+.ll-plate .bench-wall,
+.ll-plate .worked-ore,
+.ll-plate .cab,
+.ll-plate .cab-glass {
+  stroke: #655f50;
+  stroke-width: 0.64;
+}
+.ll-plate .mine-earth {
+  fill: #c1b49b;
+}
+.ll-plate .ore-seam {
+  fill: #a97956;
+  stroke: none;
+}
+.ll-plate .bench-top {
+  fill: #d1c9ae;
+}
+.ll-plate .bench-wall {
+  fill: #a99b7f;
+}
+.ll-plate .worked-ore {
+  fill: #bda588;
+}
+.ll-plate .ore-grain,
+.ll-plate .earth-seam,
+.ll-plate .ore-fleck,
+.ll-plate .earth-dry,
+.ll-plate .mine-raking {
+  fill: none;
+  stroke: #887b64;
+  stroke-width: 0.43;
+}
+.ll-plate .ore-grain,
+.ll-plate .ore-fleck {
+  stroke: #755840;
+}
+.ll-plate .earth-dry,
+.ll-plate .mine-raking {
+  stroke: #a99e82;
+  stroke-width: 0.36;
+}
+.ll-plate .cab {
+  fill: #b0ad93;
+}
+.ll-plate .cab-glass {
+  fill: #6e796d;
+}
+.ll-plate .vessel-cut {
+  fill: #7d8573;
+  stroke: #51574b;
+  stroke-width: 0.55;
+}
+.ll-plate .slurry-volume {
+  fill: #ae8660;
+  stroke: #7e684c;
+  stroke-width: 0.39;
+}
+.ll-plate .slurry-crest,
+.ll-plate .suspended-mineral {
+  fill: none;
+  stroke: #dfc5a0;
+  stroke-width: 0.56;
+}
+.ll-plate .suspended-mineral {
+  stroke: #776048;
+  stroke-width: 0.64;
+}
+.ll-plate .rim-witness {
+  fill: none;
+  stroke: #6a624e;
+  stroke-width: 1.14;
+}
+.ll-plate .travel-ink {
+  opacity: 0;
+}
+.ll-plate {
+  forced-color-adjust: none;
+}
