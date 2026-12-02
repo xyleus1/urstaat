@@ -36,7 +36,7 @@ try {
     const sections = await page.$$('#specimens section');
     assert.equal(sections.length, 2);
     const [width, height] = await page.evaluate(() => [document.documentElement.clientWidth, innerHeight]);
-    let previousBottom = await page.$eval('#contents', node => node.getBoundingClientRect().bottom + scrollY);
+    let previousBottom = await page.$eval('#trajectories', node => node.getBoundingClientRect().bottom + scrollY);
     for (const [i, section] of sections.entries()) {
       await section.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       const field = await section.$('[data-field]');
@@ -74,7 +74,6 @@ try {
       }
       previousBottom = info.bottom;
     }
-    assert.ok(await page.$eval('#trajectories', el => el.getBoundingClientRect().top + scrollY) >= previousBottom - 1);
   };
   const checkChapterLinks = async (selector, home, current = null) => {
     const links = await page.$$eval(selector, nodes => nodes.map(node => {
@@ -98,18 +97,45 @@ try {
     assert.equal(sticky.top, 0, 'Chapter navigation remains visible on scroll');
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   };
-  const checkGraphBar = async expanded => {
+  const checkLandingEnd = async () => {
+    const footer = 'footer.landing-colophon#research-footer';
+    const sectionIds = await page.$$eval('main section[id], footer[id]', sections => sections.map(el => el.id));
+    assert.deepEqual(sectionIds.slice(sectionIds.indexOf('contents')), ['contents', 'trajectories', 'teardown', 'supply-chain', 'research-footer']);
+    assert.equal(await page.$('.chapter-bar'), null);
+    const end = await page.$eval(footer, el => {
+      const supply = document.getElementById('supply-chain'), bounds = el.getBoundingClientRect();
+      return {
+        gap: bounds.top - supply.getBoundingClientRect().bottom,
+        trailingSpace: document.documentElement.scrollHeight - (bounds.bottom + scrollY),
+        fullWidth: Math.abs(bounds.left) < 1 && Math.abs(bounds.right - document.documentElement.clientWidth) < 1,
+        color: getComputedStyle(el).backgroundColor, supplyColor: getComputedStyle(supply).backgroundColor,
+        controls: el.querySelectorAll('a, nav, button').length,
+        quote: el.querySelector('blockquote')?.innerText.trim(),
+        author: el.querySelector('figcaption')?.innerText.trim(), text: el.innerText.replace(/\s+/g, ' ').trim(),
+      };
+    });
+    assert.ok(Math.abs(end.gap) <= 1 && Math.abs(end.trailingSpace) <= 1 && end.fullWidth,
+      'The colophon meets the supply chain edge to edge and fills the bottom of the page');
+    assert.equal(end.supplyColor, 'rgb(237, 233, 223)');
+    assert.equal(end.color, end.supplyColor);
+    assert.equal(end.controls, 0);
+    assert.equal(end.quote, '“Over time, your philosophy becomes your life, and vice versa.”');
+    assert.equal(end.author, 'Reza Negarestani');
+    assert.equal(end.text, end.quote + ' ' + end.author);
+  };
+  const checkGraphPlacement = async expanded => {
     const placement = await page.evaluate(() => {
       const box = selector => document.querySelector(selector).getBoundingClientRect();
-      const row = box('.chapter-bar'), panel = box('.graph-panel');
+      const graph = box('#trajectories'), panel = box('.graph-panel');
       return {
         expanded: panel.height > 0,
-        fits: row.height > 0 && row.top >= Math.max(box('#trajectories').bottom, panel.bottom) - 1
-          && row.bottom <= box('.site-footer').top + 1,
+        fits: graph.top >= box('#contents').bottom - 1
+          && graph.bottom <= box('#teardown').top + 1
+          && (panel.height === 0 || panel.bottom <= graph.bottom + 1),
       };
     });
     assert.equal(placement.expanded, expanded);
-    assert.ok(placement.fits, 'Chapter navigation stays below the graph and above the footer');
+    assert.ok(placement.fits, 'The graph and its expanded panel fit between Contents and Teardown');
   };
   const checkReadingAnchor = async hash => {
     const toggle = await page.$('.reading-contents-toggle');
@@ -129,26 +155,25 @@ try {
     await page.setViewport(mobile ? { width: 390, height: 640, hasTouch: true, isMobile: true } : { width: 1280, height: 720 });
     await page.goto(home);
     await checkRibbon(home);
-    await checkChapterLinks('.chapter-bar a', home);
     assert.equal(await label('#contents-title'), 'Contents');
     const videos = await page.$$eval('#contents .contents-tile', links => links.map(link => link.href));
     assert.equal(videos.length, 8);
     assert.equal(new Set(videos).size, 8);
     assert.ok(videos.every(href => href.startsWith(part1 + '#')));
     await checkFields(home);
-    assert.deepEqual(await page.$eval('.footer-read', link => [link.textContent.trim(), link.href]), ['Read Part 1', part1]);
+    await checkLandingEnd();
 
     await page.waitForSelector('.graph-open-year', { visible: true });
     assert.equal(await label('#trajectories-title'), 'When does knowing become doing?');
-    await checkGraphBar(false);
+    await checkGraphPlacement(false);
     await page.click('.graph-open-year');
     await page.click('.graph-popup-choice[data-series="data"]');
     await page.click('.graph-expand:not(.graph-preview-back)');
     await page.waitForSelector('.graph-panel', { visible: true });
-    await checkGraphBar(true);
+    await checkGraphPlacement(true);
     await page.click('.graph-panel-close');
     await page.waitForSelector('.graph-panel', { hidden: true });
-    await checkGraphBar(false);
+    await checkGraphPlacement(false);
 
     const activateFeature = mobile ? async link => {
       await link.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -180,13 +205,7 @@ try {
       });
     }
     await follow('.chapter-home', home);
-    await page.waitForSelector('.graph-open-year', { visible: true });
-    await follow('.site-footer a[href$="sources/"]', home + 'sources/');
-    await checkRibbon(home);
-    await checkReadingAnchor('#footage');
-    await follow('.chapter-home', home);
-    await page.waitForSelector('.graph-open-year', { visible: true });
-    await follow('.chapter-bar a[href="research/"]', part1);
+    await follow('.chapter-ribbon nav a[href="research/"]', part1);
     await checkRibbon(home, 'Paper');
     assert.ok(await page.evaluate(urls => urls.every(url => document.getElementById(new URL(url).hash.slice(1))), videos));
     await checkReadingAnchor('#generalization');
@@ -197,6 +216,10 @@ try {
     }), 'The chapter link follows the essay and precedes its utility footer');
     assert.equal(await label('.chapter-turn .chapter-action'), 'Read Part 2 →');
     assert.equal(await label('.chapter-turn .chapter-title'), 'Run before you walk — Part 2');
+    await follow('.essay-end a[href$="sources/"]', home + 'sources/');
+    await checkRibbon(home);
+    await checkReadingAnchor('#footage');
+    await follow('.chapter-ribbon nav a[href$="research/"]', part1);
     await follow('.chapter-turn', part2);
   }
 
@@ -255,7 +278,7 @@ try {
   const home = origin + '/urstaat/';
   await page.goto(home);
   await checkChapterLinks('.chapter-ribbon nav a', home);
-  await checkChapterLinks('.chapter-bar a', home);
+  await checkLandingEnd();
   await checkFields(home);
   await follow(shoulderLink, home + 'research/part-2/#shoulder', link => link.tap());
   await follow('.chapter-home', home);
