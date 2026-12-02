@@ -7,12 +7,10 @@ let browser;
 try {
   browser = await puppeteer.launch({ headless: true });
   const page = await browser.newPage();
-  const requests = [];
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.setRequestInterception(true);
   page.on('request', request => {
     const url = new URL(request.url());
-    requests.push(url.pathname);
     if (url.origin !== origin || url.pathname.includes('/hero/mount.js')) request.abort();
     else request.continue();
   });
@@ -32,41 +30,41 @@ try {
     assert.equal(actual.href, target.href);
   };
   const label = selector => page.$eval(selector, node => node.textContent.trim());
-  const checkFigures = async () => {
-    await page.$eval('#specimens', node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    for (const poster of await page.$$('.chapter-plate img')) await poster.evaluate(image => image.decode());
-    assert.ok(!requests.some(path => /\/media\/specimens\/|\/transmission\/.*\.glb/.test(path)),
-      'Reduced motion paints both studies without fetching the interactive gearbox');
-    const dial = await page.waitForSelector('#input-turn', { visible: true });
-    await dial.focus();
-    await page.waitForSelector('[data-transmission-renderer="canvas"]');
-    const fingerprint = () => page.$eval('[data-transmission-renderer="canvas"] canvas', async canvas => {
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
-      let result = 2166136261;
-      for (let i = 0; i < pixels.length; i += 16) result = Math.imul(result ^ pixels[i], 16777619);
-      return result;
-    });
-    const rest = await fingerprint();
-    await page.keyboard.press('End');
-    assert.equal(await label('.transmission-control output'), '360° → 90°');
-    assert.notEqual(await fingerprint(), rest, 'The carrier and its section move on the reduced-motion drawing');
-    await page.keyboard.press('ArrowLeft');
-    assert.equal(await dial.evaluate(node => node.getAttribute('aria-valuetext')), '359 degrees input, 89.75 degrees output');
-    await page.keyboard.press('Home');
-    assert.equal(await label('.transmission-control output'), '0° → 0°');
-    assert.equal(await fingerprint(), rest, 'Returning the input restores the same material and geometry');
-    const offcuts = '.lineage-control [data-route="offcuts"]', ore = '.lineage-control [data-route="ore"]';
-    await page.click(ore);
-    await page.waitForSelector('.ll-plate[data-route="ore"]');
-    assert.equal(await page.$('.ll-plate [data-track="primary-cast"]'), null, 'The unconfirmed transfer has no motion track');
-    assert.equal(await page.$eval(ore, node => node.getAttribute('aria-pressed')), 'true');
-    assert.equal(await page.$eval(offcuts, node => node.getAttribute('aria-pressed')), 'false');
-    await page.click(offcuts);
-    await page.waitForSelector('.ll-plate[data-route="offcuts"]');
-    assert.equal(await page.$eval(offcuts, node => node.getAttribute('aria-pressed')), 'true');
-    assert.ok(!requests.some(path => /\/transmission\/.*\.glb/.test(path)),
-      'The manual reduced-motion interaction uses lightweight geometry');
+  const shoulderLink = '#specimens a[href$="#shoulder"]';
+  const aluminumLink = '#specimens a[href*="?material=aluminum"]';
+  const checkFields = async home => {
+    const sections = await page.$$('#specimens section');
+    assert.equal(sections.length, 2);
+    const width = await page.evaluate(() => document.documentElement.clientWidth);
+    let previousBottom = await page.$eval('#contents', node => node.getBoundingClientRect().bottom + scrollY);
+    for (const [i, section] of sections.entries()) {
+      await section.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      const field = await section.$('[data-field]');
+      const images = await field.$$('img');
+      assert.ok(images.length, 'Each section has native artwork before the animation loads');
+      for (const image of images) await image.evaluate(img => img.decode());
+      const info = await section.evaluate(el => {
+        const box = el.getBoundingClientRect(), link = el.querySelector('a'), cta = link.getBoundingClientRect();
+        const name = el.getAttribute('aria-label') || document.getElementById(el.getAttribute('aria-labelledby'))?.textContent.trim();
+        return { name, label: link.textContent.trim(), text: el.innerText.trim(), url: link.href, top: box.top + scrollY, bottom: box.bottom + scrollY,
+          left: box.left, right: box.right, field: el.querySelector('[data-field]').dataset.field,
+          ctaX: (cta.left + cta.width / 2 - box.left) / box.width, ctaY: (cta.top + cta.height / 2 - box.top) / box.height,
+          controls: el.querySelectorAll('input, button, figcaption, output').length, links: el.querySelectorAll('a').length };
+      });
+      assert.equal(info.name, ['Teardown', 'Supply chain'][i]);
+      assert.equal(info.field, ['transmission', 'lineage'][i]);
+      assert.equal(info.label, ['See more', 'See the supply chain'][i]);
+      assert.equal(info.text, info.label, 'Only the chapter link has visible text');
+      assert.equal(info.url, home + ['research/part-2/#shoulder', 'research/part-3/?material=aluminum'][i]);
+      assert.equal(info.controls, 0);
+      assert.equal(info.links, 1);
+      assert.ok(Math.abs(info.left) <= 1 && Math.abs(info.right - width) <= 1, info.name + ' spans the page');
+      assert.ok(info.top >= previousBottom - 1, info.name + ' follows the previous section');
+      assert.ok(info.ctaY >= 0.7 && info.ctaY <= 1, info.name + ' link sits at the bottom');
+      if (i === 1) assert.ok(info.ctaX > 0.5, 'The supply chain link is on the right');
+      previousBottom = info.bottom;
+    }
+    assert.ok(await page.$eval('#trajectories', el => el.getBoundingClientRect().top + scrollY) >= previousBottom - 1);
   };
   const checkChapterLinks = async (selector, home, current = null) => {
     const links = await page.$$eval(selector, nodes => nodes.map(node => {
@@ -119,7 +117,6 @@ try {
     const home = origin + mount, part1 = home + 'research/', part2 = part1 + 'part-2/', part3 = part1 + 'part-3/';
     const mobile = mount === '/urstaat/';
     await page.setViewport(mobile ? { width: 390, height: 640, hasTouch: true, isMobile: true } : { width: 1280, height: 720 });
-    requests.length = 0;
     await page.goto(home);
     await checkRibbon(home);
     await checkChapterLinks('.chapter-bar a', home);
@@ -128,21 +125,7 @@ try {
     assert.equal(videos.length, 8);
     assert.equal(new Set(videos).size, 8);
     assert.ok(videos.every(href => href.startsWith(part1 + '#')));
-    const shoulderLink = '.chapter-features a[href$="#shoulder"]';
-    const aluminumLink = '.chapter-features a[href*="?material=aluminum"]';
-    assert.deepEqual(await page.$$eval('nav.chapter-features a', links => links.map(link => link.href)),
-      [part2 + '#shoulder', part3 + '?material=aluminum']);
-    assert.equal(await label(aluminumLink), 'Supply chain');
-    const positions = await page.evaluate(() => {
-      const box = selector => document.querySelector(selector).getBoundingClientRect();
-      const strip = box('.chapter-features');
-      const [first, second] = [...document.querySelectorAll('.chapter-figure')].map(figure => figure.getBoundingClientRect());
-      return { between: strip.top >= box('#contents').bottom - 1 && strip.bottom <= box('#trajectories').top + 1,
-        stacked: second.top >= first.bottom - 1, sideBySide: second.left >= first.right - 1 };
-    });
-    assert.ok(positions.between);
-    assert.ok(mobile ? positions.stacked : positions.sideBySide);
-    await checkFigures();
+    await checkFields(home);
     assert.deepEqual(await page.$eval('.footer-read', link => [link.textContent.trim(), link.href]), ['Read Part 1', part1]);
 
     await page.waitForSelector('.graph-open-year', { visible: true });
@@ -158,21 +141,12 @@ try {
     await checkGraphBar(false);
 
     const activateFeature = mobile ? async link => {
-      const point = await link.evaluate(node => {
-        const plate = node.closest('figure').querySelector('.chapter-plate');
-        plate.scrollIntoView({ block: 'center', behavior: 'instant' });
-        const box = plate.getBoundingClientRect();
-        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-      });
-      await page.touchscreen.tap(point.x, point.y);
+      await link.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await link.tap();
     } : async link => {
       await link.focus();
       await page.keyboard.press('Enter');
     };
-    await page.focus('#input-turn');
-    await page.keyboard.press('End');
-    await page.keyboard.press('ArrowLeft');
-    await page.click('.lineage-control [data-route="ore"]');
     await follow(shoulderLink, part2 + '#shoulder', activateFeature);
     await checkRibbon(home, 'Teardown');
     await page.waitForFunction(() => document.querySelector('#supply-title')?.textContent.trim() === 'Shoulder actuator');
@@ -181,14 +155,13 @@ try {
     assert.ok(await page.$('#supply-map #supply-globe'), 'The robot page includes its original supply map');
     await page.goBack({ waitUntil: 'domcontentloaded' });
     assert.equal(page.url(), home);
-    await page.waitForSelector('.lineage-control [data-route="ore"][aria-pressed="true"]');
-    assert.equal(await label('.transmission-control output'), '359° → 89.75°');
     await follow(aluminumLink, part3 + '?material=aluminum', activateFeature);
     await checkRibbon(home, 'Supply chain');
     await page.waitForFunction(() => document.documentElement.dataset.atlasReady === 'true');
     assert.equal(await page.evaluate(() => window.__supplyAtlas.state.selected), 'aluminum');
-    assert.equal(await label('#page-title'), 'The materials behind robotics');
-    assert.equal(await page.evaluate(() => window.__supplyAtlas.network.nodes.filter(node => node.type === 'material').length), 18);
+    assert.equal(await label('#page-title'), 'Material supply');
+    const materialHeading = await page.waitForSelector(mobile ? '#drawer-content h2' : '#entity-panel h2', { visible: true });
+    assert.equal(await materialHeading.evaluate(el => el.textContent.trim()), 'Aluminum');
     if (await page.$eval('#entity-drawer', drawer => drawer.open)) {
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => {
@@ -218,21 +191,23 @@ try {
   }
 
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
-  const silentStudio = await page.evaluateOnNewDocument(() => {
-    const NativeWorker = Worker;
-    window.Worker = class extends NativeWorker {
-      constructor(url, options) {
-        super(String(url).endsWith('transmission-worker.js')
-          ? URL.createObjectURL(new Blob(['self.onmessage = () => {}'], { type: 'text/javascript' }))
-          : url, options);
-      }
-    };
-  });
   await page.goto(origin + '/#specimens');
-  await page.$eval('[data-study="transmission"]', el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await page.waitForSelector('[data-transmission-renderer="canvas"]', { timeout: 18000 });
-  await page.waitForFunction(() => document.querySelector('#input-turn').value === '360');
-  await page.removeScriptToEvaluateOnNewDocument(silentStudio.identifier);
+  // Isolate the machinery from the ambient background so drifting dots cannot
+  // make a still gearbox or production line pass the motion check.
+  await page.addStyleTag({ content: '.chapter-air { visibility: hidden !important; }' });
+  for (const field of await page.$$('#specimens [data-field]')) {
+    await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await field.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
+    let previous = Buffer.from(await field.screenshot()), changes = 0;
+    const deadline = Date.now() + 10000;
+    while (changes < 2 && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 300));
+      const next = Buffer.from(await field.screenshot());
+      if (!next.equals(previous)) changes++;
+      previous = next;
+    }
+    assert.equal(changes, 2, 'Each field keeps animating its mechanical artwork');
+  }
 
   await page.setJavaScriptEnabled(false);
   await page.setViewport({ width: 320, height: 568, hasTouch: true, isMobile: true });
@@ -240,10 +215,10 @@ try {
   await page.goto(home);
   await checkChapterLinks('.chapter-ribbon nav a', home);
   await checkChapterLinks('.chapter-bar a', home);
-  assert.ok(await page.$$eval('.study-controls', groups => groups.every(node => node.hidden)));
-  await follow('.chapter-features a[href$="#shoulder"]', home + 'research/part-2/#shoulder', link => link.tap());
+  await checkFields(home);
+  await follow(shoulderLink, home + 'research/part-2/#shoulder', link => link.tap());
   await follow('.chapter-home', home);
-  await follow('.chapter-features a[href*="?material=aluminum"]', home + 'research/part-3/?material=aluminum', link => link.tap());
+  await follow(aluminumLink, home + 'research/part-3/?material=aluminum', link => link.tap());
   console.log('All chapter entrances, sticky navigation, Paper links and graph interactions passed at / and /urstaat/.');
 } finally {
   await browser?.close();

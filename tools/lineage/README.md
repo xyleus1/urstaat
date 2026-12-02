@@ -1,6 +1,21 @@
 # Aluminium lineage engraving
 
-The landing figure draws two industrial histories of sheet. The company relationships and process descriptions come from the published production atlas. The buildings and machines are original process sections. The animated primary-metal route ends at Albras. Two capped stubs mark the open supplier question at Neuf-Brisach.
+## Landing-page production line
+
+The opening to the Supply chain chapter uses a freestanding 3D study of seven stations. The upper line shows the Paragominas mine, Alunorte refinery and Albras smelter. The lower line follows recovered press trim through optical sorting, charging and casting, rolling, and winding. The camera shifts on small screens so the complete line stays visible. The operator records and equipment references below informed both studies.
+
+`factory-model.mjs` uses the hero's copy of Three.js to construct and quantize the solids. The browser loads the checked-in mesh, renders the stationary equipment once, and depth-tests the moving stock and machine parts against it. An offscreen worker paints frames while the section is visible. Both transparent posters come from the same 3D renderer at its initial pose.
+
+From the repository root, with the hero's locked dependencies installed and Python with Pillow available, run:
+
+```sh
+node tools/lineage/factory-model.mjs
+node tools/lineage/factory-posters.mjs
+```
+
+## Engraving master
+
+The engraved study draws two industrial histories of sheet. The company relationships and process descriptions come from the published production atlas. The buildings and machines are original process sections. The animated primary-metal route ends at Albras. Two capped stubs mark the open supplier question at Neuf-Brisach.
 
 ## Rebuild
 
