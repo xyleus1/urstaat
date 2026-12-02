@@ -6,6 +6,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
+import { getStory } from '../graph-stories.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const outputDirectory = resolve(process.env.GRAPH_QA_DIR || resolve(root, '.qa'));
@@ -75,6 +76,18 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => document.querySelector('.graph-panel').hidden);
   };
+  const verifySketch = async (host, id, year) => {
+    const story = getStory(id, year);
+    const image = await page.waitForSelector(`${host} .graph-story-image`, { visible: true });
+    const sketch = await image.evaluate(async node => {
+      await node.decode();
+      return { path: new URL(node.currentSrc).pathname, alt: node.alt, width: node.naturalWidth };
+    });
+    assert.equal(sketch.path, '/site/' + story.media.src);
+    assert.equal(sketch.alt, story.media.alt || story.title);
+    assert.ok(sketch.width > 0);
+    assert.equal(await page.$(`${host} .graph-measurement`), null, 'Future sketches are presented separately from measured history');
+  };
   const closedPopup = async () => {
     await page.waitForFunction(() => window.__researchGraph.status.preview === null);
     assert.ok(await page.$eval('.graph-popup', node => {
@@ -99,15 +112,15 @@ try {
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   };
-  const verifyPopupBounds = async () => {
+  const verifyPopupBounds = async control => {
     assert.ok(await page.$eval('.graph-popup', node => {
       const rect = node.getBoundingClientRect();
       return rect.left >= -1 && rect.right <= innerWidth + 1 && rect.top >= -1 && rect.bottom <= innerHeight + 1;
     }), 'The preview stays within the viewport');
-    assert.ok(await page.$eval('.graph-popup .graph-measurement-source', node => {
+    assert.ok(await page.$eval(`.graph-popup ${control}`, node => {
       const rect = node.getBoundingClientRect(), popup = node.closest('.graph-popup').getBoundingClientRect();
       return rect.left >= popup.left && rect.right <= popup.right && rect.top >= popup.top && rect.bottom <= popup.bottom;
-    }), 'The numeric source link is not clipped by the preview');
+    }), `The preview keeps ${control} within its bounds`);
   };
   const verifyForecastShapes = async minimum => {
     const projected = await page.evaluate(() => {
@@ -160,8 +173,8 @@ try {
     assert.equal(await page.$eval('#trajectories', node => node.textContent), 'Graph sources');
     assert.match(text, /Historical trajectories combine published observations with interpolation and backward extensions\./);
     const contributors = await page.$eval('section[aria-labelledby="contributors"]', node => node.innerText);
-    assert.match(contributors, /Written by Nima Kamali and Ava Poole\./);
-    assert.match(contributors, /Special thanks to X\./);
+    assert.match(contributors, /Written by Nima Kamali and Ava Poole, with contributions from Mert Turna\./);
+    assert.match(contributors, /Special thanks to Jeffrey Bingham \(OpenAI\), Advait Patel \(Mind\), and Vishnu Mano \(Physical Intelligence\)\./);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Sources have no horizontal overflow');
   };
   const verifyResearch = async () => {
@@ -304,7 +317,8 @@ try {
   assert.equal(await page.$eval('.graph-popup .graph-measurement', node => node.dataset.kind), 'reconstructed');
   assert.match(await page.$eval('.graph-popup .graph-measurement-status', node => node.textContent), /Historical/i);
   assert.doesNotMatch(await page.$eval('.graph-popup', node => node.innerText), /\b(?:estimated|reconstructed|reconstruction)\b/i);
-  assert.doesNotMatch(await page.$eval('.graph-popup .graph-measurement-value', node => node.textContent), /≈/);
+  const historicalReadout = '≈ 0.04 human-seconds · compressed index 0.7';
+  assert.equal(await page.$eval('.graph-popup .graph-measurement-value', node => node.textContent), historicalReadout);
   assert.match(await page.$eval('.graph-popup .graph-measurement-source', node => node.textContent), /Methodology/i);
   assert.match(await page.$eval('.graph-popup .graph-measurement-source', node => node.href), /\/sources\/#trajectories$/);
   await page.waitForSelector('.graph-popup iframe', { visible: true });
@@ -317,7 +331,7 @@ try {
   assert.equal(await page.$eval('.graph-panel .graph-measurement', node => node.dataset.kind), 'reconstructed');
   assert.match(await page.$eval('.graph-panel .graph-measurement-status', node => node.textContent), /Historical/i);
   assert.doesNotMatch(await page.$eval('.graph-panel', node => node.innerText), /\b(?:estimated|reconstructed|reconstruction)\b/i);
-  assert.doesNotMatch(await page.$eval('.graph-panel .graph-measurement-value', node => node.textContent), /≈/);
+  assert.equal(await page.$eval('.graph-panel .graph-measurement-value', node => node.textContent), historicalReadout);
   assert.match(await page.$eval('.graph-panel .graph-measurement-source', node => node.textContent), /Methodology/i);
   await page.$('.graph-panel').then(element => element.screenshot({ path: resolve(outputDirectory, 'continuous-graph-reconstruction.png') }));
   await page.evaluate(() => window.__researchGraph.setYear(2036));
@@ -325,13 +339,15 @@ try {
   assert.equal((await state()).opened.year, 2017, 'Scrubbing does not replace pinned media');
   await close();
 
-  // The longest evidence view retains its raw confidence interval and source,
+  // The longest evidence view retains its underlying confidence interval and source,
   // while the small historical values remain legible rather than rounded to zero.
   await hover(2026); await menu(1); await choose('llm');
-  await verifyPopupBounds();
+  await verifyPopupBounds('.graph-measurement-source');
   await page.screenshot({ path: resolve(outputDirectory, 'sourced-graph-observed-preview.png') });
   await expand('llm-2026');
-  assert.match(await page.$eval('.graph-panel .graph-measurement', node => node.textContent), /Reported interval:.*1\.62 human-hours.*6\.64 human-hours/s);
+  const { ciLowRaw, ciHighRaw } = (await state()).readings.llm;
+  assert.deepEqual([ciLowRaw, ciHighRaw].map(minutes => (minutes / 60).toFixed(2)), ['1.62', '6.64']);
+  assert.equal(await page.$eval('.graph-panel .graph-measurement-detail:last-of-type', node => node.textContent), 'Reported interval: 2 human-hours–7 human-hours.');
   assert.equal(await page.$$eval('.graph-panel .graph-measurement-source', nodes => nodes.length), 1);
   await page.$('.graph-panel').then(element => element.screenshot({ path: resolve(outputDirectory, 'sourced-graph-observed-panel.png') }));
   await close();
@@ -360,12 +376,14 @@ try {
   assert.doesNotMatch(await page.$eval('.graph-panel .graph-measurement', node => node.textContent), /of modeled robot deployments/);
   await close();
 
+  assert.deepEqual(futureArtworkRequests, [], 'Year menus and historical readings do not preload future sketches');
   await hover(2035); await menu(1); await choose('humanoid');
   const modeledShare = (await state()).readings.humanoid.modeledShare;
   assert.ok(Number.isFinite(modeledShare) && modeledShare > 0 && modeledShare < 1);
   await expand('humanoid-2035');
-  const shareText = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 2 }).format(modeledShare);
-  assert.ok((await page.$eval('.graph-panel .graph-measurement', node => node.textContent)).includes(`${shareText} of modeled robot deployments.`));
+  await verifySketch('.graph-panel', 'humanoid', 2035);
+  assert.equal(await page.$eval('.graph-panel-year', node => node.textContent), '2035');
+  assert.equal(await page.$eval('.graph-panel-series', node => node.textContent), 'Humanoid deployment');
   await close();
 
   // Line clicks and the keyboard Open year action use exactly the same menu path.
@@ -374,12 +392,9 @@ try {
   const line = await point(2030, (await state()).values.deployment);
   await page.mouse.click(line.x, line.y); await menu(1);
   await choose('deployment');
-  assert.equal(await page.$eval('.graph-popup .graph-measurement', node => node.dataset.kind), 'scenario');
-  assert.ok(await page.$eval('.graph-popup .graph-measurement-source', node => !!node.getAttribute('href')));
-  assert.equal(await page.$eval('.graph-popup .graph-sketch-placeholder', node => node.textContent), 'Sketch forthcoming');
+  await verifySketch('.graph-popup', 'deployment', 2030);
   await expand('deployment-2030');
-  assert.equal(await page.$$eval('.graph-panel .graph-sketch-placeholder', nodes => nodes.length), 1);
-  assert.equal(await page.$$eval('.graph-panel img, .graph-panel iframe, .graph-panel .is-unavailable', nodes => nodes.length), 0);
+  await verifySketch('.graph-panel', 'deployment', 2030);
   await close();
   await page.mouse.move(10, 10);
   await page.focus('.graph-plot');
@@ -423,7 +438,7 @@ try {
   });
   assert.equal((await state()).year, 2026, 'Reverse wheel crosses directly back to the historical boundary');
   assert.equal(await page.evaluate(() => window.heroToggles), 0);
-  report.checks.push('Menu-first blank/line hover and click, source CI, neutral Historical labels with unchanged internal kinds, Methodology links, preview/Back/panel, future placeholders, keyboard/wheel input, Escape and focus');
+  report.checks.push('Menu-first blank/line hover and click, source CI, rounded historical readings, Methodology links, preview/Back/panel, published future sketches, keyboard/wheel input, Escape and focus');
 
   // Touch starts at the menu too, including empty grid space and a single series.
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
@@ -435,7 +450,8 @@ try {
   const blank = await point(2032, 800); await page.touchscreen.tap(blank.x, blank.y); await menu(6);
   assert.equal((await state()).year, 2030, 'Touch inspection uses the same future snap policy');
   await choose('hardware');
-  await verifyPopupBounds();
+  await verifySketch('.graph-popup', 'hardware', 2030);
+  await verifyPopupBounds('.graph-media-open');
   await page.screenshot({ path: resolve(outputDirectory, 'sourced-graph-mobile-preview.png') });
   await page.click('.graph-popup .graph-media-open');
   assert.equal((await state()).opened.id, 'hardware-2030');
@@ -467,7 +483,7 @@ try {
   await verifyRail();
   await hover(2031); await menu(6); await choose('data');
   assert.equal((await state()).year, 2030);
-  assert.equal(await page.$eval('.graph-popup .graph-measurement', node => node.dataset.kind), 'scenario');
+  await verifySketch('.graph-popup', 'data', 2030);
   await page.keyboard.press('Escape'); await closedPopup();
   await page.evaluate(() => document.activeElement?.blur());
   await page.$('#trajectories').then(element => element.screenshot({ path: resolve(outputDirectory, 'sourced-graph-homepage.png') }));
@@ -498,7 +514,10 @@ try {
   report.checks.push('Desktop/mobile header, sourced epigraph and research byline, Sources with contributors and retained provenance, runtime model available');
   report.checks.push(`Research desktop/mobile: ${desktopResearch.figures}/${mobileResearch.figures} loaded figures; ${desktopResearch.quotations}/${mobileResearch.quotations} italic quotations; captions, originals, section links and column bounds verified`);
   assert.deepEqual(errors, []);
-  assert.deepEqual(futureArtworkRequests, [], 'Placeholders do not request missing sketches');
+  const expectedSketches = [['humanoid', 2035], ['deployment', 2030], ['deployment', 2040], ['hardware', 2030], ['data', 2030]];
+  assert.deepEqual(new Set(futureArtworkRequests.map(url => new URL(url).pathname)),
+    new Set(expectedSketches.map(([id, year]) => '/site/' + getStory(id, year).media.src)),
+    'Only selected scenario artwork is requested');
   report.passed = true;
   console.log('Continuous graph browser checks passed: neutral history labels with unchanged data kinds, retained source methodology, visible forecast shapes, menu-first interactions, annual history and five-year future input, desktop/mobile layout, homepage integration.');
 } catch (error) {
