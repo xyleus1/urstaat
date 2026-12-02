@@ -112,7 +112,7 @@ try {
     assert.equal(new Set(videos).size, 8);
     assert.ok(videos.every(href => href.startsWith(part1 + '#')));
     assert.deepEqual(await page.$$eval('nav.chapter-features a', links => links.map(link => link.href)), [part2 + '#face', part3]);
-    assert.match(await label('.chapter-features a[href$="part-3/"]'), /Forthcoming/i);
+    assert.match(await label('.chapter-features a[href$="part-3/"]'), /Part 3/i);
     const positions = await page.evaluate(() => {
       const box = selector => document.querySelector(selector).getBoundingClientRect();
       const strip = box('.chapter-features');
@@ -151,8 +151,9 @@ try {
     assert.equal(page.url(), home);
     await follow('.chapter-features a[href$="part-3/"]', part3, activateFeature);
     await checkRibbon(home, 'Supply chain');
-    assert.equal(await page.$eval('main', node => node.innerHTML.trim()), '', 'Supply chain has an empty content area');
-    assert.equal(await page.$('script'), null, 'The empty page loads no atlas scripts');
+    await page.waitForFunction(() => document.documentElement.dataset.atlasReady === 'true');
+    assert.equal(await label('#page-title'), 'The materials behind robotics.');
+    assert.equal(await page.$$eval('#material-directory .directory-entry', nodes => nodes.length), 18);
     await follow('.chapter-home', home);
     await page.waitForSelector('.graph-open-year', { visible: true });
     await follow('.site-footer a[href$="sources/"]', home + 'sources/');

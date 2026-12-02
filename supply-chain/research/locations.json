@@ -1,0 +1,1039 @@
+{
+  "schemaVersion": 1,
+  "researchedAt": "2026-12-01",
+  "description": "Production-site location supplement. Site markers identify named production facilities; locality markers deliberately retain coarser geographic precision. No headquarters substitution. Existing database coordinates remain authoritative when more precise.",
+  "cartographicAttribution": {
+    "text": "OpenStreetMap contributors",
+    "url": "https://www.openstreetmap.org/copyright",
+    "license": "ODbL 1.0"
+  },
+  "audit": {
+    "totalDatabaseFacilities": 35,
+    "located": 35,
+    "unresolved": []
+  },
+  "facilities": {
+    "mountain-pass": {
+      "companyId": "co-4ef9c3a520813a50",
+      "facilityName": "Mountain Pass",
+      "latitude": 35.48222222222223,
+      "longitude": -115.53166666666667,
+      "precision": "site",
+      "locationKind": "production",
+      "address": "San Bernardino County",
+      "region": "California",
+      "countryCode": "US",
+      "sourceUrl": "https://s25.q4cdn.com/570172628/files/doc_financials/2025/q4/MP-Materials-2025-10K-FINAL.pdf",
+      "sourceTitle": "MP Materials 2025 Form 10-K",
+      "checked": "2026-12-01",
+      "coordinateBasis": "Original database verified location",
+      "sources": [
+        {
+          "url": "https://s25.q4cdn.com/570172628/files/doc_financials/2025/q4/MP-Materials-2025-10K-FINAL.pdf",
+          "title": "MP Materials 2025 Form 10-K",
+          "publisher": "Original research source",
+          "accessedAt": "2026-12-01",
+          "supports": "Mountain Pass property and operating statistics"
+        }
+      ],
+      "note": "Retains the independently verified location in the source database."
+    },
+    "greens-creek": {
+      "companyId": "co-42f4362bc90104db",
+      "facilityName": "Greens Creek",
+      "latitude": 58.0825,
+      "longitude": -134.63261111111112,
+      "precision": "site",
+      "locationKind": "production",
+      "address": null,
+      "region": "Alaska",
+      "countryCode": "US",
+      "sourceUrl": "https://www.hecla.com/wp-content/uploads/FINALHMC_2024_ACO10-K_052025.pdf",
+      "sourceTitle": "Hecla 2024 Form 10-K",
+      "checked": "2026-12-01",
+      "coordinateBasis": "Original database verified location",
+      "sources": [
+        {
+          "url": "https://www.hecla.com/wp-content/uploads/FINALHMC_2024_ACO10-K_052025.pdf",
+          "title": "Hecla 2024 Form 10-K",
+          "publisher": "Original research source",
+          "accessedAt": "2026-12-01",
+          "supports": "Individual Properties, Greens Creek and Lucky Friday"
+        }
+      ],
+      "note": "Retains the independently verified location in the source database."
+    },
+    "lucky-friday": {
+      "companyId": "co-42f4362bc90104db",
+      "facilityName": "Lucky Friday",
+      "latitude": 47.47102777777778,
+      "longitude": -115.78345555555555,
+      "precision": "site",
+      "locationKind": "production",
+      "address": null,
+      "region": "Idaho",
+      "countryCode": "US",
+      "sourceUrl": "https://www.hecla.com/wp-content/uploads/FINALHMC_2024_ACO10-K_052025.pdf",
+      "sourceTitle": "Hecla 2024 Form 10-K",
+      "checked": "2026-12-01",
+      "coordinateBasis": "Original database verified location",
+      "sources": [
+        {
+          "url": "https://www.hecla.com/wp-content/uploads/FINALHMC_2024_ACO10-K_052025.pdf",
+          "title": "Hecla 2024 Form 10-K",
+          "publisher": "Original research source",
+          "accessedAt": "2026-12-01",
+          "supports": "Individual Properties, Greens Creek and Lucky Friday"
+        }
+      ],
+      "note": "Retains the independently verified location in the source database."
+    },
+    "morenci": {
+      "companyId": "co-68250e371b5901db",
+      "facilityName": "Morenci",
+      "latitude": 33.07,
+      "longitude": -109.35,
+      "precision": "site",
+      "locationKind": "production",
+      "address": null,
+      "region": "Arizona",
+      "countryCode": "US",
+      "sourceUrl": "https://www.sec.gov/Archives/edgar/data/831259/000083125926000012/a2025trsmorenci-finalxpubl.pdf",
+      "sourceTitle": "Freeport Morenci 2025 technical report",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84, source explicitly specified",
+      "sources": [
+        {
+          "url": "https://www.sec.gov/Archives/edgar/data/831259/000083125926000012/a2025trsmorenci-finalxpubl.pdf",
+          "title": "Freeport Morenci 2025 technical report",
+          "publisher": "Freeport-McMoRan",
+          "accessedAt": "2026-12-01",
+          "supports": "Property reference point in WGS84. The mine occupies a larger area."
+        }
+      ],
+      "note": "Property reference point in WGS84. The mine occupies a larger area."
+    },
+    "miami": {
+      "companyId": "co-68250e371b5901db",
+      "facilityName": "Miami",
+      "latitude": 33.41,
+      "longitude": -110.85,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Gila County, Arizona",
+      "region": "Arizona",
+      "countryCode": "US",
+      "sourceUrl": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+      "sourceTitle": "U.S. Department of Labor MSHA mines dataset",
+      "checked": "2026-12-01",
+      "coordinateBasis": "MSHA native registry coordinates; datum unspecified; rounded to 0.01 degrees",
+      "sources": [
+        {
+          "url": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+          "title": "U.S. Department of Labor MSHA mines dataset",
+          "publisher": "U.S. Department of Labor MSHA",
+          "accessedAt": "2026-12-01",
+          "supports": "Mine ID 0200112; registry snapshot 2026-11-29; reported native coordinates 33.409722, -110.8525"
+        }
+      ],
+      "note": "MSHA mine registry reference point rounded to 0.01 degrees. The source does not specify a geodetic datum; this marker locates the operation approximately and is not a surveyed plant position."
+    },
+    "bagdad": {
+      "companyId": "co-68250e371b5901db",
+      "facilityName": "Bagdad",
+      "latitude": 34.59,
+      "longitude": -113.17,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Yavapai County, Arizona",
+      "region": "Arizona",
+      "countryCode": "US",
+      "sourceUrl": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+      "sourceTitle": "U.S. Department of Labor MSHA mines dataset",
+      "checked": "2026-12-01",
+      "coordinateBasis": "MSHA native registry coordinates; datum unspecified; rounded to 0.01 degrees",
+      "sources": [
+        {
+          "url": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+          "title": "U.S. Department of Labor MSHA mines dataset",
+          "publisher": "U.S. Department of Labor MSHA",
+          "accessedAt": "2026-12-01",
+          "supports": "Mine ID 0200137; registry snapshot 2026-11-29; reported native coordinates 34.594722, -113.168611"
+        }
+      ],
+      "note": "MSHA mine registry reference point rounded to 0.01 degrees. The source does not specify a geodetic datum; this marker locates the operation approximately and is not a surveyed plant position."
+    },
+    "sierrita": {
+      "companyId": "co-68250e371b5901db",
+      "facilityName": "Sierrita",
+      "latitude": 31.88,
+      "longitude": -111.1,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Pima County, Arizona",
+      "region": "Arizona",
+      "countryCode": "US",
+      "sourceUrl": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+      "sourceTitle": "U.S. Department of Labor MSHA mines dataset",
+      "checked": "2026-12-01",
+      "coordinateBasis": "MSHA native registry coordinates; datum unspecified; rounded to 0.01 degrees",
+      "sources": [
+        {
+          "url": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+          "title": "U.S. Department of Labor MSHA mines dataset",
+          "publisher": "U.S. Department of Labor MSHA",
+          "accessedAt": "2026-12-01",
+          "supports": "Mine ID 0200144; registry snapshot 2026-11-29; reported native coordinates 31.875833, -111.101111"
+        }
+      ],
+      "note": "MSHA mine registry reference point rounded to 0.01 degrees. The source does not specify a geodetic datum; this marker locates the operation approximately and is not a surveyed plant position."
+    },
+    "pinto": {
+      "companyId": "co-037de83a6bb47e9a",
+      "facilityName": "Pinto Valley",
+      "latitude": 33.39,
+      "longitude": -110.97,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Gila County, Arizona",
+      "region": "Arizona",
+      "countryCode": "US",
+      "sourceUrl": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+      "sourceTitle": "U.S. Department of Labor MSHA mines dataset",
+      "checked": "2026-12-01",
+      "coordinateBasis": "MSHA native registry coordinates; datum unspecified; rounded to 0.01 degrees",
+      "sources": [
+        {
+          "url": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+          "title": "U.S. Department of Labor MSHA mines dataset",
+          "publisher": "U.S. Department of Labor MSHA",
+          "accessedAt": "2026-12-01",
+          "supports": "Mine ID 0201049; registry snapshot 2026-11-29; reported native coordinates 33.393333, -110.971111"
+        }
+      ],
+      "note": "MSHA mine registry reference point rounded to 0.01 degrees. The source does not specify a geodetic datum; this marker locates the operation approximately and is not a surveyed plant position."
+    },
+    "safford": {
+      "companyId": "co-68250e371b5901db",
+      "facilityName": "Safford",
+      "latitude": 32.96,
+      "longitude": -109.7,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Graham County, Arizona",
+      "region": "Arizona",
+      "countryCode": "US",
+      "sourceUrl": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+      "sourceTitle": "U.S. Department of Labor MSHA mines dataset",
+      "checked": "2026-12-01",
+      "coordinateBasis": "MSHA native registry coordinates; datum unspecified; rounded to 0.01 degrees",
+      "sources": [
+        {
+          "url": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+          "title": "U.S. Department of Labor MSHA mines dataset",
+          "publisher": "U.S. Department of Labor MSHA",
+          "accessedAt": "2026-12-01",
+          "supports": "Mine ID 0203131; registry snapshot 2026-11-29; reported native coordinates 32.955278, -109.701111"
+        }
+      ],
+      "note": "MSHA mine registry reference point rounded to 0.01 degrees. The source does not specify a geodetic datum; this marker locates the operation approximately and is not a surveyed plant position."
+    },
+    "eagle": {
+      "companyId": "co-14f4d54f85c327f0",
+      "facilityName": "Eagle Mine",
+      "latitude": 46.74,
+      "longitude": -87.88,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Marquette County, Michigan",
+      "region": "Michigan",
+      "countryCode": "US",
+      "sourceUrl": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+      "sourceTitle": "U.S. Department of Labor MSHA mines dataset",
+      "checked": "2026-12-01",
+      "coordinateBasis": "MSHA native registry coordinates; datum unspecified; rounded to 0.01 degrees",
+      "sources": [
+        {
+          "url": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+          "title": "U.S. Department of Labor MSHA mines dataset",
+          "publisher": "U.S. Department of Labor MSHA",
+          "accessedAt": "2026-12-01",
+          "supports": "Mine ID 2003454; registry snapshot 2026-11-29; reported native coordinates 46.743056, -87.879444"
+        }
+      ],
+      "note": "MSHA mine registry reference point rounded to 0.01 degrees. The source does not specify a geodetic datum; this marker locates the operation approximately and is not a surveyed plant position."
+    },
+    "rochester": {
+      "companyId": "co-60ee519864e8738d",
+      "facilityName": "Rochester",
+      "latitude": 40.28,
+      "longitude": -118.15,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Pershing County, Nevada",
+      "region": "Nevada",
+      "countryCode": "US",
+      "sourceUrl": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+      "sourceTitle": "U.S. Department of Labor MSHA mines dataset",
+      "checked": "2026-12-01",
+      "coordinateBasis": "MSHA native registry coordinates; datum unspecified; rounded to 0.01 degrees",
+      "sources": [
+        {
+          "url": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+          "title": "U.S. Department of Labor MSHA mines dataset",
+          "publisher": "U.S. Department of Labor MSHA",
+          "accessedAt": "2026-12-01",
+          "supports": "Mine ID 2601941; registry snapshot 2026-11-29; reported native coordinates 40.284167, -118.151667"
+        }
+      ],
+      "note": "MSHA mine registry reference point rounded to 0.01 degrees. The source does not specify a geodetic datum; this marker locates the operation approximately and is not a surveyed plant position."
+    },
+    "tyrone": {
+      "companyId": "co-68250e371b5901db",
+      "facilityName": "Tyrone",
+      "latitude": 32.65,
+      "longitude": -108.36,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Grant County, New Mexico",
+      "region": "New Mexico",
+      "countryCode": "US",
+      "sourceUrl": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+      "sourceTitle": "U.S. Department of Labor MSHA mines dataset",
+      "checked": "2026-12-01",
+      "coordinateBasis": "MSHA native registry coordinates; datum unspecified; rounded to 0.01 degrees",
+      "sources": [
+        {
+          "url": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+          "title": "U.S. Department of Labor MSHA mines dataset",
+          "publisher": "U.S. Department of Labor MSHA",
+          "accessedAt": "2026-12-01",
+          "supports": "Mine ID 2900159; registry snapshot 2026-11-29; reported native coordinates 32.6525, -108.3625"
+        }
+      ],
+      "note": "MSHA mine registry reference point rounded to 0.01 degrees. The source does not specify a geodetic datum; this marker locates the operation approximately and is not a surveyed plant position."
+    },
+    "chino": {
+      "companyId": "co-68250e371b5901db",
+      "facilityName": "Chino",
+      "latitude": 32.79,
+      "longitude": -108.08,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Grant County, New Mexico",
+      "region": "New Mexico",
+      "countryCode": "US",
+      "sourceUrl": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+      "sourceTitle": "U.S. Department of Labor MSHA mines dataset",
+      "checked": "2026-12-01",
+      "coordinateBasis": "MSHA native registry coordinates; datum unspecified; rounded to 0.01 degrees",
+      "sources": [
+        {
+          "url": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+          "title": "U.S. Department of Labor MSHA mines dataset",
+          "publisher": "U.S. Department of Labor MSHA",
+          "accessedAt": "2026-12-01",
+          "supports": "Mine ID 2900708; registry snapshot 2026-11-29; reported native coordinates 32.789722, -108.084444"
+        }
+      ],
+      "note": "MSHA mine registry reference point rounded to 0.01 degrees. The source does not specify a geodetic datum; this marker locates the operation approximately and is not a surveyed plant position."
+    },
+    "wharf": {
+      "companyId": "co-60ee519864e8738d",
+      "facilityName": "Wharf",
+      "latitude": 44.35,
+      "longitude": -103.85,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Lawrence County, South Dakota",
+      "region": "South Dakota",
+      "countryCode": "US",
+      "sourceUrl": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+      "sourceTitle": "U.S. Department of Labor MSHA mines dataset",
+      "checked": "2026-12-01",
+      "coordinateBasis": "MSHA native registry coordinates; datum unspecified; rounded to 0.01 degrees",
+      "sources": [
+        {
+          "url": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+          "title": "U.S. Department of Labor MSHA mines dataset",
+          "publisher": "U.S. Department of Labor MSHA",
+          "accessedAt": "2026-12-01",
+          "supports": "Mine ID 3901282; registry snapshot 2026-11-29; reported native coordinates 44.348611, -103.854167"
+        }
+      ],
+      "note": "MSHA mine registry reference point rounded to 0.01 degrees. The source does not specify a geodetic datum; this marker locates the operation approximately and is not a surveyed plant position."
+    },
+    "bingham": {
+      "companyId": "co-14493bd594630963",
+      "facilityName": "Bingham Canyon",
+      "latitude": 40.52,
+      "longitude": -112.09,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Salt Lake County, Utah",
+      "region": "Utah",
+      "countryCode": "US",
+      "sourceUrl": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+      "sourceTitle": "U.S. Department of Labor MSHA mines dataset",
+      "checked": "2026-12-01",
+      "coordinateBasis": "MSHA native registry coordinates; datum unspecified; rounded to 0.01 degrees",
+      "sources": [
+        {
+          "url": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+          "title": "U.S. Department of Labor MSHA mines dataset",
+          "publisher": "U.S. Department of Labor MSHA",
+          "accessedAt": "2026-12-01",
+          "supports": "Mine ID 4200149; registry snapshot 2026-11-29; reported native coordinates 40.522222, -112.094722"
+        }
+      ],
+      "note": "MSHA mine registry reference point rounded to 0.01 degrees. The source does not specify a geodetic datum; this marker locates the operation approximately and is not a surveyed plant position."
+    },
+    "xingan-gallium": {
+      "companyId": "co-2e44dd0d6e248f05",
+      "facilityName": "Xingan Gallium recovery plant",
+      "latitude": 37.15,
+      "longitude": 111.77,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Xipanliang village, Daxiaobao town, Xiaoyi, Shanxi",
+      "region": "Shanxi",
+      "countryCode": "CN",
+      "sourceUrl": "https://www.lvliang.gov.cn/llxxgk/zfxxgk/xxgkml/gbmwj/hbj/fdzdgknr_55371/gggs_55380/202410/t20241028_1906999.html",
+      "sourceTitle": "Lvliang Ecology and Environment Bureau: July–September 2024 inspection list",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 city reference point; exact plant not geolocated",
+      "sources": [
+        {
+          "url": "https://www.lvliang.gov.cn/llxxgk/zfxxgk/xxgkml/gbmwj/hbj/fdzdgknr_55371/gggs_55380/202410/t20241028_1906999.html",
+          "title": "Lvliang Ecology and Environment Bureau: July–September 2024 inspection list",
+          "publisher": "Lvliang municipal government",
+          "accessedAt": "2026-12-01",
+          "supports": "Row 6 names Xiaoyi Xingan Gallium and its inspected production address at Xipanliang village, Daxiaobao town."
+        },
+        {
+          "url": "https://www.openstreetmap.org/node/244082133",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "Xiaoyi city reference point, 37.1452884, 111.7724751. Rounded to 0.01 degrees; this is a city marker, not the factory."
+        }
+      ],
+      "note": "Production operation verified in Xiaoyi. Exact plant coordinates remain unverified; the map uses the city reference point."
+    },
+    "youying-gallium": {
+      "companyId": "co-4a943d6afed0dbfd",
+      "facilityName": "Youying Gallium recovery plant",
+      "latitude": 34.83,
+      "longitude": 111.23,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Jiandong village, Shengrenjian town, Pinglu County, Shanxi",
+      "region": "Shanxi",
+      "countryCode": "CN",
+      "sourceUrl": "https://img.in-en.com/upload/202408/05/141647988651.pdf",
+      "sourceTitle": "Shanxi Emergency Management Department notice 2023 no. 372",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 village reference point; exact plant not geolocated",
+      "sources": [
+        {
+          "url": "https://img.in-en.com/upload/202408/05/141647988651.pdf",
+          "title": "Shanxi Emergency Management Department notice 2023 no. 372",
+          "publisher": "Shanxi Emergency Management Department (public document mirror)",
+          "accessedAt": "2026-12-01",
+          "supports": "Printed page 7 lists Pinglu Youying Gallium, production permit, and address at Jiandong village, Shengrenjian town."
+        },
+        {
+          "url": "https://www.openstreetmap.org/node/8505872560",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "Jiandong village in Pinglu: 34.8340658, 111.2319045; rounded locality marker."
+        }
+      ],
+      "note": "The production address is verified by the safety-permit list. The point represents Jiandong village rather than an exact factory boundary."
+    },
+    "jinxin-rare-materials": {
+      "companyId": "co-c275a098692a235c",
+      "facilityName": "Jinxin Rare Materials recovery plant",
+      "latitude": 23.65,
+      "longitude": 107.13,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Tiandong petrochemical industrial park, Pingma town, Tiandong County, Guangxi",
+      "region": "Guangxi",
+      "countryCode": "CN",
+      "sourceUrl": "https://www.ztdapj.com/uploads/cms._document/20240919/22ec9e853ad11234f29bc44e5d4afe93.pdf",
+      "sourceTitle": "Guangxi Tiandong Jinyi major-hazard safety assessment, DAAP-GX-202406",
+      "checked": "2026-12-01",
+      "coordinateBasis": "Published neighboring-site reference, datum unspecified; rounded industrial-park location",
+      "sources": [
+        {
+          "url": "https://www.ztdapj.com/uploads/cms._document/20240919/22ec9e853ad11234f29bc44e5d4afe93.pdf",
+          "title": "Guangxi Tiandong Jinyi major-hazard safety assessment, DAAP-GX-202406",
+          "publisher": "Zhaotong Dingan Technology, original assessment publisher",
+          "accessedAt": "2026-12-01",
+          "supports": "Neighbor table identifies Guangxi Tiandong Jinxin Rare Metal Materials as an operating chemical enterprise 143 m from the assessed installation."
+        },
+        {
+          "url": "https://www.ztdapj.com/uploads/cms._document/20250109/3f5fccdf58e06c4bbcd14eb303f4b9e1.pdf",
+          "title": "Guangxi Tiandong Jinyi plant safety assessment, DAAP-GX-202407",
+          "publisher": "Zhaotong Dingan Technology",
+          "accessedAt": "2026-12-01",
+          "supports": "Printed page 25 locates the related installation in Jinjiang industrial park at 107°07′31.9″ E, 23°38′42.1″ N."
+        }
+      ],
+      "note": "Industrial-park reference rounded to 0.01 degrees from the neighboring assessed installation. It locates the documented production cluster, not the exact gallium building."
+    },
+    "dapu": {
+      "companyId": "co-ab1de182841bbe27",
+      "facilityName": "Dapu base",
+      "latitude": 34.59,
+      "longitude": 119.22,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "6 Yunqiao Road, Dapu industrial zone, Lianyungang, Jiangsu",
+      "region": "Jiangsu",
+      "countryCode": "CN",
+      "sourceUrl": "https://static.sse.com.cn/stock/disclosure/announcement/c/202202/000937_20220222_4R0G.pdf",
+      "sourceTitle": "Zhongfu Shenying IPO prospectus",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 locality reference; exact plant not geolocated",
+      "sources": [
+        {
+          "url": "https://static.sse.com.cn/stock/disclosure/announcement/c/202202/000937_20220222_4R0G.pdf",
+          "title": "Zhongfu Shenying IPO prospectus",
+          "publisher": "Shanghai Stock Exchange / Zhongfu Shenying",
+          "accessedAt": "2026-12-01",
+          "supports": "Printed pages 131–133 list carbonization and precursor production buildings at 6 Yunqiao Road, Dapu industrial zone."
+        },
+        {
+          "url": "https://www.openstreetmap.org/relation/3320347",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "Lianyungang administrative reference point 34.5933134, 119.2171662; rounded to 0.01 degrees."
+        }
+      ],
+      "note": "Production buildings and address verified. Marker is the Lianyungang locality reference until the Dapu site footprint is independently geolocated."
+    },
+    "xining": {
+      "companyId": "co-ab1de182841bbe27",
+      "facilityName": "Xining base",
+      "latitude": 36.53,
+      "longitude": 101.52,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "2 Ganjia Road, Ganhe industrial park, Huangzhong District, Xining, Qinghai",
+      "region": "Qinghai",
+      "countryCode": "CN",
+      "sourceUrl": "https://static.cninfo.com.cn/finalpage/2024-03-28/1219429191.PDF",
+      "sourceTitle": "Zhongfu Shenying Xining company and production-base disclosure",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 industrial-park reference point",
+      "sources": [
+        {
+          "url": "https://static.cninfo.com.cn/finalpage/2024-03-28/1219429191.PDF",
+          "title": "Zhongfu Shenying Xining company and production-base disclosure",
+          "publisher": "CNInfo / Zhongfu Shenying",
+          "accessedAt": "2026-12-01",
+          "supports": "Page 2 explicitly identifies principal production location as 2 Ganjia Road, Ganhe industrial park."
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/103384209",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "Ganhe industrial park boundary reference 36.5310743, 101.5206611; rounded to 0.01 degrees."
+        }
+      ],
+      "note": "Point represents the verified industrial park. It does not assert a building or parcel coordinate for the carbon-fiber plant."
+    },
+    "fugu-xintian": {
+      "companyId": "co-02308d28cc50bd7a",
+      "facilityName": "Xintian magnesium smelter",
+      "latitude": 39.08,
+      "longitude": 110.74,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Gaoshan industrial concentration area, Xinmin town, Fugu County, Shaanxi",
+      "region": "Shaanxi",
+      "countryCode": "CN",
+      "sourceUrl": "https://www.asianmetal.cn/Business-Visits/2025/Asian-Metal-visits-Fugu-Xintian.shtml",
+      "sourceTitle": "Asian Metal visits Fugu Xintian",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 town reference point",
+      "sources": [
+        {
+          "url": "https://www.asianmetal.cn/Business-Visits/2025/Asian-Metal-visits-Fugu-Xintian.shtml",
+          "title": "Asian Metal visits Fugu Xintian",
+          "publisher": "Asian Metal, first-hand site visit and company interview",
+          "accessedAt": "2026-12-01",
+          "supports": "The plant is explicitly located in Gaoshan industrial concentration area, Xinmin town, Fugu County."
+        },
+        {
+          "url": "https://www.openstreetmap.org/relation/22093975",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "Xinmin town reference point 39.0846244, 110.7420949; rounded to 0.01 degrees."
+        }
+      ],
+      "note": "Company visit verifies the production locality. Map point represents Xinmin town; exact smelter parcel not verified."
+    },
+    "kuantan": {
+      "companyId": "co-0927db7ef2921e35",
+      "facilityName": "Lynas Malaysia separation plant",
+      "latitude": 4.0034,
+      "longitude": 103.3775,
+      "precision": "site",
+      "locationKind": "production",
+      "address": "PT17212, Jalan Gebeng 3, Gebeng Industrial Estate, Kuantan, Pahang",
+      "region": "Pahang",
+      "countryCode": "MY",
+      "sourceUrl": "https://lynasrareearths.com/contact/",
+      "sourceTitle": "Lynas Malaysia location and contact details",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 cartographic industrial-footprint reference",
+      "sources": [
+        {
+          "url": "https://lynasrareearths.com/contact/",
+          "title": "Lynas Malaysia location and contact details",
+          "publisher": "Lynas Rare Earths",
+          "accessedAt": "2026-12-01",
+          "supports": "Operator identifies the Malaysia plant address separately from its Perth registered office."
+        },
+        {
+          "url": "https://lynasrareearths.com/about-us/",
+          "title": "Lynas operations overview",
+          "publisher": "Lynas Rare Earths",
+          "accessedAt": "2026-12-01",
+          "supports": "Identifies the rare-earth manufacturing facility in Gebeng Industrial Estate near Kuantan."
+        },
+        {
+          "url": "https://mdpi-res.com/d_attachment/atmosphere/atmosphere-13-01905/article_deploy/atmosphere-13-01905-with-cover.pdf?version=1669634906",
+          "title": "Lichen Biodiversity Index for the Assessment of Air Quality in an Industrial City in Pahang, Malaysia",
+          "publisher": "Atmosphere, original field study",
+          "accessedAt": "2026-12-01",
+          "supports": "Table 1 gives Lynas Malaysia sampling points near 4.0049390 N 103.3785562 E and 3.9987167 N 103.3731907 E."
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/618529160",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "Lynas Advanced Material Plant named industrial footprint: 4.0033772,103.3774927; matches operator address and original field study."
+        }
+      ],
+      "note": "Named industrial-footprint reference matched to the operator’s production address and corroborated by original field-study sampling coordinates."
+    },
+    "moanda": {
+      "companyId": "co-953c0265698caf64",
+      "facilityName": "Moanda",
+      "latitude": -1.51,
+      "longitude": 13.27,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Moanda mining and processing complex, Haut-Ogooué, Gabon",
+      "region": "Haut-Ogooué",
+      "countryCode": "GA",
+      "sourceUrl": "https://comilog.eramet.com/articles/publications/eramet-comilog-ouvre-ses-portes-a-la-jeunesse-lors-des-journees-decouvertes-2026/",
+      "sourceTitle": "Comilog operational-site visits, May 2026",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 industrial-complex reference point",
+      "sources": [
+        {
+          "url": "https://comilog.eramet.com/articles/publications/eramet-comilog-ouvre-ses-portes-a-la-jeunesse-lors-des-journees-decouvertes-2026/",
+          "title": "Comilog operational-site visits, May 2026",
+          "publisher": "Comilog / Eramet",
+          "accessedAt": "2026-12-01",
+          "supports": "Names Bangombe and Okouma mining plateaus, the industrial complex and metallurgical complex at Moanda."
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/897615876",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "Moanda Mine (Manganese) industrial area reference -1.5054225, 13.2716289; rounded to 0.01 degrees."
+        }
+      ],
+      "note": "One regional operation marker for the Moanda mining and processing complex; not a claim that all output comes from one pit."
+    },
+    "pitinga": {
+      "companyId": "co-8c872828154caa47",
+      "facilityName": "Pitinga mine",
+      "latitude": -0.78,
+      "longitude": -60.07,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "Pitinga, Presidente Figueiredo, Amazonas",
+      "region": "Amazonas",
+      "countryCode": "BR",
+      "sourceUrl": "https://documents.bvl.com.pe/eeff/A20032/20250326161701/MEA200322024AIA01.PDF",
+      "sourceTitle": "Minsur 2024 annual report filed with Bolsa de Valores de Lima",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 mining-locality reference point",
+      "sources": [
+        {
+          "url": "https://documents.bvl.com.pe/eeff/A20032/20250326161701/MEA200322024AIA01.PDF",
+          "title": "Minsur 2024 annual report filed with Bolsa de Valores de Lima",
+          "publisher": "Minsur / Bolsa de Valores de Lima",
+          "accessedAt": "2026-12-01",
+          "supports": "Pitinga production operation and location in Amazonas."
+        },
+        {
+          "url": "https://www.openstreetmap.org/node/9601988235",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "Pitinga mining settlement in Presidente Figueiredo, Amazonas: -0.7775100, -60.0720780."
+        }
+      ],
+      "note": "Marker represents the Pitinga mining settlement. A conflicting coarse latitude in an older government report was not used. Exact mine footprint not asserted."
+    },
+    "onsan": {
+      "companyId": "co-1839650d72706cf5",
+      "facilityName": "Onsan smelter",
+      "latitude": 35.43,
+      "longitude": 129.35,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "139 Ijin-ro, Onsan-eup, Ulju-gun, Ulsan",
+      "region": "Ulsan",
+      "countryCode": "KR",
+      "sourceUrl": "https://www.koreazinc.co.kr/en/company/our-business/contact-us/",
+      "sourceTitle": "Korea Zinc: Onsan refinery location",
+      "checked": "2026-12-01",
+      "coordinateBasis": "Operator-published map center, rounded to 0.01 degrees",
+      "sources": [
+        {
+          "url": "https://www.koreazinc.co.kr/en/company/our-business/contact-us/",
+          "title": "Korea Zinc: Onsan refinery location",
+          "publisher": "Korea Zinc",
+          "accessedAt": "2026-12-01",
+          "supports": "Separates Seoul headquarters from seven Onsan production plants. Plant 1 embedded map center is 35.431087920425206,129.34674924301518."
+        }
+      ],
+      "note": "Rounded reference for the Onsan production complex using the operator’s Plant 1 map; not its Seoul headquarters or a claim about a specific indium production building."
+    },
+    "sebree": {
+      "companyId": "co-b407bd0c3d7af398",
+      "facilityName": "Sebree",
+      "latitude": 37.6574,
+      "longitude": -87.4997,
+      "precision": "site",
+      "locationKind": "production",
+      "address": "9404 State Route 2096, Robards, Kentucky 42452",
+      "region": "Kentucky",
+      "countryCode": "US",
+      "sourceUrl": "https://centuryaluminum.com/contact-us/",
+      "sourceTitle": "Century Aluminum smelter locations",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 cartographic reference point",
+      "sources": [
+        {
+          "url": "https://centuryaluminum.com/contact-us/",
+          "title": "Century Aluminum smelter locations",
+          "publisher": "Century Aluminum",
+          "accessedAt": "2026-12-01",
+          "supports": "Names Sebree smelter at 9404 State Route 2096, Robards."
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/450491467",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "Century Aluminum Sebree production works footprint and 9404 Anaconda Plant Road address; centroid 37.6574443,-87.4997004."
+        }
+      ],
+      "note": "Cartographic production-works reference matched to the operator’s smelter address. The marker is not the facility boundary."
+    },
+    "white-mesa": {
+      "companyId": "co-16d8d6d24af68005",
+      "facilityName": "White Mesa Mill",
+      "latitude": 37.531,
+      "longitude": -109.5103,
+      "precision": "site",
+      "locationKind": "production",
+      "address": "US Highway 191, south of Blanding, San Juan County, Utah",
+      "region": "Utah",
+      "countryCode": "US",
+      "sourceUrl": "https://energyfuels.com/wp-content/uploads/2025/01/Revised_FINAL_SLR-Energy-Fuels-Roca-Honda-Final-Technical-Report-07-Mar-2022.pdf",
+      "sourceTitle": "Energy Fuels Roca Honda technical report: White Mesa location",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 cartographic reference point",
+      "sources": [
+        {
+          "url": "https://energyfuels.com/wp-content/uploads/2025/01/Revised_FINAL_SLR-Energy-Fuels-Roca-Honda-Final-Technical-Report-07-Mar-2022.pdf",
+          "title": "Energy Fuels Roca Honda technical report: White Mesa location",
+          "publisher": "Energy Fuels / SLR",
+          "accessedAt": "2026-12-01",
+          "supports": "Section 4.2.2 identifies mill six miles south of Blanding on Highway 191 and property townships."
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/234116270",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "White Mesa Uranium Mill industrial footprint reference 37.5310168,-109.5103014."
+        }
+      ],
+      "note": "Operator technical report and named cartographic industrial footprint identify the mill."
+    },
+    "silver-peak": {
+      "companyId": null,
+      "facilityName": "Silver Peak",
+      "latitude": 37.7525,
+      "longitude": -117.6397,
+      "precision": "site",
+      "locationKind": "production",
+      "address": "Highway 265, Silver Peak, Esmeralda County, Nevada",
+      "region": "Nevada",
+      "countryCode": "US",
+      "sourceUrl": "https://www.albemarle.com/cl/en/silver-peak",
+      "sourceTitle": "Albemarle Silver Peak production site",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 cartographic reference point",
+      "sources": [
+        {
+          "url": "https://www.albemarle.com/cl/en/silver-peak",
+          "title": "Albemarle Silver Peak production site",
+          "publisher": "Albemarle",
+          "accessedAt": "2026-12-01",
+          "supports": "Identifies operating lithium brine resource and chemical production at Silver Peak."
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/621304079",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "Albemarle Silver Peak Production Site industrial footprint reference 37.7524512,-117.6397149."
+        }
+      ],
+      "note": "Point identifies the named processing site; the associated brine and pond operation occupies a much larger area."
+    },
+    "warrick": {
+      "companyId": null,
+      "facilityName": "Warrick smelter",
+      "latitude": 37.9203,
+      "longitude": -87.3303,
+      "precision": "site",
+      "locationKind": "production",
+      "address": "4400 West State Route 66, Newburgh, Indiana 47630",
+      "region": "Indiana",
+      "countryCode": "US",
+      "sourceUrl": "https://aacomaua.apps.alcoa.com/global/en/who-we-are/locations",
+      "sourceTitle": "Alcoa operating locations",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 cartographic reference point",
+      "sources": [
+        {
+          "url": "https://aacomaua.apps.alcoa.com/global/en/who-we-are/locations",
+          "title": "Alcoa operating locations",
+          "publisher": "Alcoa",
+          "accessedAt": "2026-12-01",
+          "supports": "Identifies Warrick aluminum smelting and energy at 4400 West State Route 66."
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/1011512836",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "Alcoa Warrick Operations industrial footprint reference 37.9202921,-87.3302684."
+        }
+      ],
+      "note": "Named industrial footprint matches the operator’s aluminum-smelting location; one reference point for the larger industrial complex."
+    },
+    "tor-spart": {
+      "companyId": null,
+      "facilityName": "Spartanburg",
+      "latitude": 34.8544,
+      "longitude": -82.004,
+      "precision": "site",
+      "locationKind": "production",
+      "address": "2202 Moore-Duncan Highway, Moore, South Carolina 29369",
+      "region": "South Carolina",
+      "countryCode": "US",
+      "sourceUrl": "https://www.toray.us/group/cma/",
+      "sourceTitle": "Toray Composite Materials America: plant locations",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 cartographic reference point",
+      "sources": [
+        {
+          "url": "https://www.toray.us/group/cma/",
+          "title": "Toray Composite Materials America: plant locations",
+          "publisher": "Toray",
+          "accessedAt": "2026-12-01",
+          "supports": "Identifies Spartanburg carbon-fiber plant at 2202 Moore-Duncan Highway."
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/515268652",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "Toray industrial footprint in Spartanburg County: 34.8544052,-82.0040018."
+        }
+      ],
+      "note": "Cartographic industrial footprint matched to the operator’s plant address."
+    },
+    "hex-slc": {
+      "companyId": null,
+      "facilityName": "Salt Lake City fiber plant",
+      "latitude": 40.654,
+      "longitude": -112.0464,
+      "precision": "site",
+      "locationKind": "production",
+      "address": "6700 West 5400 South, West Valley City, Utah 84118",
+      "region": "Utah",
+      "countryCode": "US",
+      "sourceUrl": "https://www.hexcel.com/contact-us/hexcel-salt-lake-city/",
+      "sourceTitle": "Hexcel Salt Lake City manufacturing site",
+      "checked": "2026-12-01",
+      "coordinateBasis": "WGS84 cartographic reference point",
+      "sources": [
+        {
+          "url": "https://www.hexcel.com/contact-us/hexcel-salt-lake-city/",
+          "title": "Hexcel Salt Lake City manufacturing site",
+          "publisher": "Hexcel",
+          "accessedAt": "2026-12-01",
+          "supports": "Identifies carbon-fiber and matrix plants at 6700 West 5400 South."
+        },
+        {
+          "url": "https://www.openstreetmap.org/way/378321546",
+          "title": "OpenStreetMap location reference",
+          "publisher": "OpenStreetMap contributors",
+          "accessedAt": "2026-12-01",
+          "supports": "Named Hexcel building at 5400 South, West Valley City: 40.6539700,-112.0464392."
+        }
+      ],
+      "note": "Named site reference for the Hexcel production campus; not an assertion that all campus functions occur in the marked building."
+    },
+    "hawesville": {
+      "companyId": "co-b407bd0c3d7af398",
+      "facilityName": "Hawesville",
+      "latitude": 37.945,
+      "longitude": -86.7878,
+      "precision": "site",
+      "locationKind": "production",
+      "address": "1627 State Route 271 North, Hawesville, Kentucky 42348",
+      "region": "Kentucky",
+      "countryCode": "US",
+      "sourceUrl": "https://downloads.regulations.gov/EPA-HQ-OAR-2011-0797-0167/attachment_1.pdf",
+      "sourceTitle": "EPA ECHO Century Aluminum of Kentucky facility record",
+      "checked": "2026-12-01",
+      "coordinateBasis": "EPA reported facility reference point",
+      "sources": [
+        {
+          "url": "https://downloads.regulations.gov/EPA-HQ-OAR-2011-0797-0167/attachment_1.pdf",
+          "title": "EPA ECHO Century Aluminum of Kentucky facility record",
+          "publisher": "U.S. Environmental Protection Agency",
+          "accessedAt": "2026-12-01",
+          "supports": "Facility 110000380917; named Century Aluminum of Kentucky at 1627 State Route 271 N; reference coordinates 37.944990,-86.787770."
+        }
+      ],
+      "note": "EPA industrial-facility reference. Historical geographic identification only; operating status and output remain governed by the dataset observations."
+    },
+    "tor-decatur": {
+      "companyId": null,
+      "facilityName": "Decatur",
+      "latitude": 34.6278427,
+      "longitude": -87.0251352,
+      "precision": "site",
+      "locationKind": "production",
+      "address": "2030 Alabama Highway 20 West, Decatur, Alabama 35601",
+      "region": "Alabama",
+      "countryCode": "US",
+      "sourceUrl": "https://lf.adem.alabama.gov/WebLink/ElectronicFile.aspx?dbid=0&docid=104325762&repo=ADEM",
+      "sourceTitle": "Toray Composite Materials: ADEM facility certification, 2020",
+      "checked": "2026-12-01",
+      "coordinateBasis": "Operator-filed front-gate coordinates in state environmental record",
+      "sources": [
+        {
+          "url": "https://lf.adem.alabama.gov/WebLink/ElectronicFile.aspx?dbid=0&docid=104325762&repo=ADEM",
+          "title": "Toray Composite Materials: ADEM facility certification, 2020",
+          "publisher": "Alabama Department of Environmental Management",
+          "accessedAt": "2026-12-01",
+          "supports": "Page 3 facility identification explicitly supplies front-gate coordinates 34.6278427 N,087.0251352 W and 2030 Alabama Highway 20 West."
+        },
+        {
+          "url": "https://www.toray.us/group/cma/",
+          "title": "Toray Composite Materials America: plant locations",
+          "publisher": "Toray",
+          "accessedAt": "2026-12-01",
+          "supports": "Current operator listing confirms Decatur carbon-fiber plant at the same highway address."
+        }
+      ],
+      "note": "Front-gate coordinates from the plant’s filed environmental certification."
+    },
+    "massena": {
+      "companyId": null,
+      "facilityName": "Massena West",
+      "latitude": 44.942833,
+      "longitude": -74.868361,
+      "precision": "site",
+      "locationKind": "production",
+      "address": "Park Avenue East, Massena, New York 13662",
+      "region": "New York",
+      "countryCode": "US",
+      "sourceUrl": "https://downloads.regulations.gov/EPA-HQ-OAR-2011-0797-0167/attachment_16.pdf",
+      "sourceTitle": "EPA ECHO: Alcoa Massena Operations (West Plant)",
+      "checked": "2026-12-01",
+      "coordinateBasis": "EPA reported facility reference point",
+      "sources": [
+        {
+          "url": "https://downloads.regulations.gov/EPA-HQ-OAR-2011-0797-0167/attachment_16.pdf",
+          "title": "EPA ECHO: Alcoa Massena Operations (West Plant)",
+          "publisher": "U.S. Environmental Protection Agency",
+          "accessedAt": "2026-12-01",
+          "supports": "Facility 110000582735, specifically West Plant; reported reference coordinates 44.942833,-74.868361."
+        },
+        {
+          "url": "https://aacomaua.apps.alcoa.com/global/en/who-we-are/locations",
+          "title": "Alcoa operating locations",
+          "publisher": "Alcoa",
+          "accessedAt": "2026-12-01",
+          "supports": "Massena operations are identified as aluminum smelting and casting; current shipment address is 45 County Route 42."
+        }
+      ],
+      "note": "EPA reference specifically identifies the West Plant. The separate eastern St Lawrence smelter was not used."
+    },
+    "mt-holly": {
+      "companyId": "co-b407bd0c3d7af398",
+      "facilityName": "Mt. Holly",
+      "latitude": 33.03,
+      "longitude": -80.03,
+      "precision": "locality",
+      "locationKind": "production",
+      "address": "3575 Highway 52, Goose Creek, South Carolina 29445",
+      "region": "South Carolina",
+      "countryCode": "US",
+      "sourceUrl": "https://downloads.regulations.gov/EPA-HQ-OAR-2011-0797-0167/attachment_12.pdf",
+      "sourceTitle": "EPA ECHO: Alumax of South Carolina / Mt. Holly site",
+      "checked": "2026-12-01",
+      "coordinateBasis": "EPA registry locality reference rounded to 0.01 degrees",
+      "sources": [
+        {
+          "url": "https://downloads.regulations.gov/EPA-HQ-OAR-2011-0797-0167/attachment_12.pdf",
+          "title": "EPA ECHO: Alumax of South Carolina / Mt. Holly site",
+          "publisher": "U.S. Environmental Protection Agency",
+          "accessedAt": "2026-12-01",
+          "supports": "Facility 110002329454 at 3575 Highway 52; reported registry reference 33.033592,-80.034175."
+        },
+        {
+          "url": "https://ghgdata.epa.gov/ghgp/html/2023.do?et=undefined&id=1002112",
+          "title": "EPA 2023 GHG facility report: Century Aluminum South Carolina",
+          "publisher": "U.S. Environmental Protection Agency",
+          "accessedAt": "2026-12-01",
+          "supports": "Confirms same production address and names the Mt. Holly smelter."
+        },
+        {
+          "url": "https://centuryaluminum.com/contact-us/",
+          "title": "Century Aluminum smelter locations",
+          "publisher": "Century Aluminum",
+          "accessedAt": "2026-12-01",
+          "supports": "Current operator lists Mt. Holly smelter at 3575 U.S. Highway 52, Goose Creek."
+        }
+      ],
+      "note": "Rounded EPA registry locality reference matched by production address and facility identity. Registry reference differs from mapped smelter-building locations; exact plant centroid is not asserted."
+    }
+  }
+}

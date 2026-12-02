@@ -1,0 +1,33 @@
+{
+  "script": "./assets/atlas-939f06163a22.js",
+  "style": "./assets/atlas-fe8d505ef784.css",
+  "world": "./data/world.json",
+  "data": "./data/atlas.json",
+  "scriptBytes": 144427,
+  "styleBytes": 26817,
+  "dataVersion": "98e4f90f718b",
+  "dependencies": [
+    "@floating-ui/core",
+    "@floating-ui/dom",
+    "@floating-ui/utils",
+    "d3-array",
+    "d3-color",
+    "d3-dispatch",
+    "d3-drag",
+    "d3-ease",
+    "d3-format",
+    "d3-geo",
+    "d3-interpolate",
+    "d3-scale",
+    "d3-selection",
+    "d3-time",
+    "d3-time-format",
+    "d3-timer",
+    "d3-transition",
+    "d3-zoom",
+    "framer-motion",
+    "motion",
+    "motion-dom",
+    "motion-utils"
+  ]
+}

@@ -12,11 +12,18 @@
     "test:taku": "node tests/taku-browser.mjs",
     "test:atlas": "node tests/taku-atlas-browser.mjs",
     "build:taku-globe": "node scripts/build-taku-globe.mjs",
-    "render:taku-stills": "node scripts/render-taku-stills.mjs"
+    "render:taku-stills": "node scripts/render-taku-stills.mjs",
+    "build:supply": "node build-supply.mjs",
+    "test:supply": "node --test tests/supply-map.test.mjs",
+    "test:supply:browser": "node tests/supply-map-browser.mjs",
+    "test:supply:integration": "node tests/supply-browser.mjs"
   },
   "dependencies": {
+    "@floating-ui/dom": "1.8.0",
     "d3-geo": "3.1.1",
     "d3-scale": "4.0.2",
+    "d3-selection": "3.0.1",
+    "d3-zoom": "3.0.1",
     "echarts": "6.1.0",
     "motion": "14.14.0"
   },
