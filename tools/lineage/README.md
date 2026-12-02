@@ -2,7 +2,7 @@
 
 ## Landing-page production line
 
-The homepage uses the engraved machine drawings from the Derya design study. The upper line follows ore through the Paragominas mine, Alunorte refinery and Albras smelter. The lower line follows press trim through optical sorting, casting, rolling and winding. `landing-engraving.mjs` places those drawings on the warm-paper plate. The same SVG serves as the static illustration and supplies the paths animated by `site/lineage.js`.
+The homepage uses the engraved machine drawings from the Derya design study. One route follows ore through the Paragominas mine, Alunorte refinery and Albras smelter. The other follows press trim through optical sorting, casting, rolling and winding. `landing-engraving.mjs` arranges those drawings for portrait, tablet, desktop and panoramic screens. The browser selects a plate with `picture`. Its SVG serves as the static illustration and supplies the paths animated by `site/lineage.js`.
 
 ## Engraving master
 
@@ -18,7 +18,7 @@ npm ci
 npm run build
 ```
 
-The build writes the annotated `site/media/lineage/study.svg` and the homepage's `site/media/lineage/landing-engraving.svg`. The website serves the exported artwork directly. The layout and optimization packages run during the build.
+The build writes the annotated `site/media/lineage/study.svg` and the responsive `landing-engraving*.svg` files in the same folder. The website serves the exported artwork directly. The layout and optimization packages run during the build.
 
 ## Drawing and motion
 

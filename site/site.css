@@ -45,22 +45,32 @@ main:focus { outline: none; }
       #2a2d2e 66%, #2e3031 76%, #1b1d1e 90%, var(--paper));
   background-size: 100% 200%;
 }
-#supply-chain { background: #ede9df; color-scheme: light; }
+#supply-chain {
+  height: 100vh; height: 100dvh;
+  scroll-margin-top: calc(0px - var(--chapter-height) - 12px);
+  background: #ede9df; color-scheme: light;
+}
 .chapter-air { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .chapter-field [data-field] { position: absolute; pointer-events: none; }
 .chapter-field .drive-field { inset: 0 0 62px; }
-.chapter-field .lineage-print { inset: 2% clamp(20px, 3.5vw, 78px) 62px auto; width: 80%; }
-.lineage-print > :is(img, svg) { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: right center; }
+.chapter-field .lineage-print { inset: clamp(16px, 3.1vh, 42px) clamp(4px, .7vw, 16px); }
+.lineage-print :is(picture, img), .lineage-print > svg {
+  display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; object-position: center;
+}
 .lineage-print > svg { visibility: hidden; }
 .lineage-print[data-press-running] > svg { visibility: visible; }
-.lineage-print[data-press-running] > img { visibility: hidden; }
+.lineage-print[data-press-running] > picture { opacity: 0; }
 .chapter-jump {
   position: absolute; left: var(--field-edge); bottom: clamp(14px, 2.2vw, 38px); z-index: 1;
   display: inline-flex; align-items: center; gap: 9px; min-height: 44px;
   font: 400 15px/1.3 var(--site-font); color: var(--bright);
   text-decoration: underline; text-decoration-color: #7d8385; text-underline-offset: .27em;
 }
-#supply-chain .chapter-jump { left: auto; right: var(--field-edge); color: #34382f; text-decoration-color: #929286; }
+#supply-chain .chapter-jump {
+  left: auto; right: var(--field-edge); bottom: max(4px, env(safe-area-inset-bottom));
+  color: #34382f; text-decoration-color: #929286;
+}
 #supply-chain .chapter-jump img { filter: brightness(.26); }
 #supply-chain .chapter-jump:is(:hover, :focus-visible) { color: #813d23; text-decoration-color: currentColor; }
 #supply-chain .chapter-jump:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
@@ -72,7 +82,12 @@ main:focus { outline: none; }
   .chapter-fields { --field-edge: 20px; }
   .chapter-field { height: clamp(388px, 104vw, 490px); }
   .chapter-field .drive-field { bottom: 55px; }
-  .chapter-field .lineage-print { width: 96%; inset: 3% 2% 55px auto; }
+}
+@media (min-aspect-ratio: 2/1) {
+  .chapter-field .lineage-print { top: max(3.1vh, var(--chapter-height)); }
+}
+@media (max-height: 650px) {
+  .chapter-field .lineage-print { top: calc(var(--chapter-height) - 5px); bottom: 43px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .chapter-jump:is(:hover, :focus-visible) img { transform: none; }

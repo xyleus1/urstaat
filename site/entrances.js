@@ -51,7 +51,7 @@ function atmosphere(canvas) {
 
 const fields = {
   transmission: () => import('./drive-field.js').then(m => m.mountDriveField),
-  lineage: () => import('./lineage.js?v=landing-print-1').then(m => m.mountLineage),
+  lineage: () => import('./lineage.js?v=full-screen-1').then(m => m.mountResponsiveLineage),
 };
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const connection = navigator.connection;
