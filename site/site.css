@@ -30,9 +30,35 @@ main:focus { outline: none; }
 .part-two-nav, .chapter-action { display: inline-flex; align-items: baseline; gap: .45em; white-space: nowrap; }
 .part-two-nav span, .chapter-action span { color: var(--accent); }
 .chapter-action { color: var(--ink); font-size: 14px; line-height: 1.4; }
+.chapter-features {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
+  gap: 24px; padding-block: 32px; border-bottom: 1px solid var(--line);
+}
+.chapter-features > a[href] { display: block; min-width: 0; padding: 0; text-decoration: none; }
+.chapter-plate { position: relative; display: block; width: 100%; aspect-ratio: 2 / 1; overflow: hidden; background: #101715; }
+.eye-shell, .eye-shell img, .eye-cutaway { display: block; width: 100%; height: 100%; object-fit: cover; }
+.eye-shell img { transform: scale(1.8); transform-origin: 53% 55%; }
+.eye-cutaway { position: absolute; inset: 0; clip-path: inset(0 100% 0 0); }
+.bauxite-trace { fill: none; stroke: currentColor; color: var(--accent); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.chapter-caption { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; color: var(--bright); font-size: 18px; line-height: 1.4; }
+.chapter-caption small { color: var(--muted); font-size: 13px; }
+.chapter-caption::after { content: ""; align-self: center; margin-left: auto; width: 16px; height: 16px; background: url(media/arrow-up-right.svg) center / contain no-repeat; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .eye-cutaway { transition: clip-path 650ms cubic-bezier(.35, 0, .2, 1); }
+  .bauxite-trace { transition: stroke-dashoffset 850ms ease-in-out; }
+  .chapter-features a:is(:hover, :focus-visible) .eye-cutaway { clip-path: inset(0); }
+  .chapter-features a:is(:hover, :focus-visible) .bauxite-trace { stroke-dashoffset: 0; }
+}
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  .eye-shell { width: 30%; overflow: hidden; }
+  .eye-shell img { transform: none; }
+  .eye-cutaway { left: 30%; width: 70%; clip-path: none; }
+}
 .chapter-bar { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 72px; padding-block: 16px; border-block: 1px solid var(--line); }
 .chapter-bar .chapter-title { color: var(--bright); font-size: clamp(18px, 2vw, 24px); line-height: 1.25; letter-spacing: -.025em; }
-.chapter-bar:is(:hover, :focus-visible) .chapter-action, .chapter-turn:is(:hover, :focus-visible) .chapter-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
+.chapter-bar nav { gap: clamp(16px, 2.8vw, 40px); font-size: 14px; }
+.chapter-bar nav a[href] { display: inline-flex; align-items: center; min-height: 44px; padding: 0; }
+.chapter-turn:is(:hover, :focus-visible) .chapter-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
 .hero-study .hero-title { color: var(--bright); }
 .hero-study .hero-motor { top: 135px; width: min(1160px,100%); height: 440px; }
 .hero-study .hero-tools { display: none; }
@@ -67,6 +93,7 @@ main:focus { outline: none; }
   .hero.hero-study { height: 690px; min-height: 690px; }
 }
 @media (max-width: 720px) {
+  .chapter-features { grid-template-columns: 1fr; gap: 28px; padding-block: 28px; }
   .header nav a:first-child { display: inline-flex; }
   .contents-grid { row-gap: 34px; }
   .contents-tile h3 { font-size: 18px; line-height: 25px; }
@@ -78,7 +105,7 @@ main:focus { outline: none; }
   .header { height: auto; min-height: 84px; }
   .header nav { width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
   .header .part-two-nav { margin-inline-start: auto; }
-  .chapter-bar { flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; }
+  .chapter-bar { flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding-block: 5px; }
   .chapter-action { font-size: 13px; }
   .hero.hero-study { height: 655px; min-height: 655px; overflow: visible; }
   .hero-study .hero-art { left: -20px; right: -20px; overflow: clip; }
