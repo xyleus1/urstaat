@@ -145,9 +145,11 @@ try {
   await page.click('#world-layers');
   await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===1);
   assert.deepEqual(await page.evaluate(()=>window.__supplyAtlas.state.view.positions),originalPositions,'Depth separation preserves canonical layout');
-  await page.$eval('#layer-separation',element=>{element.value=.45;element.dispatchEvent(new Event('input',{bubbles:true}));});
-  assert.equal(await page.evaluate(()=>window.__supplyAtlas.state.view.layerSeparation),.45);
+  assert.equal(await page.$('#layer-separation, #layers-popup, wa-slider'),null,'Layer separation uses one toggle without a slider');
+  assert.equal(await page.$eval('#world-layers',el=>el.getAttribute('aria-pressed')),'true');
   await page.click('#world-layers');
+  await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===0);
+  assert.equal(await page.$eval('#world-layers',el=>el.getAttribute('aria-pressed')),'false');
   await page.click('#entity-panel .production-rows [data-entity="co-68250e371b5901db"]');
   await selected('co-68250e371b5901db');
   await page.waitForSelector('#entity-panel .entity-locations');
@@ -163,7 +165,7 @@ try {
   assert.ok(await page.$eval('#entity-panel .entity-locations', element => element.textContent.includes('Mountain Pass')));
   await page.screenshot({ path: screenshots + '/company-1440.png' });
   await page.keyboard.press('Escape'); await closed();
-  assert.equal(await page.evaluate(()=>window.__supplyAtlas.state.layerSeparation),await page.evaluate(()=>window.__supplyAtlas.state.view.layerSeparation),'Restored camera and slider remain synchronized');
+  assert.equal(await page.evaluate(()=>window.__supplyAtlas.state.layerSeparation),await page.evaluate(()=>window.__supplyAtlas.state.view.layerSeparation),'Restored camera and layer toggle remain synchronized');
 
   await search('PLS Group (Pilbara Minerals)'); await selected(PLS);
   assert.equal(await page.$eval('#entity-panel h2', element => element.textContent), 'PLS Group');
@@ -249,6 +251,15 @@ try {
   await page.waitForFunction(()=>!window.__supplyAtlas.state.view.rendering,{timeout:10000});
   await page.screenshot({path:screenshots+'/world-layers-animated.png'});
   await page.click('#world-layers');
+  await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===0,{timeout:5000});
+  await page.click('#world-layers');
+  await page.waitForFunction(()=>{const x=window.__supplyAtlas.state.view.layerSeparation;return x>0&&x<1;},{polling:'raf',timeout:5000});
+  await page.evaluate(()=>window.__supplyAtlas.selectEntity('copper'));
+  await selected('copper');
+  await page.keyboard.press('Escape');await closed();
+  assert.equal(await page.evaluate(()=>window.__supplyAtlas.state.view.layerSeparation),1,'Closing a record opened during separation restores the requested endpoint');
+  await page.click('#world-layers');
+  await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===0,{timeout:5000});
   await page.evaluate(()=>window.__supplyAtlas.selectEntity('gallium'));
   await selected('gallium');
   assert.match(await page.$eval('#entity-panel .entity-measurement',el=>el.textContent), /99%[\s\S]*2025/);

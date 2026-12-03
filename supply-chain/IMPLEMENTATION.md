@@ -14,7 +14,7 @@ It does not add downstream buyers or infer factory-to-factory transactions.
   GeoJSON facilities, country boundaries and camera controls. Its worker is
   self-hosted; the map does not request external tiles.
 - [Web Awesome](https://webawesome.com/), MIT: buttons, selection controls,
-  connected popups, the depth slider, evidence disclosures and the mobile drawer.
+  connected popups, the layer toggle, location disclosures and the mobile drawer.
 - [LeaderLine](https://anseki.github.io/leader-line/), MIT: the record connector.
 - [Lucide](https://lucide.dev/), ISC: interface icons.
 - [Sharp](https://sharp.pixelplumbing.com/), Apache-2.0: build-time image encoding.

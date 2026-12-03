@@ -57,7 +57,7 @@ if (colophon) {
   document.fonts.load('400 13px "ABC Areal"').catch(() => []).then(async faces => {
     if (faces.length) return;
     const print = new Image();
-    print.src = new URL('./media/areal-footer.png', import.meta.url);
+    print.src = new URL('./media/areal-footer-intelligence.png', import.meta.url);
     await print.decode();
     colophon.dataset.arealPrint = '';
   }).catch(() => {});

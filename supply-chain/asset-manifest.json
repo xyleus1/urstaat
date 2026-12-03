@@ -1,6 +1,6 @@
 {
-  "script": "./assets/network-462XWWWV.js",
-  "style": "./assets/network-TCGSHHYT.css",
+  "script": "./assets/network-JQMUDJPB.js",
+  "style": "./assets/network-SREUW3YD.css",
   "network": "./data/network.json",
   "world": "./data/world.json",
   "data": "./data/atlas.json",
@@ -9,16 +9,16 @@
   "leaderLine": "./assets/leader-line-1.0.8.min.js",
   "dataVersion": "f456f9c5b19f",
   "mapWorker": "./assets/maplibre-gl-worker-6.20.0.js",
-  "scriptBytes": 969705,
-  "initialJavaScriptBytes": 969954,
-  "initialJavaScriptGzipBytes": 249477,
+  "scriptBytes": 931634,
+  "initialJavaScriptBytes": 931883,
+  "initialJavaScriptGzipBytes": 240969,
   "networkBytes": 140663,
   "networkGzipBytes": 20419,
-  "initialJavaScriptAndNetworkGzipBytes": 269896,
-  "styleBytes": 144637,
-  "styleGzipBytes": 21802,
-  "totalJavaScriptBytes": 2553432,
-  "totalStyleBytes": 216142,
+  "initialJavaScriptAndNetworkGzipBytes": 261388,
+  "styleBytes": 143825,
+  "styleGzipBytes": 21652,
+  "totalJavaScriptBytes": 2515361,
+  "totalStyleBytes": 215330,
   "dependencies": [
     "@awesome.me/webawesome",
     "@floating-ui/core",
@@ -42,7 +42,6 @@
     "lit-html",
     "lucide",
     "maplibre-gl",
-    "nanoid",
     "three",
     "tslib",
     "zrender"
@@ -53,9 +52,9 @@
   ],
   "files": [
     {
-      "path": "./assets/network-462XWWWV.js",
-      "bytes": 969705,
-      "gzipBytes": 249283,
+      "path": "./assets/network-JQMUDJPB.js",
+      "bytes": 931634,
+      "gzipBytes": 240775,
       "initial": true
     },
     {
@@ -77,9 +76,9 @@
       "initial": true
     },
     {
-      "path": "./assets/network-TCGSHHYT.css",
-      "bytes": 144637,
-      "gzipBytes": 21802,
+      "path": "./assets/network-SREUW3YD.css",
+      "bytes": 143825,
+      "gzipBytes": 21652,
       "initial": true
     },
     {

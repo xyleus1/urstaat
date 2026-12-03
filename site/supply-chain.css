@@ -45,7 +45,7 @@ html { background: var(--paper); }
 body.supply-chain { margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--paper); color: var(--ink); font: 400 16px/1.5 var(--site-font); -webkit-font-smoothing: antialiased; }
 .supply-chain *, .supply-chain *::before, .supply-chain *::after { box-sizing: border-box; }
 .supply-chain :is(h1, h2, h3, p) { margin: 0; }
-.supply-chain :is(button, input, select, wa-button, wa-select, wa-details, wa-slider) { font: inherit; }
+.supply-chain :is(button, input, select, wa-button, wa-select, wa-details) { font: inherit; }
 .supply-chain :is(button, a, input, select, wa-button, wa-select) { -webkit-tap-highlight-color: transparent; }
 .supply-chain button { color: inherit; cursor: pointer; }
 .supply-chain a { color: inherit; }
@@ -87,7 +87,7 @@ body.supply-chain { margin: 0; overflow: hidden; overscroll-behavior: none; back
 .world-context nav > span[aria-hidden="true"] { color: var(--muted); }
 .world-context nav > span { overflow-wrap: anywhere; }
 
-/* One integrated dock. The slider appears only when Layers is opened. */
+/* One integrated dock, with a single toggle for the separated view. */
 .network-dock { position: absolute; z-index: 10; left: var(--world-gutter); right: var(--world-gutter); bottom: max(16px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(180px, 1fr) auto auto; align-items: center; gap: 24px; min-height: 56px; padding-block: 6px; background: rgb(8 10 11 / 96%); }
 .network-search { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; max-width: 284px; min-width: 0; margin: 0; color: var(--muted); }
 .network-search > [data-icon] { flex: 0 0 18px; }
@@ -120,17 +120,6 @@ body.supply-chain { margin: 0; overflow: hidden; overscroll-behavior: none; back
 .network-tools wa-button:active::part(button), .entity-close:active::part(button) { background: rgb(199 205 208 / 7%); }
 .supply-chain [data-icon] { display: inline-flex; align-items: center; justify-content: center; }
 .supply-chain [data-icon] svg { display: block; width: 18px; height: 18px; stroke-width: 1.5; }
-
-#layers-popup { z-index: 36; --arrow-size: 0; }
-#layers-popup::part(popup) { z-index: 36; }
-.layers-panel { width: 304px; max-width: calc(100vw - 40px); padding: 20px 22px 18px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
-#layer-separation { display: block; --track-size: 2px; --thumb-width: 14px; --thumb-height: 14px; }
-#layer-separation::part(label) { margin-bottom: 12px; color: var(--bright); font: 400 16px/1.5 var(--site-font); }
-#layer-separation::part(slider) { min-height: 44px; }
-#layer-separation::part(track) { background: rgb(199 205 208 / 22%); }
-#layer-separation::part(indicator) { background: var(--ink); }
-#layer-separation::part(thumb) { background: var(--bright); border-color: var(--bright); }
-.layers-endpoints { display: flex; justify-content: space-between; gap: 16px; margin-top: 2px; color: var(--muted); font-size: 13px; }
 
 /* One connected record, with the same content in the mobile drawer. */
 #entity-popup { z-index: 35; --arrow-size: 0; }

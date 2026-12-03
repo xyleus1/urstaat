@@ -119,7 +119,7 @@ try {
     assert.equal(end.supplyColor, 'rgb(237, 233, 223)');
     assert.equal(end.color, end.supplyColor);
     assert.equal(end.controls, 0);
-    assert.equal(end.quote, '“Over time, your philosophy becomes your life, and vice versa.”');
+    assert.equal(end.quote, '“To this extent, intelligence is what engineers its reality by enriching the very reality of which it is a part.”');
     assert.equal(end.author, 'Reza Negarestani');
     assert.equal(end.text, end.quote + ' ' + end.author);
   };

@@ -22,21 +22,22 @@
   color: #575a50;
 }
 
-/* Each strip in the 639px-wide print is 72px high, with type set at 52px.
+/* Each strip in the 635px-wide print is 72px high, with type set at 52px.
    Convert those dimensions to em so the lettering scales with the reader's type. */
 @media screen and (forced-colors: none) {
   .landing-colophon[data-areal-print] .areal-run {
     display: inline-block;
     vertical-align: top;
     width: calc(var(--width) * 1em / 52);
-    background: url("media/areal-footer.png") 0 calc(var(--row) * -72em / 52)
-                / calc(639em / 52) auto no-repeat;
+    background: url("media/areal-footer-intelligence.png") 0 calc(var(--row) * -72em / 52)
+                / calc(635em / 52) auto no-repeat;
     color: transparent;
     white-space: nowrap;
   }
-  .landing-colophon p .areal-run:nth-child(1) { --width: 639; --row: 0; }
-  .landing-colophon p .areal-run:nth-child(2) { --width: 423; --row: 1; }
-  .landing-colophon p .areal-run:nth-child(3) { --width: 362; --row: 2; }
-  .landing-colophon figcaption .areal-run { --width: 419; --row: 3; }
+  .landing-colophon p .areal-run:nth-child(1) { --width: 618; --row: 0; }
+  .landing-colophon p .areal-run:nth-child(2) { --width: 629; --row: 1; }
+  .landing-colophon p .areal-run:nth-child(3) { --width: 635; --row: 2; }
+  .landing-colophon p .areal-run:nth-child(4) { --width: 457; --row: 3; }
+  .landing-colophon figcaption .areal-run { --width: 419; --row: 4; }
   .landing-colophon .areal-run::selection { background: #34382f; color: var(--supply-paper); }
 }

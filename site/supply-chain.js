@@ -5,7 +5,6 @@ import '@awesome.me/webawesome/dist/components/drawer/drawer.js';
 import '@awesome.me/webawesome/dist/components/select/select.js';
 import '@awesome.me/webawesome/dist/components/option/option.js';
 import '@awesome.me/webawesome/dist/components/details/details.js';
-import '@awesome.me/webawesome/dist/components/slider/slider.js';
 import { createElement, Plus, Minus, Scan, Search, X, Layers, MapPin, ArrowUpRight } from 'lucide';
 import { createMaterialWorld } from './supply-material-world.js';
 import { escaped as e, countryName, percentage } from './supply-view-model.js';
@@ -121,7 +120,7 @@ function writeURL(node){
 async function selectEntity(id,{animate=true,updateURL=true}={}){
   const node=nodeById(id);if(!node)return;if(node.type==='family')return selectFamily(node.id);
   clearTimeout(hoverTimer);clearTimeout(leaveTimer);removeLeader();productionChart?.destroy();productionChart=null;
-  if(!state.selected){state.restore=state.view?.getCameraState();state.trigger=document.activeElement;}
+  if(!state.selected){state.restore=state.view?.getCameraState();if(state.restore)state.restore.layerSeparation=state.layerSeparation;state.trigger=document.activeElement;}
   state.hover=null;state.selected=node.id;if(node.type==='material')state.material=node.id;
   const token=++state.token;state.view?.setHover(null);state.view?.setFocus(node.id,{animate:animate&&!reduced.matches});
   updateContext();if(state.geography)updateGeography(node);
@@ -145,7 +144,7 @@ async function setGeography(enabled){
   const token=++geographyToken;state.geography=!!enabled;hidePreview();removeLeader();
   $('#world-geography').setAttribute('aria-pressed',String(state.geography));
   $('#world-map').hidden=!state.geography;$('#atlas').classList.toggle('is-geography',state.geography);
-  state.view?.setGeography?.(state.geography);$('#layers-popup').active=false;
+  state.view?.setGeography?.(state.geography);
   $('#world-layers').disabled=state.geography;updateContext();
   if(!enabled){reposition();return;}
   try{
@@ -156,7 +155,7 @@ async function setGeography(enabled){
   }catch(error){console.error(error);announce('Geography could not load. The material records remain available.');setGeography(false);}
 }
 function setLayers(value,{animate=true}={}){
-  state.layerSeparation=Math.max(0,Math.min(1,Number(value)||0));$('#layer-separation').value=state.layerSeparation;
+  state.layerSeparation=Number(value)>0?1:0;
   $('#world-layers').setAttribute('aria-pressed',String(state.layerSeparation>0));state.view?.setLayerSeparation(state.layerSeparation,{animate:animate&&!reduced.matches});reposition();
 }
 function ownershipInYear(record){
@@ -235,7 +234,7 @@ async function renderDetail(node,host,token){
 function closeEntity({restore=true,updateURL=true}={}){
   const hadSelection=!!state.selected;++state.token;clearTimeout(hoverTimer);clearTimeout(leaveTimer);state.selected=null;state.hover=null;popup.active=false;drawer.open=false;removeLeader();mapView?.destroy();mapView=null;productionChart?.destroy();productionChart=null;
   state.view?.setFocus(null,{animate:false});state.view?.setHover(null);if(restore&&state.restore)state.view?.restoreCamera(state.restore);state.restore=null;
-  if(restore&&state.view){state.layerSeparation=state.view.getState().layerSeparation;$('#layer-separation').value=state.layerSeparation;$('#world-layers').setAttribute('aria-pressed',String(state.layerSeparation>0));}
+  if(restore&&state.view){state.layerSeparation=state.view.getState().layerSeparation;$('#world-layers').setAttribute('aria-pressed',String(state.layerSeparation>0));}
   updateContext();if(state.geography)updateGeography(null,{fit:false});
   if(updateURL)writeURL(null);if(hadSelection&&state.trigger?.isConnected)state.trigger.focus({preventScroll:true});
 }
@@ -245,7 +244,7 @@ function selectFamily(id,{animate=true,updateURL=true}={}){
   state.view?.setFamily(state.family,{animate:animate&&!reduced.matches});if(updateURL)writeURL(null);
   if(state.geography)updateGeography();
 }
-function reset(){setGeography(false);setLayers(0,{animate:false});$('#layers-popup').active=false;$('#world-layers').setAttribute('aria-expanded','false');selectFamily(null);$('#network-search').value='';fillSuggestions('');state.view?.reset({animate:!reduced.matches});announce('Supply chain overview');}
+function reset(){setGeography(false);setLayers(0,{animate:false});selectFamily(null);$('#network-search').value='';fillSuggestions('');state.view?.reset({animate:!reduced.matches});announce('Supply chain overview');}
 function searchNodes(query){const q=query.trim().toLocaleLowerCase();return[...state.nodes.values()].filter(n=>n.type!=='family').filter(n=>!q||[n.label,...(n.aliasNames||[]),n.country?countryName(n.country):'',...(n.materialIds||[]).map(id=>state.nodes.get(id)?.label||'')].join(' ').toLocaleLowerCase().includes(q));}
 function fillSuggestions(query){
   const matches=searchNodes(query);$('#network-suggestions').innerHTML=matches.slice(0,50).map(n=>`<option value="${e(n.label)}">${e(n.type==='location'?'Location':n.type)}</option>`).join('');
@@ -267,13 +266,11 @@ async function boot(){
   });
   $('#network-search-form').addEventListener('submit',event=>{event.preventDefault();searchSelected();});$('#network-search').addEventListener('input',event=>fillSuggestions(event.target.value));$('#network-search').addEventListener('change',searchSelected);
   $('#family-select').addEventListener('change',event=>selectFamily(event.target.value));$('#zoom-in').addEventListener('click',()=>state.geography?worldMap?.zoomIn():state.view?.zoomIn());$('#zoom-out').addEventListener('click',()=>state.geography?worldMap?.zoomOut():state.view?.zoomOut());$('#network-reset').addEventListener('click',reset);
-  $('#world-layers').addEventListener('click',()=>{const open=!$('#layers-popup').active;$('#layers-popup').active=open;$('#world-layers').setAttribute('aria-expanded',String(open));if(open&&state.layerSeparation===0)setLayers(1);});
-  $('#layer-separation').addEventListener('input',event=>setLayers(event.target.value,{animate:false}));
+  $('#world-layers').addEventListener('click',()=>setLayers(state.layerSeparation?0:1));
   $('#world-geography').addEventListener('click',()=>setGeography(!state.geography));
-  document.addEventListener('pointerdown',event=>{if(!event.composedPath().some(el=>el.id==='layers-popup'||el.id==='world-layers')){$('#layers-popup').active=false;$('#world-layers').setAttribute('aria-expanded','false');}});
   popup.addEventListener('pointerenter',()=>{panelHasPointer=true;clearTimeout(leaveTimer);});popup.addEventListener('pointerleave',()=>{panelHasPointer=false;leaveTimer=setTimeout(hidePreview,240);});popup.addEventListener('wa-reposition',()=>leader?.position());
   drawer.addEventListener('wa-after-hide',()=>{if(narrow.matches&&state.selected)closeEntity();});
-  document.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();$('#layers-popup').active=false;$('#world-layers').setAttribute('aria-expanded','false');state.selected?closeEntity():hidePreview();}});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();state.selected?closeEntity():hidePreview();}});
   narrow.addEventListener('change',()=>{if(state.selected)selectEntity(state.selected,{animate:false,updateURL:false});else hidePreview();});window.addEventListener('resize',reposition);
   window.addEventListener('pagehide',()=>{state.view?.destroy();mapView?.destroy();worldMap?.destroy();productionChart?.destroy();removeLeader();},{once:true});
   window.addEventListener('popstate',()=>{const params=new URL(location.href).searchParams,family=params.get('family')||null;if(family!==state.family)selectFamily(family,{animate:false,updateURL:false});state.material=params.get('material');state.year=params.get('year');const id=params.get('company')||params.get('location')||params.get('material');if(id)selectEntity(id,{animate:false,updateURL:false});else closeEntity({updateURL:false});});

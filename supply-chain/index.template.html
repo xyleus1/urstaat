@@ -72,7 +72,7 @@
         <wa-option value="body-frame">Body / frame</wa-option>
       </wa-select>
       <div class="network-tools" role="group" aria-label="World view">
-        <wa-button id="world-layers" class="world-view-button" appearance="plain" aria-controls="layers-popup" aria-expanded="false" aria-pressed="false">
+        <wa-button id="world-layers" class="world-view-button" appearance="plain" aria-label="Separate layers" aria-controls="network-canvas" aria-pressed="false">
           <span data-icon="layers" aria-hidden="true"></span><span>Layers</span>
         </wa-button>
         <wa-button id="world-geography" class="world-view-button" appearance="plain" aria-label="Geography view" aria-controls="world-map" aria-pressed="false">
@@ -87,12 +87,6 @@
     </div>
     <div id="network-status" class="sr-only" role="status" aria-live="polite"></div>
   </main>
-  <wa-popup id="layers-popup" anchor="world-layers" placement="top-end" distance="16" flip shift shift-padding="20">
-    <div class="layers-panel">
-      <wa-slider id="layer-separation" label="Layer separation" min="0" max="1" step="0.01" value="0" size="m"></wa-slider>
-      <div class="layers-endpoints" aria-hidden="true"><span>Joined</span><span>Separated</span></div>
-    </div>
-  </wa-popup>
   <wa-popup id="entity-popup" placement="right-start" distance="28" hover-bridge flip shift shift-padding="20">
     <div id="entity-panel" class="entity-panel" role="dialog" aria-labelledby="entity-title"></div>
   </wa-popup>
