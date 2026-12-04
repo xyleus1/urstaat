@@ -1,3 +1,5 @@
+import { loadActuatorRenderer } from './load-renderer.js';
+
 const motorElement = document.querySelector('#hero-motor');
 if (motorElement) {
   const video = document.querySelector('#hero-startup');
@@ -223,7 +225,7 @@ if (motorElement) {
       return response.arrayBuffer();
     });
     modelData.catch(() => {});
-    loading = import('./hero-renderer.js?v=hero-refinement-20261118-1').then(async ({ mountHero }) => {
+    loading = loadActuatorRenderer().then(async ({ mountHero }) => {
       if (disposed) return;
       controller = mountHero({
         motorElement,

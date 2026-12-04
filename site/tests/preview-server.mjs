@@ -8,7 +8,7 @@ const types = {
   '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.webp': 'image/webp', '.json': 'application/json', '.txt': 'text/plain',
-  '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm',
 };
 
 export async function startPreviewServer() {
@@ -18,7 +18,16 @@ export async function startPreviewServer() {
       const file = resolve(root, '.' + path, path.endsWith('/') ? 'index.html' : '');
       if (!file.startsWith(resolve(root) + sep)) { response.writeHead(403).end(); return; }
       const data = await readFile(file);
-      response.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Content-Length': data.length }).end(data);
+      const headers = { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Accept-Ranges': 'bytes' };
+      const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range || '');
+      if (range) {
+        const start = Number(range[1]);
+        const end = range[2] ? Math.min(Number(range[2]), data.length - 1) : data.length - 1;
+        if (start > end) { response.writeHead(416, { 'Content-Range': `bytes */${data.length}` }).end(); return; }
+        response.writeHead(206, { ...headers, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${data.length}` }).end(data.subarray(start, end + 1));
+      } else {
+        response.writeHead(200, { ...headers, 'Content-Length': data.length }).end(data);
+      }
     } catch {
       response.writeHead(404).end();
     }

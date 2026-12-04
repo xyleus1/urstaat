@@ -51,12 +51,17 @@ main:focus { outline: none; }
 .chapter-field [data-field] { position: absolute; pointer-events: none; }
 .chapter-field .drive-field { inset: 0 0 62px; }
 .chapter-field .lineage-print { inset: clamp(16px, 3.1vh, 42px) clamp(4px, .7vw, 16px); }
-.lineage-print :is(picture, img, canvas) {
+.chapter-field [data-field] :is(picture, img) {
   display: block; position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: contain; object-position: center;
 }
-.chapter-field [data-field] > canvas { visibility: hidden; }
-.chapter-field [data-ascii-live] > canvas { visibility: visible; }
+.drive-field picture img { object-fit: cover; object-position: left center; }
+.actuator-surface {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  visibility: hidden;
+}
+.actuator-surface canvas { display: block; max-width: none; }
+.chapter-field [data-ascii-live] > .actuator-surface { visibility: visible; }
 .chapter-field [data-ascii-live] > picture { visibility: hidden; }
 .chapter-jump {
   position: absolute; left: var(--field-edge); bottom: clamp(14px, 2.2vw, 38px); z-index: 1;

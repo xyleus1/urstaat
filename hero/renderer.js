@@ -1,13 +1,31 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { mountGlyphField, isGlyphFieldSupported, glyphFieldTier, FIELD_PHOTO_CHARSET } from 'asciify-engine/field';
+import { isGlyphFieldSupported, glyphFieldTier } from 'asciify-engine/field';
 import { background, swell } from 'asciify-engine/kit';
+
+import { loadActuatorTypeface, mountActuatorField, sizeActuatorCanvas } from './actuator-field.js';
+export { loadActuatorTypeface, mountActuatorField, sizeActuatorCanvas, isGlyphFieldSupported, GLTFLoader, MeshoptDecoder };
+export { OrthographicCamera, Group, Vector3 } from 'three';
+
+export function createActuatorStudio() {
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.3;
+  const scene = new THREE.Scene();
+  const key = new THREE.DirectionalLight(0xffffff, 3.2); key.position.set(-45, 65, 90); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.8); fill.position.set(70, -20, 40); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffffff, 1.5); rim.position.set(10, 50, -60); scene.add(rim);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+  return { renderer, scene };
+}
 
 // Integration only: the mechanical parts are published Mini-Cheetah STEP CAD;
 // the representative populated controller is the open moteus C1 KiCad export.
 // Both character rendering and the background use unmodified Asciify 4.33.0.
-const INK = '#C7CDD0', PAPER = '#080A0B';
+const PAPER = '#080A0B';
 const TAU = Math.PI * 2;
 
 export function mountHero({ motorElement, waveElement, pauseButton, posterElement, modelData, startPaused = false, assetBase = new URL('./assets/', import.meta.url).href }) {
@@ -96,15 +114,7 @@ export function mountHero({ motorElement, waveElement, pauseButton, posterElemen
     const dpr = Math.min(devicePixelRatio || 1, 2);
     if (appliedWidth === width && appliedHeight === height && appliedDpr === dpr) return;
     appliedWidth = width; appliedHeight = height; appliedDpr = dpr;
-    // The stock field sizes from clientWidth/clientHeight. A CSS-only, inverse
-    // scale gives it an honest 2x backing surface even on a 1x display: an 8px
-    // device cell remains 4px on screen, with shape sampling enabled everywhere.
-    // No engine internals, shader, or browser devicePixelRatio are modified.
-    const supersample = 2 / dpr;
-    canvas.style.width = `${supersample * 100}%`;
-    canvas.style.height = `${supersample * 100}%`;
-    canvas.style.transformOrigin = '0 0';
-    canvas.style.transform = supersample === 1 ? 'none' : `scale(${1 / supersample})`;
+    const cellSize = sizeActuatorCanvas(canvas, dpr);
     // Preserve the original source resolution as well as the glyph resolution.
     renderer.setPixelRatio(sourcePixelRatio);
     renderer.setSize(width, height, false);
@@ -135,7 +145,7 @@ export function mountHero({ motorElement, waveElement, pauseButton, posterElemen
     camera.top = orthoHeight / 2;
     camera.bottom = -orthoHeight / 2;
     camera.updateProjectionMatrix();
-    field?.update({ cellSize: 4 * supersample });
+    field?.update({ cellSize });
     field?.resize();
     // A live canvas can change aspect ratio after mount. Rebind through the
     // public API so the stock field also refreshes its source dimensions.
@@ -234,13 +244,7 @@ export function mountHero({ motorElement, waveElement, pauseButton, posterElemen
     if (!isGlyphFieldSupported()) throw new Error('Hardware-accelerated WebGL2 is unavailable; displaying the sourced ASCII poster.');
     tier = glyphFieldTier();
     // Network work proceeds together, while the HTML poster remains visible.
-    const fontReady = document.fonts.load('400 12px "IBM Plex Mono"').then(async faces => {
-      if (!faces.length) {
-        const font = new FontFace('IBM Plex Mono', `url("${asset('IBMPlexMono-Regular.woff2')}") format("woff2")`, { weight: '400', style: 'normal' });
-        await font.load(); document.fonts.add(font);
-      }
-      timings.fontLoaded = performance.now();
-    });
+    const fontReady = loadActuatorTypeface(asset('IBMPlexMono-Regular.woff2')).then(() => { timings.fontLoaded = performance.now(); });
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const modelReady = (modelData
       ? Promise.resolve(modelData).then(buffer => loader.parseAsync(buffer, assetBase))
@@ -248,18 +252,9 @@ export function mountHero({ motorElement, waveElement, pauseButton, posterElemen
     ).then(gltf => { timings.modelLoaded = performance.now(); return gltf; });
     const [gltf] = await Promise.all([modelReady, fontReady]);
     if (disposed) return controller;
-    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
-    renderer.setClearColor(0x000000, 0);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.3;
-    scene = new THREE.Scene();
+    ({ renderer, scene } = createActuatorStudio());
     camera = new THREE.OrthographicCamera(-100, 100, 50, -50, 0.1, 1500);
     camera.position.set(0, 0, 700); camera.lookAt(0, 0, 0);
-    const key = new THREE.DirectionalLight(0xffffff, 3.2); key.position.set(-45, 65, 90); scene.add(key);
-    const fill = new THREE.DirectionalLight(0xffffff, 0.8); fill.position.set(70, -20, 40); scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xffffff, 1.5); rim.position.set(10, 50, -60); scene.add(rim);
-    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
     model = gltf.scene;
     clipName = 'Published CAD / exploded presentation';
     model.traverse(object => {
@@ -282,16 +277,7 @@ export function mountHero({ motorElement, waveElement, pauseButton, posterElemen
     resize();
     renderer.render(scene, camera);
     timings.threeFirstFrame = performance.now();
-    field = mountGlyphField(canvas, {
-      source: renderer.domElement, live: true, worker: false, fit: 'contain',
-      color: 'ink', ink: INK, shade: 0, ramp: [], background: 'transparent', backdrop: 0,
-      font: '"IBM Plex Mono", monospace', fontWeight: 400, glyphScale: 1,
-      charset: FIELD_PHOTO_CHARSET, mark: 'glyph', glyphOrder: 'tone', sample: 'shape',
-      cellSize: 8 / Math.min(devicePixelRatio || 1, 2), cellAspect: 0.6, cellFit: 'pixel', maxPixelRatio: 2,
-      brightness: 0, contrast: 1, gamma: 1, invert: false, levels: 'none', blend: 'off',
-      hover: 'none', tap: 'none', fluid: false, vignette: 0, drift: 0, accents: 0, shuffle: 0, sparkle: 0, effects: [],
-      post: { bloom: 0, scanlines: 0, grain: 0, chroma: 0, curvature: 0 }, respectReducedMotion: true,
-    });
+    field = mountActuatorField(canvas, renderer.domElement);
     await field.ready; field.pause();
     timings.fieldReady = performance.now();
     if (disposed) return controller;

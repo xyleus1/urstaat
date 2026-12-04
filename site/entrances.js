@@ -63,7 +63,7 @@ for (const stage of document.querySelectorAll('#specimens [data-field]')) {
     setBackgroundPlaying?.(playing);
     if (scene) scene.setPlaying(playing);
     else if (playing && !loading) {
-      loading = import('./ascii-motion.js').then(({ mountAsciiScene }) => {
+      loading = import('./entrance-actuator.js').then(({ mountAsciiScene }) => {
         scene = mountAsciiScene(stage);
         update();
       }).catch(() => { loading = undefined; });

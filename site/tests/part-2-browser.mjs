@@ -13,7 +13,7 @@ try {
   page.on('request', async request => {
     const url = new URL(request.url());
     if (url.pathname === '/site/graph.js' && graphGate) await graphGate;
-    if (url.pathname.includes('/ascii/') && url.pathname.endsWith('.json.gz')) {
+    if (url.pathname.includes('/lineage/source/') || url.pathname.endsWith('/transmission/reducer.glb.gz')) {
       motionRequests++;
       if (blockMotion) { request.abort(); return; }
     }
@@ -48,9 +48,9 @@ try {
       const field = await section.$('[data-field]');
       const images = await field.$$('img');
       for (const image of images) await image.evaluate(img => img.decode());
-      assert.equal(images.length, i === 1 ? 1 : 4);
+      assert.equal(images.length, 1);
       assert.ok(await field.evaluate(el => [...el.querySelectorAll('img')].every(img =>
-        img.naturalWidth > 0 && /\/ascii\/[^/]+\.svg$/.test(new URL(img.currentSrc).pathname))),
+        img.naturalWidth > 0 && /\/actuator\/[^/]+\.png$/.test(new URL(img.currentSrc).pathname))),
       'The complete ASCII illustration is available as a static picture');
       const info = await section.evaluate(el => {
         const box = el.getBoundingClientRect(), link = el.querySelector('a'), cta = link.getBoundingClientRect();
@@ -245,27 +245,29 @@ try {
   await page.addStyleTag({ content: '.chapter-air { visibility: hidden !important; }' });
   const checkInkMotion = async field => {
     await page.waitForFunction(el => el.hasAttribute('data-ascii-live'), {}, field);
-    // Sample the canvas alone. The ambient dot field and poster cannot satisfy this.
-    const capture = el => [...el.querySelectorAll('canvas')].map(canvas => {
-      const sample = document.createElement('canvas');
-      sample.width = Math.min(260, canvas.width);
-      sample.height = Math.round(canvas.height / canvas.width * sample.width);
-      const ctx = sample.getContext('2d');
-      ctx.drawImage(canvas, 0, 0, sample.width, sample.height);
-      const data = ctx.getImageData(0, 0, sample.width, sample.height).data;
-      let hash = 2166136261;
-      for (let i = 3; i < data.length; i += 4) hash = Math.imul(hash ^ data[i], 16777619);
-      return hash;
+    // Capture the composited WebGL surface. The browser may discard its drawing
+    // buffer between frames. The chapter atmosphere has already been hidden.
+    const canvas = await field.$('.actuator-surface canvas');
+    const geometry = await canvas.evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      // Asciify can present a shared GPU context through a 2D canvas on small surfaces.
+      return { loaded: performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.endsWith('/hero/hero-renderer.js')),
+        width: node.width, height: node.height, cssWidth: rect.width, cssHeight: rect.height,
+        fontReady: document.fonts.check('400 12px "IBM Plex Mono"'), viewport: [innerWidth, innerHeight, devicePixelRatio] };
     });
-    const first = await field.evaluate(capture);
-    const moving = new Set();
-    const deadline = Date.now() + 10000;
-    while (moving.size < first.length && Date.now() < deadline) {
-      await new Promise(resolve => setTimeout(resolve, 350));
-      const next = await field.evaluate(capture);
-      next.forEach((image, i) => { if (image !== first[i]) moving.add(i); });
+    assert.ok(geometry.loaded && geometry.fontReady && Math.abs(geometry.width - 2 * geometry.cssWidth) <= 2
+      && Math.abs(geometry.height - 2 * geometry.cssHeight) <= 2, JSON.stringify(geometry));
+    // An automatic scroll on a rotated phone can move the illustration offscreen and pause it.
+    const options = { captureBeyondViewport: false, scrollIntoView: false };
+    const first = await canvas.screenshot(options);
+    let moved = false;
+    const deadline = Date.now() + 15000;
+    while (!moved && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 450));
+      const next = await canvas.screenshot(options);
+      moved = !Buffer.from(first).equals(Buffer.from(next));
     }
-    assert.ok(first.length > 0 && moving.size === first.length, 'Every mounted glyph print moves');
+    assert.ok(moved, 'The machinery moves within the shared glyph field');
   };
   for (const field of await page.$$('#specimens [data-field]')) {
     await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -283,7 +285,7 @@ try {
       const img = stage.querySelector('picture img');
       const choice = [...stage.querySelectorAll('picture source')].find(node => matchMedia(node.media).matches) || img;
       const expected = new URL(choice.getAttribute('srcset') || img.src, location.href).href;
-      const mounted = stage.querySelectorAll(':scope > canvas');
+      const mounted = stage.querySelectorAll('.actuator-surface canvas');
       const ratio = Number(choice.getAttribute('width')) / Number(choice.getAttribute('height'));
       return img.complete && img.currentSrc === expected && expected !== previous
         && stage.hasAttribute('data-ascii-live') && mounted.length === 1
@@ -297,7 +299,7 @@ try {
   await page.goto(origin + '/?ascii-fallback');
   await page.waitForSelector('.graph-open-year');
   const sample = await page.$('#supply-chain .lineage-print');
-  const failed = page.waitForRequest(req => req.url().includes('/lineage/ascii/') && req.url().endsWith('.json.gz'));
+  const failed = page.waitForRequest(req => req.url().includes('/lineage/source/') && req.url().endsWith('.webp'));
   await sample.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await failed;
   await sample.$eval('img', img => img.decode());
