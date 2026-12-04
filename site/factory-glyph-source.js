@@ -1,8 +1,40 @@
 // Unlettered frames from the original two-route SVG animation.
 // The hero field reads RGB luminance. Its first glyph is blank at RGB zero,
 // so the black surround survives a native H.264 decoder as empty paper.
-const layouts = new Set(['wide', 'landscape', 'square', 'portrait', 'compact', 'panorama']);
+// Integer offsets in the 2× source film center each route's visible envelope.
+// The two cut heights trace empty paper between the rows, from left to right.
+const layouts = {
+  wide:      { oreX: -26, metalX: -2, y: -1, cut: [.34, .57] },
+  landscape: { oreX:  30, metalX: -4, y: -8, cut: [.32, .48] },
+  square:    { oreX:  -5, metalX: -29, y: -9, cut: [.27, .42] },
+  portrait:  { oreX:   6, metalX: -6, y: 16, cut: [.39, .39] },
+  compact:   { oreX:   6, metalX: -7, y: 19, cut: [.377, .377] },
+  panorama:  { oreX:  88, metalX:  4, y: 14, cut: [.315, .565] },
+};
 const sourceURL = (stem, ext) => new URL(`./media/lineage/source/${stem}.${ext}`, import.meta.url);
+
+function positionRoutes(canvas, { oreX, metalX, y, cut }) {
+  const { width, height } = canvas;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const rows = [[oreX, 0], [metalX, height]].map(([x, edge]) => {
+    const clip = new Path2D();
+    clip.moveTo(0, edge);
+    clip.lineTo(width, edge);
+    clip.lineTo(width, height * cut[1]);
+    clip.lineTo(0, height * cut[0]);
+    clip.closePath();
+    return { x, clip };
+  });
+  return frame => {
+    for (const { x, clip } of rows) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.clip(clip);
+      ctx.drawImage(frame, 0, 0);
+      ctx.restore();
+    }
+  };
+}
 
 function videoEvent(video, name, signal) {
   return new Promise((resolve, reject) => {
@@ -21,15 +53,15 @@ function videoEvent(video, name, signal) {
 }
 
 export async function createFactoryGlyphSource(stem, { signal } = {}) {
-  if (!layouts.has(stem)) throw new Error(`Unknown factory layout: ${stem}`);
+  if (!Object.hasOwn(layouts, stem)) throw new Error(`Unknown factory layout: ${stem}`);
   const response = await fetch(sourceURL(stem, 'webp'), { signal });
   if (!response.ok) throw new Error(`Factory source unavailable (${response.status})`);
   const still = await createImageBitmap(await response.blob());
   const canvas = document.createElement('canvas');
   canvas.width = still.width;
   canvas.height = still.height;
-  const ctx = canvas.getContext('2d', { alpha: false });
-  ctx.drawImage(still, 0, 0);
+  const paintRoutes = positionRoutes(canvas, layouts[stem]);
+  paintRoutes(still);
   still.close();
   const video = document.createElement('video');
   video.muted = true;
@@ -51,7 +83,7 @@ export async function createFactoryGlyphSource(stem, { signal } = {}) {
   }
   function paint() {
     if (disposed || video.seeking || video.readyState < 2 || video.currentTime === painted) return false;
-    ctx.drawImage(video, 0, 0);
+    paintRoutes(video);
     painted = video.currentTime;
     return true;
   }

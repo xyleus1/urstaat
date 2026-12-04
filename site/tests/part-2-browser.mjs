@@ -42,6 +42,7 @@ try {
     const sections = await page.$$('#specimens section');
     assert.equal(sections.length, 2);
     const [width, height] = await page.evaluate(() => [document.documentElement.clientWidth, innerHeight]);
+    let linkInset;
     let previousBottom = await page.$eval('#trajectories', node => node.getBoundingClientRect().bottom + scrollY);
     for (const [i, section] of sections.entries()) {
       await section.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -57,7 +58,7 @@ try {
         const name = el.getAttribute('aria-label') || document.getElementById(el.getAttribute('aria-labelledby'))?.textContent.trim();
         return { name, label: link.textContent.trim(), text: el.innerText.trim(), url: link.href, top: box.top + scrollY, bottom: box.bottom + scrollY,
           left: box.left, right: box.right, field: el.querySelector('[data-field]').dataset.field,
-          ctaX: (cta.left + cta.width / 2 - box.left) / box.width, ctaY: (cta.top + cta.height / 2 - box.top) / box.height,
+          linkInset: [box.right - cta.right, box.bottom - cta.bottom], ctaX: (cta.left + cta.width / 2 - box.left) / box.width, ctaY: (cta.top + cta.height / 2 - box.top) / box.height,
           controls: el.querySelectorAll('input, button, figcaption, output').length, links: el.querySelectorAll('a').length };
       });
       assert.equal(info.name, ['Teardown', 'Supply chain'][i]);
@@ -70,9 +71,11 @@ try {
       assert.ok(Math.abs(info.left) <= 1 && Math.abs(info.right - width) <= 1, info.name + ' spans the page');
       assert.ok(info.top >= previousBottom - 1, info.name + ' follows the previous section');
       assert.ok(info.ctaY >= 0.7 && info.ctaY <= 1, info.name + ' link sits at the bottom');
+      assert.ok(info.ctaX > 0.5, info.name + ' link sits on the right');
+      if (i === 0) linkInset = info.linkInset;
       if (i === 1) {
+        assert.deepEqual(info.linkInset, linkInset, 'Both chapter links share their right and bottom insets');
         assert.ok(Math.abs(info.bottom - info.top - height) <= 1, 'Supply chain fills the viewport height');
-        assert.ok(info.ctaX > 0.5, 'The supply chain link is on the right');
       }
       previousBottom = info.bottom;
     }

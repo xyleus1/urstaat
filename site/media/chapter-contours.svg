@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- The envelopes are drawn in the same coordinates as the four CAD viewports. -->
+  <symbol id="reducer-wide" viewBox="0 0 1000 500" preserveAspectRatio="none" overflow="visible">
+    <g fill="none" stroke="currentColor">
+      <path vector-effect="non-scaling-stroke" d="M-80 -50 C123 -42 302 12 493 54 S791 117 1045 131"/>
+      <path opacity=".48" vector-effect="non-scaling-stroke" d="M-82 -66 C124 -56 304 0 494 43 S792 110 1048 125"/>
+      <path vector-effect="non-scaling-stroke" d="M-90 575 C153 562 318 509 498 446 S795 300 1055 264"/>
+      <path opacity=".48" vector-effect="non-scaling-stroke" d="M-94 594 C154 578 321 524 501 458 S799 307 1057 270"/>
+    </g>
+  </symbol>
+  <symbol id="reducer-phone" viewBox="0 0 400 360" preserveAspectRatio="none" overflow="visible">
+    <g fill="none" stroke="currentColor">
+      <path vector-effect="non-scaling-stroke" d="M-26 56 C51 9 141 -48 203 -17 S276 19 314 114 S372 220 421 278"/>
+      <path opacity=".48" vector-effect="non-scaling-stroke" d="M-28 50 C50 1 142 -56 205 -24 S283 15 320 111 S378 215 424 272"/>
+      <path vector-effect="non-scaling-stroke" d="M-45 292 C65 385 150 337 206 339 S335 361 433 356"/>
+      <path opacity=".48" vector-effect="non-scaling-stroke" d="M-48 298 C65 393 151 345 207 346 S336 368 435 362"/>
+    </g>
+  </symbol>
+  <symbol id="factory-wide" viewBox="0 0 960 520" overflow="visible">
+    <g fill="none" stroke="currentColor">
+      <path vector-effect="non-scaling-stroke" d="M-2880 128 H-125 C130 128 259 167 480 210 S795 282 1008 282 H3840"/>
+      <path vector-effect="non-scaling-stroke" d="M-2880 370 H-125 C130 370 259 412 480 462 S795 524 1008 524 H3840"/>
+    </g>
+  </symbol>
+  <symbol id="factory-landscape" viewBox="0 0 880 640" overflow="visible">
+    <g fill="none" stroke="currentColor">
+      <path vector-effect="non-scaling-stroke" d="M-2640 129 H-114 C119 129 238 171 440 205 S729 261 924 261 H3520"/>
+      <path vector-effect="non-scaling-stroke" d="M-2640 381 H-114 C119 381 238 469 440 556 S729 642 924 642 H3520"/>
+    </g>
+  </symbol>
+  <symbol id="factory-square" viewBox="0 0 700 760" overflow="visible">
+    <g fill="none" stroke="currentColor">
+      <path vector-effect="non-scaling-stroke" d="M-2100 143 H-91 C94 143 189 174 350 209 S580 265 735 265 H2800"/>
+      <path vector-effect="non-scaling-stroke" d="M-2100 499 H-91 C94 499 189 676 350 713 S580 750 735 750 H2800"/>
+    </g>
+  </symbol>
+  <symbol id="factory-panorama" viewBox="0 0 1260 480" overflow="visible">
+    <g fill="none" stroke="currentColor">
+      <path vector-effect="non-scaling-stroke" d="M-3780 121 H-164 C170 121 340 191 630 214 S1043 236 1323 236 H5040"/>
+      <path vector-effect="non-scaling-stroke" d="M-3780 342 H-164 C170 342 340 393 630 438 S1043 483 1323 483 H5040"/>
+    </g>
+  </symbol>
+  <symbol id="factory-portrait" viewBox="0 0 420 808" overflow="visible">
+    <g fill="none" stroke="currentColor">
+      <path vector-effect="non-scaling-stroke" d="M-1260 276 H-55 C57 276 113 323 210 331 S348 339 441 339 H1680"/>
+      <path vector-effect="non-scaling-stroke" d="M-1260 611 H-55 C57 611 113 756 210 783 S348 810 441 810 H1680"/>
+    </g>
+  </symbol>
+  <symbol id="factory-compact" viewBox="0 0 420 688" overflow="visible">
+    <g fill="none" stroke="currentColor">
+      <path vector-effect="non-scaling-stroke" d="M-1260 233 H-55 C57 233 113 281 210 288 S348 295 441 295 H1680"/>
+      <path vector-effect="non-scaling-stroke" d="M-1260 522 H-55 C57 522 113 636 210 663 S348 691 441 691 H1680"/>
+    </g>
+  </symbol>
+</svg>

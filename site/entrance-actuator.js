@@ -86,8 +86,8 @@ export function mountAsciiScene(stage) {
       width = height = density = undefined;
       const options = { signal: abort.signal };
       const nextSource = factory
-        ? await (await import('./factory-glyph-source.js')).createFactoryGlyphSource(next, options)
-        : await (await import('./drive-glyph-source.js')).createDriveGlyphSource(stage, options);
+        ? await (await import('./factory-glyph-source.js?v=machinery-contours-1')).createFactoryGlyphSource(next, options)
+        : await (await import('./drive-glyph-source.js?v=machinery-contours-1')).createDriveGlyphSource(stage, options);
       if (disposed) { nextSource.dispose(); return; }
       source = nextSource;
       stem = next;
