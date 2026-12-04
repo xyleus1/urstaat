@@ -70,6 +70,26 @@ body.supply-chain { margin: 0; overflow: hidden; overscroll-behavior: none; back
 .network-atlas:is(.is-ready, [data-world-ready="true"]) .world-poster,
 .world-poster.is-hidden { opacity: 0; visibility: hidden; }
 .world-map { z-index: 2; background: var(--paper); }
+#supply-sankey.sankey-surface { position: absolute; z-index: 3; inset: 86px var(--world-gutter) calc(var(--world-dock-height) + 12px); width: auto; height: auto; background: var(--paper); }
+.is-sankey .world-context { display: none; }
+.is-sankey #network-canvas, .is-sankey .world-poster-frame { visibility: hidden; }
+.sankey-options { position: absolute; z-index: 6; top: 18px; right: var(--world-gutter); display: flex; align-items: center; gap: 24px; font-size: 13px; }
+.sankey-options wa-button::part(button) { min-height: 44px; padding: 0; color: var(--muted); border: 0; background: transparent; box-shadow: none; font: inherit; }
+.sankey-options wa-button[aria-pressed="true"]::part(label) { color: var(--bright); text-decoration: underline; text-underline-offset: 5px; }
+.sankey-options a { color: var(--muted); text-decoration: none; }
+.sankey-options a:hover { color: var(--bright); }
+.sankey-record-connections, .sankey-record-sources { list-style: none; padding: 0; margin: 20px 0 0; }
+.sankey-record-connections button { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; border: 0; padding: 7px 0; background: transparent; text-align: left; }
+.sankey-record-connections small { flex: 0 0 110px; text-align: right; color: var(--muted); font: 400 12px/1.4 var(--site-font); }
+.sankey-record-sources li { margin-block: 10px; }
+.sankey-record-sources a, .sankey-teardown-link { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.sankey-record-connections button:hover, .sankey-record-sources a:hover { color: var(--bright); }
+.sankey-teardown-link { display: inline-block; margin-top: 16px; }
+@media (max-width: 900px) {
+  .is-sankey .world-intro h1 { font-size: 18px; }
+  .sankey-options { top: 53px; left: var(--world-gutter); right: auto; gap: 20px; }
+  #supply-sankey.sankey-surface { top: 108px; }
+}
 #record-boundary { position: absolute; inset: 20px 20px calc(var(--world-dock-height) + 20px); pointer-events: none; }
 .world-intro { position: absolute; z-index: 5; top: 24px; left: var(--world-gutter); right: var(--world-gutter); width: fit-content; max-width: calc(100% - var(--world-gutter) * 2); pointer-events: none; }
 .world-intro h1 { color: var(--bright); font: 500 22px/1.3 var(--site-font); letter-spacing: -.025em; }
@@ -116,7 +136,7 @@ body.supply-chain { margin: 0; overflow: hidden; overscroll-behavior: none; back
 .world-view-button::part(label) { display: inline-flex; align-items: center; gap: 8px; }
 .network-tools wa-button:hover::part(button), .entity-close:hover::part(button) { color: var(--bright); }
 .network-tools wa-button[aria-pressed="true"]::part(button) { color: var(--bright); }
-#world-layers[aria-pressed="true"]::part(label), #world-geography[aria-pressed="true"]::part(label) { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+#world-layers[aria-pressed="true"]::part(label), #world-sankey[aria-pressed="true"]::part(label) { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
 .network-tools wa-button:active::part(button), .entity-close:active::part(button) { background: rgb(199 205 208 / 7%); }
 .supply-chain [data-icon] { display: inline-flex; align-items: center; justify-content: center; }
 .supply-chain [data-icon] svg { display: block; width: 18px; height: 18px; stroke-width: 1.5; }
@@ -257,10 +277,10 @@ ul.entity-locations, ol.entity-locations, .entity-locations :is(ul, ol) { displa
   .network-camera { grid-column: 3 / 5; grid-row: 1; justify-self: end; margin: 0; gap: 0; }
   .family-select { grid-column: 1; grid-row: 2; width: 100%; max-width: 240px; }
   #world-layers { grid-column: 2; grid-row: 2; }
-  #world-geography { grid-column: 3; grid-row: 2; }
+  #world-sankey { grid-column: 3; grid-row: 2; }
   #network-reset { grid-column: 4; grid-row: 2; }
-  #world-geography .view-button-label { display: none; }
-  .network-tools #world-geography::part(button) { padding: 0; }
+  #world-sankey .view-button-label { display: none; }
+  .network-tools #world-sankey::part(button) { padding: 0; }
 }
 @media (max-width: 767px) {
   :root { --world-gutter: 20px; }

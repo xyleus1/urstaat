@@ -1,24 +1,26 @@
 {
-  "script": "./assets/network-36DKGDZJ.js",
-  "style": "./assets/network-SREUW3YD.css",
+  "script": "./assets/network-VLPWV5V4.js",
+  "style": "./assets/network-GYHAIGB5.css",
   "network": "./data/network.json",
   "world": "./data/world.json",
   "data": "./data/atlas.json",
   "materials": "./assets/materials/manifest.json",
   "evidence": "./data/world-materials.json",
+  "sankey": "./data/sankey.json",
+  "sankeyBytes": 603413,
   "leaderLine": "./assets/leader-line-1.0.8.min.js",
-  "dataVersion": "f456f9c5b19f",
+  "dataVersion": "38d7ea0a4617",
   "mapWorker": "./assets/maplibre-gl-worker-6.20.0.js",
-  "scriptBytes": 931802,
-  "initialJavaScriptBytes": 932051,
-  "initialJavaScriptGzipBytes": 241020,
+  "scriptBytes": 936971,
+  "initialJavaScriptBytes": 937220,
+  "initialJavaScriptGzipBytes": 242484,
   "networkBytes": 140663,
   "networkGzipBytes": 20419,
-  "initialJavaScriptAndNetworkGzipBytes": 261439,
-  "styleBytes": 143825,
-  "styleGzipBytes": 21652,
-  "totalJavaScriptBytes": 2515529,
-  "totalStyleBytes": 215330,
+  "initialJavaScriptAndNetworkGzipBytes": 262903,
+  "styleBytes": 77464,
+  "styleGzipBytes": 12434,
+  "totalJavaScriptBytes": 1479308,
+  "totalStyleBytes": 80880,
   "dependencies": [
     "@awesome.me/webawesome",
     "@floating-ui/core",
@@ -33,7 +35,11 @@
     "d3-format",
     "d3-hierarchy",
     "d3-interpolate",
+    "d3-path",
+    "d3-sankey",
     "d3-scale",
+    "d3-selection",
+    "d3-shape",
     "d3-time",
     "d3-time-format",
     "echarts",
@@ -41,7 +47,6 @@
     "lit-element",
     "lit-html",
     "lucide",
-    "maplibre-gl",
     "three",
     "tslib",
     "zrender"
@@ -52,15 +57,15 @@
   ],
   "files": [
     {
-      "path": "./assets/network-36DKGDZJ.js",
-      "bytes": 931802,
-      "gzipBytes": 240826,
+      "path": "./assets/network-VLPWV5V4.js",
+      "bytes": 936971,
+      "gzipBytes": 242290,
       "initial": true
     },
     {
-      "path": "./assets/network-chunk-FB5CXA75.js",
-      "bytes": 1076607,
-      "gzipBytes": 298999,
+      "path": "./assets/network-chunk-RMKN3E2R.js",
+      "bytes": 35217,
+      "gzipBytes": 11969,
       "initial": false
     },
     {
@@ -76,15 +81,15 @@
       "initial": true
     },
     {
-      "path": "./assets/network-SREUW3YD.css",
-      "bytes": 143825,
-      "gzipBytes": 21652,
+      "path": "./assets/network-GYHAIGB5.css",
+      "bytes": 77464,
+      "gzipBytes": 12434,
       "initial": true
     },
     {
-      "path": "./assets/network-chunk-KISI4GVR.css",
-      "bytes": 71505,
-      "gzipBytes": 10179,
+      "path": "./assets/network-chunk-TW6U6E2S.css",
+      "bytes": 3416,
+      "gzipBytes": 1152,
       "initial": false
     }
   ]

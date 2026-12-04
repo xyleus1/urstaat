@@ -5,7 +5,7 @@ import '@awesome.me/webawesome/dist/components/drawer/drawer.js';
 import '@awesome.me/webawesome/dist/components/select/select.js';
 import '@awesome.me/webawesome/dist/components/option/option.js';
 import '@awesome.me/webawesome/dist/components/details/details.js';
-import { createElement, Plus, Minus, Scan, Search, X, Layers, MapPin, ArrowUpRight } from 'lucide';
+import { createElement, Plus, Minus, Scan, Search, X, Layers, MapPin, Workflow, ArrowUpRight } from 'lucide';
 import { createMaterialWorld } from './supply-material-world.js';
 import { escaped as e, countryName, percentage } from './supply-view-model.js';
 import { getProductionChart } from './supply-production-chart.mjs';
@@ -16,10 +16,10 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const narrow = matchMedia('(max-width: 768px)');
 const version = typeof __ATLAS_DATA_VERSION__ === 'undefined' ? 'dev' : __ATLAS_DATA_VERSION__;
 const cache = new Map();
-const state = { network:null, atlas:null, assets:null, evidence:null, view:null, geography:false, layerSeparation:0, selected:null, hover:null, family:null, token:0, year:null, material:null, restore:null, trigger:null };
-let hoverTimer, leaveTimer, leader, leaderPromise, mapView, mapPromise, worldMap, productionChart, productionChartModule, geographyToken=0, panelHasPointer = false;
+const state = { network:null, atlas:null, assets:null, evidence:null, view:null, sankey:false, flowData:null, layerSeparation:0, selected:null, hover:null, family:null, token:0, year:null, material:null, restore:null, trigger:null };
+let hoverTimer, leaveTimer, leader, leaderPromise, mapView, flowPromise, flowView, productionChart, productionChartModule, sankeyToken=0, panelHasPointer = false;
 const popup = $('#entity-popup'), panel = $('#entity-panel'), drawer = $('#entity-drawer');
-const icons = {plus:Plus,minus:Minus,scan:Scan,search:Search,x:X,layers:Layers,map:MapPin,'map-pin':MapPin,arrow:ArrowUpRight};
+const icons = {plus:Plus,minus:Minus,scan:Scan,search:Search,x:X,layers:Layers,map:MapPin,flow:Workflow,'map-pin':MapPin,arrow:ArrowUpRight};
 function paintIcons(root=document) {
   root.querySelectorAll('[data-icon]').forEach(el=>{ if(icons[el.dataset.icon]) el.replaceChildren(createElement(icons[el.dataset.icon],{width:18,height:18,'stroke-width':1.5,'aria-hidden':'true'})); });
 }
@@ -27,7 +27,9 @@ async function json(path) {
   if(!cache.has(path)) cache.set(path,fetch(new URL(`${path}?v=${version}`,document.baseURI)).then(r=>{if(!r.ok)throw new Error(`Could not load ${path}`);return r.json();}).catch(error=>{cache.delete(path);throw error;}));
   return cache.get(path);
 }
-const nodeById = id => state.nodes?.get(state.network.aliases[id] || id);
+const nodeById = id => state.nodes?.get(state.network?.aliases[id] || id) || state.flowNodes?.get(id);
+const flowNode = id => state.flowData?.nodes.find(n=>n.id===id||n.entityId===id);
+const isFlowRecord = node => node?.type==='sankey-node'||node?.type==='sankey-link';
 const related = id => state.network.edges.filter(edge=>edge.source===id||edge.target===id).map(edge=>nodeById(edge.source===id?edge.target:edge.source)).filter(Boolean);
 const announce = text => {$('#network-status').textContent=text;};
 const currentPanel = () => narrow.matches&&state.selected ? $('#drawer-content') : panel;
@@ -63,13 +65,15 @@ function primaryMarkup(node) {
 }
 function updateContext(){
   const node=nodeById(state.selected), material=node&&materialFor(node);
-  $('#world-context').innerHTML=node?`${state.geography?specimenMarkup(material,{compact:true}):''}<nav aria-label="Selected supply path">${material&&material.id!==node.id?`<button type="button" data-entity="${e(material.id)}">${e(material.name)}</button><span aria-hidden="true">/</span>`:''}<span>${e(node.label)}</span></nav>`:'';
+  $('#world-context').innerHTML=node?`${state.sankey?specimenMarkup(material,{compact:true}):''}<nav aria-label="Selected supply path">${material&&material.id!==node.id?`<button type="button" data-entity="${e(material.id)}">${e(material.name)}</button><span aria-hidden="true">/</span>`:''}<span>${e(node.label)}</span></nav>`:'';
 }
 function shellMarkup(node,pinned) {
+  if(isFlowRecord(node))return flowRecordMarkup(node,pinned);
   const peers=related(node.id).filter(n=>n.type!=='family');
   const material=materialFor(node),hasOwnership=state.evidence?.ownership.some(r=>r.facilityId===node.id);
   const visible=node.type==='company'?peers.filter(n=>n.type==='material'&&n.id!==material?.id):node.type==='location'&&hasOwnership?[]:peers;
-  return `<div class="entity-heading"><h2 id="${pinned&&narrow.matches?'drawer-entity-title':'entity-title'}">${e(node.label)}</h2><wa-button class="entity-close" appearance="plain" data-close-entity aria-label="Close details"><span data-icon="x"></span></wa-button></div>${specimenMarkup(material,{showName:node.type!=='material'})}${primaryMarkup(node)}${descriptionFor(node)?`<p class="entity-description">${e(descriptionFor(node))}</p>`:''}${relationsMarkup(pinned?visible.filter(n=>n.type!=='company'):visible.slice(0,4))}${pinned?'<div class="entity-detail"></div>':`<button type="button" class="entity-open" data-entity="${e(node.id)}">Open record <span aria-hidden="true">↗</span></button>`}`;
+  const flowRecord=state.sankey&&flowNode(state.selectedFlowId||node.id),factory=flowRecord?.stage>1&&flowRecord.capability;
+  return `<div class="entity-heading"><h2 id="${pinned&&narrow.matches?'drawer-entity-title':'entity-title'}">${e(node.label)}</h2><wa-button class="entity-close" appearance="plain" data-close-entity aria-label="Close details"><span data-icon="x"></span></wa-button></div>${factory?`<p class="entity-kind">${e(flowRecord.capability)}</p><p class="entity-description">${e(flowRecord.description)}</p>${flowSourceMarkup(flowRecord.sourceIds)}`:''}${specimenMarkup(material,{showName:node.type!=='material'})}${primaryMarkup(node)}${!factory&&descriptionFor(node)?`<p class="entity-description">${e(descriptionFor(node))}</p>`:''}${relationsMarkup(pinned?visible.filter(n=>n.type!=='company'):visible.slice(0,4))}${pinned?'<div class="entity-detail"></div>':`<button type="button" class="entity-open" data-entity="${e(node.id)}">Open record <span aria-hidden="true">↗</span></button>`}`;
 }
 function removeLeader(){leader?.remove();leader=null;}
 async function ensureLeader(){
@@ -80,11 +84,15 @@ async function ensureLeader(){
   });
   return leaderPromise;
 }
-const activeSurface=()=>state.geography?$('#world-map'):$('#network-canvas');
-function entityPoint(id){const node=nodeById(id);return state.geography?worldMap?.getNodePoint(id,node?.locationIds||locationIdsFor(node)):state.view?.getNodePoint(id);}
+const activeSurface=()=>state.sankey?$('#supply-sankey'):$('#network-canvas');
+function entityPoint(id){
+  if(!state.sankey)return state.view?.getNodePoint(id);
+  const node=nodeById(id);if(node?.type!=='sankey-link')return flowView?.getNodePoint(id===state.selected&&state.selectedFlowId?state.selectedFlowId:id);
+  const a=flowView?.getNodePoint(node.record.source),b=flowView?.getNodePoint(node.record.target);return a&&b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2}:a||b;
+}
 function virtualAnchor(id){return{getBoundingClientRect(){
   const bounds=activeSurface().getBoundingClientRect(), p=entityPoint(id)||{x:bounds.width*.6,y:bounds.height*.35};
-  return new DOMRect(bounds.x+p.x-5,bounds.y+p.y-5,10,10);
+  return new DOMRect(bounds.x+Math.max(16,Math.min(bounds.width-16,p.x))-5,bounds.y+Math.max(48,Math.min(bounds.height-16,p.y))-5,10,10);
 }};}
 async function updateLeader(id){
   if(narrow.matches||!popup.active||!state.view)return removeLeader();
@@ -101,7 +109,7 @@ function reposition(){if(popup.active){popup.reposition();updateLeader(state.sel
 function showPreview(id){
   if(state.selected||narrow.matches)return;const node=nodeById(id);if(!node)return;
   state.hover=node.id;panel.classList.remove('is-pinned');panel.innerHTML=shellMarkup(node,false);paintIcons(panel);
-  panel.style.setProperty('--entity-color',colorFor(node));popup.anchor=virtualAnchor(node.id);popup.active=true;state.view?.setHover(node.id);
+  panel.style.setProperty('--entity-color',colorFor(node));popup.anchor=virtualAnchor(node.id);popup.active=true;if(!state.sankey)state.view?.setHover(node.id);
   popup.updateComplete.then(()=>updateLeader(node.id));
 }
 function hidePreview(){clearTimeout(hoverTimer);clearTimeout(leaveTimer);if(state.selected)return;state.hover=null;popup.active=false;removeLeader();state.view?.setHover(null);}
@@ -111,48 +119,76 @@ function onHover(event){
   else leaveTimer=setTimeout(()=>{if(!panelHasPointer)hidePreview();},240);
 }
 function writeURL(node){
-  const url=new URL(location.href);for(const key of ['company','material','location','family'])url.searchParams.delete(key);
-  if(node){url.searchParams.set(node.type==='family'?'family':node.type,node.id);if(node.type==='company'&&state.material&&node.materialIds?.includes(state.material))url.searchParams.set('material',state.material);}
+  const url=new URL(location.href);for(const key of ['company','material','location','family','node','link'])url.searchParams.delete(key);
+  if(state.sankey)url.searchParams.set('view','sankey');else url.searchParams.delete('view');
+  if(state.sankey&&$('#sankey-candidates').getAttribute('aria-pressed')==='true')url.searchParams.set('examples','1');else url.searchParams.delete('examples');
+  if(node){
+    if(state.sankey&&node.type!=='sankey-link'&&flowNode(state.selectedFlowId||node.id))url.searchParams.set('node',state.selectedFlowId||flowNode(node.id).id);
+    else url.searchParams.set(node.type==='sankey-node'?'node':node.type==='sankey-link'?'link':node.type==='family'?'family':node.type,node.id);
+    if(node.type==='company'&&state.material&&node.materialIds?.includes(state.material))url.searchParams.set('material',state.material);
+  }
   else if(state.family)url.searchParams.set('family',state.family);
   if(state.family)url.searchParams.set('family',state.family);
   if(!state.year)url.searchParams.delete('year');if(url.href!==location.href)history.pushState(null,'',url);
 }
 async function selectEntity(id,{animate=true,updateURL=true}={}){
+  const graphNode=state.sankey&&flowNode(id);state.selectedFlowId=graphNode?.id||null;
+  if(graphNode?.entityId&&state.nodes.has(graphNode.entityId))id=graphNode.entityId;
   const node=nodeById(id);if(!node)return;if(node.type==='family')return selectFamily(node.id);
   clearTimeout(hoverTimer);clearTimeout(leaveTimer);removeLeader();productionChart?.destroy();productionChart=null;
   if(!state.selected){state.restore=state.view?.getCameraState();if(state.restore)state.restore.layerSeparation=state.layerSeparation;state.trigger=document.activeElement;}
   state.hover=null;state.selected=node.id;if(node.type==='material')state.material=node.id;
-  const token=++state.token;state.view?.setHover(null);state.view?.setFocus(node.id,{animate:animate&&!reduced.matches});
-  updateContext();if(state.geography)updateGeography(node);
+  const token=++state.token;state.view?.setHover(null);
+  if(state.sankey){if(node.type==='sankey-link'){flowView?.setLinkSelection(node.id);flowView?.revealNode(node.record.source);}else flowView?.setSelection(state.selectedFlowId||node.id,{reveal:true});}
+  else state.view?.setFocus(node.id,{animate:animate&&!reduced.matches});
+  updateContext();
   mapView?.destroy();mapView=null;panel.classList.add('is-pinned');
   const host=currentPanel();host.innerHTML=shellMarkup(node,true);paintIcons(host);host.style.setProperty('--entity-color',colorFor(node));
   if(narrow.matches){popup.active=false;drawer.open=true;}
   else{drawer.open=false;popup.anchor=virtualAnchor(node.id);popup.active=true;popup.updateComplete.then(()=>updateLeader(node.id));}
   if(updateURL)writeURL(node);announce(node.label);await renderDetail(node,host,token);
 }
-function locationIdsFor(node){
-  if(!node)return state.atlas.facilities.filter(f=>!state.family||f.materialIds.some(id=>state.atlas.materials.find(m=>m.id===id)?.groupId===state.family)).map(f=>f.id);
-  if(node.type==='location')return[node.id];
-  if(node.type==='material')return state.atlas.facilities.filter(f=>f.materialIds.includes(node.id)).map(f=>f.id);
-  return node.locationIds||[];
-}
-function updateGeography(node=nodeById(state.selected),{fit=true}={}){
-  const material=node&&materialFor(node),headline=state.evidence?.materials.find(m=>m.id===material?.id)?.headline;
-  worldMap?.setSelection(locationIdsFor(node),{color:node?colorFor(node):'#4CC9F0',country:node?.type==='material'&&headline?headline.country:null,fit});
-}
-async function setGeography(enabled){
-  const token=++geographyToken;state.geography=!!enabled;hidePreview();removeLeader();
-  $('#world-geography').setAttribute('aria-pressed',String(state.geography));
-  $('#world-map').hidden=!state.geography;$('#atlas').classList.toggle('is-geography',state.geography);
-  state.view?.setGeography?.(state.geography);
-  $('#world-layers').disabled=state.geography;updateContext();
-  if(!enabled){reposition();return;}
+async function setSankey(enabled,{updateURL=true}={}){
+  const token=++sankeyToken;closeEntity({restore:false,updateURL:false});state.sankey=!!enabled;removeLeader();
+  $('#world-sankey').setAttribute('aria-pressed',String(state.sankey));
+  $('#supply-sankey').hidden=!state.sankey;$('#sankey-options').hidden=!state.sankey;
+  $('#atlas').classList.toggle('is-sankey',state.sankey);state.view?.setGeography?.(state.sankey);
+  $('#world-layers').disabled=state.sankey;$('#page-title').textContent=state.sankey?'The machinery behind the machine':'Material supply';
+  $('#network-search').placeholder=state.sankey?'Find a company, material or process':'Find a material or company';
+  if(updateURL)writeURL(null);updateContext();
+  if(!enabled){fillSuggestions($('#network-search').value);return;}
   try{
-    mapPromise||=import('./supply-location-map.js');const {createWorldMap}=await mapPromise;
-    if(token!==geographyToken||!state.geography)return;
-    worldMap||=createWorldMap($('#world-map'),state.atlas.facilities,{onHover,onSelect:selectEntity,onCamera:reposition,reducedMotion:reduced.matches});
-    worldMap.resize();updateGeography();reposition();
-  }catch(error){console.error(error);announce('Geography could not load. The material records remain available.');setGeography(false);}
+    $('#supply-sankey').setAttribute('aria-busy','true');
+    flowPromise||=Promise.all([import('./supply-sankey.js'),json('./data/sankey.json')]).catch(error=>{flowPromise=null;throw error;});
+    const [{createSupplySankey},data]=await flowPromise;
+    if(token!==sankeyToken||!state.sankey)return;
+    state.flowData=data;state.flowNodes=new Map(data.nodes.filter(n=>!state.nodes.has(n.entityId)).map(n=>[n.id,{...n,type:'sankey-node',record:n}]));
+    for(const link of data.links){const a=data.nodes.find(n=>n.id===link.source),b=data.nodes.find(n=>n.id===link.target);state.flowNodes.set(link.id,{id:link.id,type:'sankey-link',label:`${a?.label||link.source} → ${b?.label||link.target}`,familyIds:link.familyIds,description:link.description,record:link});}
+    flowView||=createSupplySankey($('#supply-sankey'),data,{onSelect:selectEntity,onLinkSelect:selectSankeyLink,onReset:()=>closeEntity(),onCamera:reposition,reducedMotion:reduced.matches});
+    flowView.setFamily(state.family);flowView.setSearch($('#network-search').value);flowView.resize();
+    $('#supply-sankey').setAttribute('aria-busy','false');fillSuggestions($('#network-search').value);announce('Production supply chain');
+  }catch(error){console.error(error);announce('The Sankey could not load. Material records remain available.');await setSankey(false,{updateURL});}
+}
+function selectSankeyLink(id){return selectEntity(id);}
+function flowSourceMarkup(ids=[]){
+  const sources=[...new Set(ids)].map(id=>state.flowData?.sources?.[id]).filter(source=>source?.url&&/^https?:\/\//.test(source.url));
+  return sources.length?`<ul class="sankey-record-sources">${sources.map(source=>`<li><a href="${e(source.url)}" target="_blank" rel="noopener noreferrer">${e(source.title||new URL(source.url).hostname)} <span aria-hidden="true">↗</span></a></li>`).join('')}</ul>`:'';
+}
+function flowConnectionsMarkup(node){
+  if(!state.sankey||!state.flowData)return '';
+  const record=flowNode(state.selectedFlowId||node.id);if(!record)return '';
+  const visible=new Set(flowView?.getState().visibleLinkIds||[]);
+  const links=state.flowData.links.filter(link=>(link.source===record.id||link.target===record.id)&&visible.has(link.id));
+  if(!links.length)return '';
+  return `<ul class="sankey-record-connections">${links.map(link=>{const upstream=link.target===record.id,other=flowNode(upstream?link.source:link.target);return `<li><button type="button" data-sankey-link="${e(link.id)}"><span>${upstream?'←':'→'} ${e(other?.label||'Connection')}</span><small>${e(flowType(link))}</small></button></li>`;}).join('')}</ul>`;
+}
+function flowType(link){return link.relationshipStatus||({producer:'Producer record',process:'Process dependency',verified:'Documented relationship',candidate:'Company example'}[link.type])||link.type;}
+function flowRecordMarkup(node,pinned){
+  const record=node.record,link=node.type==='sankey-link';
+  const stage=state.flowData.stages?.find((s,i)=>(s.id??s.index??i)===record.stage);
+  const type=link?flowType(record):(record.candidate?'Company example':stage?.label||stage?.name||record.type||'Production');
+  const targets=link?[flowNode(record.source),flowNode(record.target)].filter(Boolean):[];
+  return `<div class="entity-heading"><h2 id="${pinned&&narrow.matches?'drawer-entity-title':'entity-title'}">${e(node.label)}</h2><wa-button class="entity-close" appearance="plain" data-close-entity aria-label="Close details"><span data-icon="x"></span></wa-button></div><p class="entity-kind" data-relationship-type="${e(link?record.type:record.type||'process')}">${e(type)}</p>${node.description?`<p class="entity-description">${e(node.description)}</p>`:''}${targets.length?relationsMarkup(targets):''}${pinned?`${flowConnectionsMarkup(node)}${flowSourceMarkup(record.sourceIds)}${record.part2Id?`<a class="sankey-teardown-link" href="../research/part-2/">Open teardown ↗</a>`:''}`:`<button type="button" class="entity-open" data-entity="${e(node.id)}">Open record <span aria-hidden="true">↗</span></button>`}`;
 }
 function setLayers(value,{animate=true}={}){
   state.layerSeparation=Number(value)>0?1:0;
@@ -200,6 +236,7 @@ function recordsFor(node){
   return[];
 }
 async function renderDetail(node,host,token){
+  if(isFlowRecord(node)){reposition();return;}
   const detailHost=host.querySelector('.entity-detail');if(!detailHost)return;
   if(token!==state.token||state.selected!==node.id)return;
   const locations=node.type==='location'?[state.atlas.facilities.find(f=>f.id===node.id)].filter(Boolean):(node.locationIds||[]).map(id=>state.atlas.facilities.find(f=>f.id===id)).filter(Boolean);
@@ -220,7 +257,7 @@ async function renderDetail(node,host,token){
     return `<li class="production-row${selected?' is-current':''}"${reported?` data-share="${row.share}"`:''}><button type="button" ${company?`data-entity="${e(company.id)}"`:'disabled'}${selected?' aria-current="true"':''}><span class="production-name">${e(company?.label||row.name)}</span><span class="production-value">${reported?percent(row.share):'—'}</span></button></li>`;
   };
   const chartMarkup=chart?`<section class="entity-production" data-material="${e(material.id)}" aria-label="${e(material.name)} company shares of global production"><div class="production-heading"><h3>${node.type==='material'?'Global production':`${e(material.name)} · global production`}</h3>${chart.year?`<span>${e(chart.year)}</span>`:''}</div>${chart.rows.length?`<div class="production-chart"><div class="production-scale" aria-hidden="true"><span>0%</span><span class="production-scale-max"></span></div><div class="production-marks" aria-hidden="true"></div><ol class="production-rows">${chart.rows.map(row=>companyMarkup(row,true)).join('')}</ol></div>`:''}${chart.unavailable.length?`<p class="production-unavailable">${chart.rows.length?'Share not reported':'Global production shares unavailable'}</p><ul class="production-missing">${chart.unavailable.map(row=>companyMarkup(row,false)).join('')}</ul>`:''}</section>`:'';
-  detailHost.innerHTML=`${chartMarkup}${ownership}${locationMarkup}${imageCreditMarkup(node)}`;
+  detailHost.innerHTML=`${chartMarkup}${ownership}${locationMarkup}${flowConnectionsMarkup(node)}${imageCreditMarkup(node)}`;
   reposition();
   if(chart?.rows.length){
     try{
@@ -232,27 +269,31 @@ async function renderDetail(node,host,token){
   }
 }
 function closeEntity({restore=true,updateURL=true}={}){
-  const hadSelection=!!state.selected;++state.token;clearTimeout(hoverTimer);clearTimeout(leaveTimer);state.selected=null;state.hover=null;popup.active=false;drawer.open=false;removeLeader();mapView?.destroy();mapView=null;productionChart?.destroy();productionChart=null;
+  const hadSelection=!!state.selected;++state.token;clearTimeout(hoverTimer);clearTimeout(leaveTimer);state.selected=null;state.selectedFlowId=null;state.hover=null;popup.active=false;drawer.open=false;removeLeader();mapView?.destroy();mapView=null;productionChart?.destroy();productionChart=null;
   state.view?.setFocus(null,{animate:false});state.view?.setHover(null);if(restore&&state.restore)state.view?.restoreCamera(state.restore);state.restore=null;
   if(restore&&state.view){state.layerSeparation=state.view.getState().layerSeparation;$('#world-layers').setAttribute('aria-pressed',String(state.layerSeparation>0));}
-  updateContext();if(state.geography)updateGeography(null,{fit:false});
+  updateContext();flowView?.setSelection(null);
   if(updateURL)writeURL(null);if(hadSelection&&state.trigger?.isConnected)state.trigger.focus({preventScroll:true});
 }
 function selectFamily(id,{animate=true,updateURL=true}={}){
   closeEntity({restore:false,updateURL:false});state.family=id||null;state.material=null;state.year=null;
   document.querySelectorAll('[data-family]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.family===(id||''))));$('#family-select').value=id||'';
   state.view?.setFamily(state.family,{animate:animate&&!reduced.matches});if(updateURL)writeURL(null);
-  if(state.geography)updateGeography();
+  if(state.sankey)flowView?.setFamily(state.family);
 }
-function reset(){setGeography(false);setLayers(0,{animate:false});selectFamily(null);$('#network-search').value='';fillSuggestions('');state.view?.reset({animate:!reduced.matches});announce('Supply chain overview');}
-function searchNodes(query){const q=query.trim().toLocaleLowerCase();return[...state.nodes.values()].filter(n=>n.type!=='family').filter(n=>!q||[n.label,...(n.aliasNames||[]),n.country?countryName(n.country):'',...(n.materialIds||[]).map(id=>state.nodes.get(id)?.label||'')].join(' ').toLocaleLowerCase().includes(q));}
+function reset(){if(state.sankey){selectFamily(null);$('#network-search').value='';fillSuggestions('');flowView?.reset();flowView?.setSearch('');$('#sankey-candidates').setAttribute('aria-pressed','false');flowView?.setCandidates(false);announce('Production supply chain overview');return;}setLayers(0,{animate:false});selectFamily(null);$('#network-search').value='';fillSuggestions('');state.view?.reset({animate:!reduced.matches});announce('Supply chain overview');}
+function searchNodes(query){
+  const q=query.trim().toLocaleLowerCase();
+  const visible=state.sankey&&state.flowData?state.flowData.nodes.filter(n=>(!n.candidate||$('#sankey-candidates').getAttribute('aria-pressed')==='true')&&(!state.family||n.familyIds.includes(state.family))).map(n=>({...nodeById(n.entityId)||nodeById(n.id),searchId:n.id,searchText:n.searchText,aliases:n.aliases})).filter(n=>n.id):[...state.nodes.values()];
+  return visible.filter(n=>n.type!=='family').filter(n=>!q||[n.label,...(n.aliasNames||n.aliases||[]),n.searchText||'',n.country?countryName(n.country):'',...(n.materialIds||[]).map(id=>state.nodes.get(id)?.label||'')].join(' ').toLocaleLowerCase().includes(q));
+}
 function fillSuggestions(query){
   const matches=searchNodes(query);$('#network-suggestions').innerHTML=matches.slice(0,50).map(n=>`<option value="${e(n.label)}">${e(n.type==='location'?'Location':n.type)}</option>`).join('');
   $('#network-fallback').innerHTML=`<ul>${matches.map(n=>`<li><button type="button" data-entity="${e(n.id)}">${e(n.label)}</button></li>`).join('')}</ul>`;return matches;
 }
 function searchSelected(){
   const value=$('#network-search').value.trim(),matches=searchNodes(value),exact=matches.find(n=>n.label.toLocaleLowerCase()===value.toLocaleLowerCase()||n.aliasNames?.some(a=>a.toLocaleLowerCase()===value.toLocaleLowerCase()));
-  if(exact||matches.length===1)selectEntity((exact||matches[0]).id);else announce(matches.length?`${matches.length} matching records. Choose a suggestion.`:'No matching records.');
+  if(exact||matches.length===1){const match=exact||matches[0];selectEntity(match.searchId||match.id);}else announce(matches.length?`${matches.length} matching records. Choose a suggestion.`:'No matching records.');
 }
 async function prepareWorld() {
   const [network, atlas, assets] = await Promise.all([
@@ -293,22 +334,31 @@ async function boot(){
     $('#atlas').dataset.worldReady = 'true';
     $('#world-poster').hidden = true;
   }
-  document.addEventListener('click',event=>{const target=event.target.closest('[data-entity],[data-close-entity],[data-family],[data-retry-detail]');if(!target)return;
+  document.addEventListener('click',event=>{const target=event.target.closest('[data-entity],[data-close-entity],[data-family],[data-retry-detail],[data-sankey-link]');if(!target)return;
+    if(target.hasAttribute('data-sankey-link'))return selectSankeyLink(target.dataset.sankeyLink);
     if(target.hasAttribute('data-close-entity'))return closeEntity();if(target.hasAttribute('data-family'))return selectFamily(target.dataset.family);if(target.hasAttribute('data-retry-detail'))return selectEntity(state.selected,{animate:false});selectEntity(target.dataset.entity);
   });
-  $('#network-search-form').addEventListener('submit',event=>{event.preventDefault();searchSelected();});$('#network-search').addEventListener('input',event=>fillSuggestions(event.target.value));$('#network-search').addEventListener('change',searchSelected);
-  $('#family-select').addEventListener('change',event=>selectFamily(event.target.value));$('#zoom-in').addEventListener('click',()=>state.geography?worldMap?.zoomIn():state.view?.zoomIn());$('#zoom-out').addEventListener('click',()=>state.geography?worldMap?.zoomOut():state.view?.zoomOut());$('#network-reset').addEventListener('click',reset);
+  $('#network-search-form').addEventListener('submit',event=>{event.preventDefault();searchSelected();});$('#network-search').addEventListener('input',event=>{fillSuggestions(event.target.value);if(state.sankey)flowView?.setSearch(event.target.value);});$('#network-search').addEventListener('change',searchSelected);
+  $('#family-select').addEventListener('change',event=>selectFamily(event.target.value));$('#zoom-in').addEventListener('click',()=>state.sankey?flowView?.zoomIn():state.view?.zoomIn());$('#zoom-out').addEventListener('click',()=>state.sankey?flowView?.zoomOut():state.view?.zoomOut());$('#network-reset').addEventListener('click',reset);
   $('#world-layers').addEventListener('click',()=>setLayers(state.layerSeparation?0:1));
-  $('#world-geography').addEventListener('click',()=>setGeography(!state.geography));
+  $('#world-sankey').addEventListener('click',()=>setSankey(!state.sankey));
+  $('#sankey-candidates').addEventListener('click',()=>{closeEntity({updateURL:false});const enabled=$('#sankey-candidates').getAttribute('aria-pressed')!=='true';$('#sankey-candidates').setAttribute('aria-pressed',String(enabled));flowView?.setCandidates(enabled);fillSuggestions($('#network-search').value);writeURL(null);});
   popup.addEventListener('pointerenter',()=>{panelHasPointer=true;clearTimeout(leaveTimer);});popup.addEventListener('pointerleave',()=>{panelHasPointer=false;leaveTimer=setTimeout(hidePreview,240);});popup.addEventListener('wa-reposition',()=>leader?.position());
   drawer.addEventListener('wa-after-hide',()=>{if(narrow.matches&&state.selected)closeEntity();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();state.selected?closeEntity():hidePreview();}});
-  narrow.addEventListener('change',()=>{if(state.selected)selectEntity(state.selected,{animate:false,updateURL:false});else hidePreview();});window.addEventListener('resize',reposition);
-  window.addEventListener('pagehide',()=>{state.view?.destroy();mapView?.destroy();worldMap?.destroy();productionChart?.destroy();removeLeader();},{once:true});
-  window.addEventListener('popstate',()=>{const params=new URL(location.href).searchParams,family=params.get('family')||null;if(family!==state.family)selectFamily(family,{animate:false,updateURL:false});state.material=params.get('material');state.year=params.get('year');const id=params.get('company')||params.get('location')||params.get('material');if(id)selectEntity(id,{animate:false,updateURL:false});else closeEntity({updateURL:false});});
-  const params=new URL(location.href).searchParams;state.year=params.get('year');state.material=params.get('material');if(params.get('family'))selectFamily(params.get('family'),{animate:false});
-  const initial=params.get('company')||params.get('location')||params.get('material');if(initial)await selectEntity(initial,{animate:false,updateURL:false});
+  narrow.addEventListener('change',()=>{if(state.selected)selectEntity(state.selectedFlowId||state.selected,{animate:false,updateURL:false});else hidePreview();});window.addEventListener('resize',reposition);
+  window.addEventListener('pagehide',()=>{state.view?.destroy();mapView?.destroy();flowView?.destroy();productionChart?.destroy();removeLeader();},{once:true});
+  async function readURL(){
+    const params=new URL(location.href).searchParams,wantsSankey=params.get('view')==='sankey';
+    if(wantsSankey!==state.sankey)await setSankey(wantsSankey,{updateURL:false});
+    if(wantsSankey){const examples=params.get('examples')==='1';$('#sankey-candidates').setAttribute('aria-pressed',String(examples));flowView?.setCandidates(examples);}
+    const family=params.get('family')||null;if(family!==state.family)selectFamily(family,{animate:false,updateURL:false});
+    state.material=params.get('material');state.year=params.get('year');
+    const id=params.get('node')||params.get('link')||params.get('company')||params.get('location')||params.get('material');
+    if(id)await selectEntity(id,{animate:false,updateURL:false});else closeEntity({updateURL:false});
+  }
+  window.addEventListener('popstate',readURL);await readURL();
   document.documentElement.dataset.atlasReady='true';
-  window.__supplyAtlas={selectEntity,selectFamily,reset,setLayers,setGeography,get state(){return{selected:state.selected,family:state.family,hover:state.hover,geography:state.geography,layerSeparation:state.layerSeparation,view:state.view?.getState(),nodeCount:network.nodes.length,edgeCount:network.edges.length};},point:entityPoint,network};
+  window.__supplyAtlas={selectEntity,selectFamily,reset,setLayers,setSankey,selectSankeyLink,get state(){return{selected:state.selected,family:state.family,hover:state.hover,sankey:state.sankey,sankeyLink:nodeById(state.selected)?.type==='sankey-link'?state.selected:null,flow:flowView?.getState(),layerSeparation:state.layerSeparation,view:state.view?.getState(),nodeCount:network.nodes.length,edgeCount:network.edges.length};},point:entityPoint,network,get flowData(){return state.flowData;}};
 }
 boot().catch(error=>{console.error(error);$('#network-fallback').hidden=false;announce('The interactive atlas could not load. The research records remain available below.');});
