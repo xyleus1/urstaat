@@ -9,8 +9,13 @@ try {
   const page = await browser.newPage();
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.setRequestInterception(true);
+  let motionRequests = 0, blockMotion = false;
   page.on('request', request => {
     const url = new URL(request.url());
+    if (url.pathname.includes('/ascii/') && url.pathname.endsWith('.json.gz')) {
+      motionRequests++;
+      if (blockMotion) { request.abort(); return; }
+    }
     if (url.origin !== origin || url.pathname.includes('/hero/mount.js')) request.abort();
     else request.continue();
   });
@@ -42,14 +47,10 @@ try {
       const field = await section.$('[data-field]');
       const images = await field.$$('img');
       for (const image of images) await image.evaluate(img => img.decode());
-      if (i === 1) {
-        const hasEngraving = await field.evaluate(el => Array.from(el.querySelectorAll('img')).some(img =>
-          img.naturalWidth > 0 && new URL(img.currentSrc).pathname.endsWith('.svg'))
-          || Boolean(el.querySelector('svg [data-motion="winding"]')));
-        assert.ok(hasEngraving, 'The native supply-chain artwork is an SVG engraving');
-      } else {
-        assert.ok(images.length, 'The teardown has native artwork before its animation loads');
-      }
+      assert.equal(images.length, i === 1 ? 1 : 4);
+      assert.ok(await field.evaluate(el => [...el.querySelectorAll('img')].every(img =>
+        img.naturalWidth > 0 && /\/ascii\/[^/]+\.svg$/.test(new URL(img.currentSrc).pathname))),
+      'The complete ASCII illustration is available as a static picture');
       const info = await section.evaluate(el => {
         const box = el.getBoundingClientRect(), link = el.querySelector('a'), cta = link.getBoundingClientRect();
         const name = el.getAttribute('aria-label') || document.getElementById(el.getAttribute('aria-labelledby'))?.textContent.trim();
@@ -223,34 +224,43 @@ try {
     await follow('.chapter-turn', part2);
   }
 
+  assert.equal(motionRequests, 0, 'Reduced motion uses the static character prints');
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+  await page.goto(origin + '/');
+  await page.waitForSelector('.graph-open-year');
+  assert.equal(motionRequests, 0, 'The hero loads without either entrance animation');
   await page.goto(origin + '/#specimens');
   // Isolate the machinery from the ambient background so drifting dots cannot
   // make a still gearbox or production line pass the motion check.
   await page.addStyleTag({ content: '.chapter-air { visibility: hidden !important; }' });
-  const checkWinding = async field => {
-    const winding = await field.waitForSelector('svg [data-motion="winding"]', { visible: true });
-    await page.waitForFunction(el => getComputedStyle(el).transform !== 'none', {}, winding);
-    const initial = await winding.evaluate(el => getComputedStyle(el).transform);
-    await page.waitForFunction((el, before) => getComputedStyle(el).transform !== before, {}, winding, initial);
+  const checkInkMotion = async field => {
+    await page.waitForFunction(el => el.hasAttribute('data-ascii-live'), {}, field);
+    // Sample the canvas alone. The ambient dot field and poster cannot satisfy this.
+    const capture = el => [...el.querySelectorAll('canvas')].map(canvas => {
+      const sample = document.createElement('canvas');
+      sample.width = Math.min(260, canvas.width);
+      sample.height = Math.round(canvas.height / canvas.width * sample.width);
+      const ctx = sample.getContext('2d');
+      ctx.drawImage(canvas, 0, 0, sample.width, sample.height);
+      const data = ctx.getImageData(0, 0, sample.width, sample.height).data;
+      let hash = 2166136261;
+      for (let i = 3; i < data.length; i += 4) hash = Math.imul(hash ^ data[i], 16777619);
+      return hash;
+    });
+    const first = await field.evaluate(capture);
+    const moving = new Set();
+    const deadline = Date.now() + 10000;
+    while (moving.size < first.length && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 350));
+      const next = await field.evaluate(capture);
+      next.forEach((image, i) => { if (image !== first[i]) moving.add(i); });
+    }
+    assert.ok(first.length > 0 && moving.size === first.length, 'Every mounted glyph print moves');
   };
   for (const field of await page.$$('#specimens [data-field]')) {
     await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await field.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
-    if (await field.evaluate(el => el.dataset.field === 'lineage')) {
-      await checkWinding(field);
-      assert.ok(await field.$('svg [data-motion="charge-door"]'), 'The drawing includes the furnace door');
-      assert.equal(await field.$('canvas'), null, 'The machines are drawn as vectors');
-    }
-    let previous = Buffer.from(await field.screenshot()), changes = 0;
-    const deadline = Date.now() + 10000;
-    while (changes < 2 && Date.now() < deadline) {
-      await new Promise(resolve => setTimeout(resolve, 300));
-      const next = Buffer.from(await field.screenshot());
-      if (!next.equals(previous)) changes++;
-      previous = next;
-    }
-    assert.equal(changes, 2, 'Each field keeps animating its mechanical artwork');
+    await checkInkMotion(field);
   }
 
   const supply = await page.$('#supply-chain [data-field]');
@@ -263,15 +273,28 @@ try {
       const img = stage.querySelector('picture img');
       const choice = [...stage.querySelectorAll('picture source')].find(node => matchMedia(node.media).matches) || img;
       const expected = new URL(choice.getAttribute('srcset') || img.src, location.href).href;
-      const mounted = stage.querySelectorAll(':scope > svg');
-      const box = mounted[0]?.viewBox.baseVal;
+      const mounted = stage.querySelectorAll(':scope > canvas');
+      const ratio = Number(choice.getAttribute('width')) / Number(choice.getAttribute('height'));
       return img.complete && img.currentSrc === expected && expected !== previous
-        && mounted.length === 1 && box.width === Number(choice.getAttribute('width'))
-        && box.height === Number(choice.getAttribute('height'));
+        && stage.hasAttribute('data-ascii-live') && mounted.length === 1
+        && Math.abs(mounted[0].width / mounted[0].height - ratio) < 0.01;
     }, {}, supply, source, width, height);
-    await checkWinding(supply);
+    await checkInkMotion(supply);
     source = await supply.$eval('picture img', img => img.currentSrc);
   }
+
+  blockMotion = true;
+  await page.goto(origin + '/?ascii-fallback');
+  await page.waitForSelector('.graph-open-year');
+  const sample = await page.$('#supply-chain .lineage-print');
+  const failed = page.waitForRequest(req => req.url().includes('/lineage/ascii/') && req.url().endsWith('.json.gz'));
+  await sample.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await failed;
+  await sample.$eval('img', img => img.decode());
+  assert.ok(await sample.evaluate(el => !el.hasAttribute('data-ascii-live')
+    && getComputedStyle(el.querySelector('picture')).visibility === 'visible'),
+  'A failed animation download keeps the selected ASCII poster visible');
+  blockMotion = false;
 
   await page.setJavaScriptEnabled(false);
   await page.setViewport({ width: 320, height: 568, hasTouch: true, isMobile: true });

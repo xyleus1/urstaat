@@ -40,28 +40,24 @@ main:focus { outline: none; }
   overflow: hidden;
 }
 #teardown {
-  background:
-    radial-gradient(ellipse at 85% 70%, #74797a15, transparent 47%),
-    linear-gradient(180deg, var(--paper), #141617 13%, #17191a 33%, #1b1d1e 48%,
-      #2a2d2e 66%, #2e3031 76%, #1b1d1e 90%, var(--paper));
-  background-size: 100% 200%;
+  background: radial-gradient(ellipse at 43% 48%, #111416, var(--paper) 76%);
 }
 #supply-chain {
   height: 100vh; height: 100dvh;
   scroll-margin-top: calc(0px - var(--chapter-height) - 12px);
-  background: var(--supply-paper); color-scheme: light;
+  background: var(--supply-paper); color: #34382f; color-scheme: light;
 }
 .chapter-air { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .chapter-field [data-field] { position: absolute; pointer-events: none; }
 .chapter-field .drive-field { inset: 0 0 62px; }
 .chapter-field .lineage-print { inset: clamp(16px, 3.1vh, 42px) clamp(4px, .7vw, 16px); }
-.lineage-print :is(picture, img), .lineage-print > svg {
+.lineage-print :is(picture, img, canvas) {
   display: block; position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: contain; object-position: center;
 }
-.lineage-print > svg { visibility: hidden; }
-.lineage-print[data-press-running] > svg { visibility: visible; }
-.lineage-print[data-press-running] > picture { opacity: 0; }
+.chapter-field [data-field] > canvas { visibility: hidden; }
+.chapter-field [data-ascii-live] > canvas { visibility: visible; }
+.chapter-field [data-ascii-live] > picture { visibility: hidden; }
 .chapter-jump {
   position: absolute; left: var(--field-edge); bottom: clamp(14px, 2.2vw, 38px); z-index: 1;
   display: inline-flex; align-items: center; gap: 9px; min-height: 44px;

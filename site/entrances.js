@@ -49,10 +49,6 @@ function atmosphere(canvas) {
   };
 }
 
-const fields = {
-  transmission: () => import('./drive-field.js').then(m => m.mountDriveField),
-  lineage: () => import('./lineage.js?v=full-screen-1').then(m => m.mountResponsiveLineage),
-};
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const connection = navigator.connection;
 
@@ -67,8 +63,8 @@ for (const stage of document.querySelectorAll('#specimens [data-field]')) {
     setBackgroundPlaying?.(playing);
     if (scene) scene.setPlaying(playing);
     else if (playing && !loading) {
-      loading = fields[stage.dataset.field]().then(mount => mount(stage)).then(result => {
-        scene = result;
+      loading = import('./ascii-motion.js').then(({ mountAsciiScene }) => {
+        scene = mountAsciiScene(stage);
         update();
       }).catch(() => { loading = undefined; });
     }

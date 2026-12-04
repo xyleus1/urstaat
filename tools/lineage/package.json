@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs && node landing-engraving.mjs"
+    "build": "node build.mjs && node landing-engraving.mjs && node landing-ascii.mjs",
+    "build:ascii": "node landing-ascii.mjs"
   },
   "devDependencies": {
     "@viz-js/viz": "3.31.0",
