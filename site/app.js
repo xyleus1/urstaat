@@ -20,9 +20,28 @@ function startSections() {
   document.removeEventListener('click', onNavigation);
   const graphHost = document.querySelector('#robotics-graph');
   if (graphHost) {
+    // A fresh chapter link may scroll before the graph above it has a height.
+    // Stop tracking that link as soon as the reader starts navigating themselves.
+    const target = document.getElementById(location.hash.slice(1));
+    const fresh = performance.getEntriesByType('navigation')[0]?.type === 'navigate';
+    const chapter = fresh && target?.matches('#specimens, #teardown, #supply-chain') ? target : null;
+    const intent = new AbortController();
+    if (chapter) {
+      for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+        window.addEventListener(type, () => intent.abort(), { signal: intent.signal, passive: true, once: true });
+      }
+    }
     import('./graph.js?v=orbit-2').then(({ mountGraph }) => {
+      const below = document.getElementById('specimens');
+      const priorTop = below?.getBoundingClientRect().top;
       window.__researchGraph = mountGraph(graphHost);
-    }).catch(error => { console.warn('Research trajectories could not start.', error); });
+      if (chapter && !intent.signal.aborted && location.hash === '#' + chapter.id) {
+        chapter.scrollIntoView({ block: 'start', behavior: 'instant' });
+      } else if (priorTop <= 0) {
+        window.scrollBy({ top: below.getBoundingClientRect().top - priorTop, behavior: 'instant' });
+      }
+    }).catch(error => { console.warn('Research trajectories could not start.', error); })
+      .finally(() => intent.abort());
   }
   import('./videos.js?v=editorial-cleanup-1').then(({ mountVideos }) => mountVideos(document))
     .then(controller => { window.__researchVideos = controller; })

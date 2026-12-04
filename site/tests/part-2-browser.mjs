@@ -9,9 +9,10 @@ try {
   const page = await browser.newPage();
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.setRequestInterception(true);
-  let motionRequests = 0, blockMotion = false;
-  page.on('request', request => {
+  let motionRequests = 0, blockMotion = false, graphGate;
+  page.on('request', async request => {
     const url = new URL(request.url());
+    if (url.pathname === '/site/graph.js' && graphGate) await graphGate;
     if (url.pathname.includes('/ascii/') && url.pathname.endsWith('.json.gz')) {
       motionRequests++;
       if (blockMotion) { request.abort(); return; }
@@ -225,9 +226,18 @@ try {
   }
 
   assert.equal(motionRequests, 0, 'Reduced motion uses the static character prints');
-  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+  let releaseGraph;
+  graphGate = new Promise(resolve => { releaseGraph = resolve; });
+  await page.goto(origin + '/?late-graph#supply-chain', { waitUntil: 'domcontentloaded' });
+  const supplyTop = () => document.querySelector('#supply-chain').getBoundingClientRect().top;
+  await page.waitForFunction(() => Math.abs(document.querySelector('#supply-chain').getBoundingClientRect().top) < 2);
+  releaseGraph();
+  graphGate = undefined;
+  await page.waitForSelector('.graph-open-year');
+  assert.ok(Math.abs(await page.evaluate(supplyTop)) < 2, 'A direct phone link stays on the factory when the graph mounts');
   await page.goto(origin + '/');
   await page.waitForSelector('.graph-open-year');
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
   assert.equal(motionRequests, 0, 'The hero loads without either entrance animation');
   await page.goto(origin + '/#specimens');
   // Isolate the machinery from the ambient background so drifting dots cannot
