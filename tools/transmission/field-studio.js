@@ -4,6 +4,7 @@ import { DepthTexture, Group, Matrix4, MeshDepthMaterial, OrthographicCamera, Sc
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
+import { createDriveRigs } from '../../site/drive-glyph-source.js';
 
 const TAU = Math.PI * 2;
 const fieldSize = 384;
@@ -78,87 +79,6 @@ const reflectance = {
   'cut steel': .84, 'turned titanium': .68, 'bearing steel': .72, 'spring steel': .46,
   seal: .14, 'race cage': .39, 'phosphated steel': .34, 'polished ball': .92, 'brass witness': .87,
 };
-const views = [
-  { eye: [.44, -.62, .69], roll: -14, match: () => true },
-  { eye: [.52, -.76, .39], roll: -20, match: (_, motion) => motion === 'sun' },
-  { eye: [.28, -.40, .88], roll: -12, match: (name, motion) =>
-      motion.startsWith('planet') || name.startsWith('input sun') },
-  { eye: [.49, -.66, .58], roll: -17, match: name =>
-      /outer bridge|hardened orbit pin|orbit pin socket|carrier thrust washer|carrier angular index/.test(name) },
-];
-
-function prepareView(master, spec, index, shadowMap, shadowCamera) {
-  const scene = new Scene(), groups = new Map(), materials = new Map();
-  const eye = new Vector3(...spec.eye).normalize();
-  const camera = new OrthographicCamera(-50, 50, 50, -50, .1, 450);
-  camera.up.set(0, 0, 1).applyAxisAngle(eye, spec.roll * TAU / 360);
-  camera.position.copy(eye).multiplyScalar(180);
-  camera.lookAt(0, 0, 0);
-  camera.updateMatrixWorld(true);
-  const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
-  const up = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
-  const pieces = [];
-  master.traverse(obj => {
-    if (!obj.isMesh) return;
-    const { motion, finish } = obj.userData;
-    const name = obj.name.toLowerCase().replaceAll('_', ' ');
-    if (name.includes('turning lines') || !spec.match(name, motion)) return;
-    const piece = obj.clone();
-    let pivot = groups.get(motion);
-    if (!pivot) {
-      const orbit = motion.startsWith('planet');
-      pivot = { group: new Group(), x: orbit ? piece.position.x : 0, y: orbit ? piece.position.y : 0 };
-      groups.set(motion, pivot);
-      scene.add(pivot.group);
-    }
-    piece.position.x -= pivot.x;
-    piece.position.y -= pivot.y;
-    if (!materials.has(finish)) materials.set(finish, new ShaderMaterial({
-      vertexShader, fragmentShader, uniforms: { reflectance: { value: reflectance[finish] ?? .6 },
-        eye: { value: eye }, shadowDepth: {value: shadowMap.depthTexture},
-        shadowProjection: {value:new Matrix4().multiplyMatrices(shadowCamera.projectionMatrix,shadowCamera.matrixWorldInverse)} },
-    }));
-    piece.material = materials.get(finish);
-    pivot.group.add(piece);
-    pieces.push(piece);
-  });
-  if (!pieces.length) throw Error('No geometry in transmission view ' + index);
-
-  function pose(input) {
-    const carrier = input / 4, c = Math.cos(carrier), s = Math.sin(carrier);
-    for (const [motion, { group, x, y }] of groups) {
-      if (motion === 'carrier') group.rotation.z = carrier;
-      if (motion === 'sun') group.rotation.z = input;
-      if (motion === 'cage') group.rotation.z = carrier * .5 * (1 - 1.39 / 28.31);
-      if (motion.startsWith('planet')) {
-        group.position.set(c * x - s * y, s * x + c * y, 0);
-        group.rotation.z = -input / 2;
-      }
-    }
-  }
-  const pt = new Vector3();
-  let left = Infinity, top = -Infinity, bottom = Infinity, farRight = -Infinity;
-  // Fit the optical envelope over one full carrier turn, including the arms at their extremes.
-  for (let j = 0; j < (index === 0 ? 1 : 20); j++) {
-    pose(j / 20 * TAU * 4);
-    scene.updateMatrixWorld(true);
-    for (const mesh of pieces) {
-      const pos = mesh.geometry.getAttribute('position');
-      for (let k = 0; k < pos.count; k += 3) {
-        pt.fromBufferAttribute(pos, k).applyMatrix4(mesh.matrixWorld);
-        const a = pt.dot(right), b = pt.dot(up);
-        left = Math.min(left, a); farRight = Math.max(farRight, a);
-        top = Math.max(top, b); bottom = Math.min(bottom, b);
-      }
-    }
-  }
-  const extent = Math.max(farRight-left,top-bottom) * .521;
-  const cx = (left+farRight)/2, cy = (top+bottom)/2;
-  Object.assign(camera, { left: cx-extent, right: cx+extent, top: cy+extent, bottom: cy-extent });
-  camera.updateProjectionMatrix();
-  return {scene,camera,pose};
-}
-
 export async function createFieldStudio(canvas) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const response = await fetch('/site/media/transmission/reducer.glb.gz');
@@ -177,7 +97,24 @@ export async function createFieldStudio(canvas) {
   shadowCamera.lookAt(0,0,0);
   shadowCamera.updateMatrixWorld(true);
   const depth=new MeshDepthMaterial();
-  const studios = views.map((spec, i) => prepareView(gltf.scene, spec, i, shadowMap,shadowCamera));
+  const studios = createDriveRigs(gltf.scene, { Group, OrthographicCamera, Vector3 });
+  const projection = new Matrix4().multiplyMatrices(shadowCamera.projectionMatrix, shadowCamera.matrixWorldInverse);
+  for (const view of studios) {
+    const materials = new Map();
+    view.root.traverse(piece => {
+      if (!piece.isMesh) return;
+      const { finish } = piece.userData;
+      if (!materials.has(finish)) materials.set(finish, new ShaderMaterial({
+        vertexShader, fragmentShader, uniforms: {
+          reflectance: { value: reflectance[finish] ?? .6 }, eye: { value: view.eye },
+          shadowDepth: { value: shadowMap.depthTexture }, shadowProjection: { value: projection },
+        },
+      }));
+      piece.material = materials.get(finish);
+    });
+    view.scene = new Scene();
+    view.scene.add(view.root);
+  }
   return function draw(t) {
     renderer.setScissorTest(false);
     renderer.clear();

@@ -2,7 +2,7 @@
 
 ## Landing-page production line
 
-The homepage typesets the Derya machine drawings in IBM Plex Mono using the top actuator's Asciify character set. One route follows ore through the Paragominas mine, Alunorte refinery and Albras smelter. The other follows press trim through optical sorting, casting, rolling and winding. `landing-engraving.mjs` lays out the six compositions. `landing-ascii.mjs` samples the original press animation for each layout and writes its first-frame SVG and compact changes to the character grid. The browser loads the edition selected by its responsive picture.
+The homepage passes the Derya machine drawings through the same live Asciify field as the actuator. One route follows ore through the Paragominas mine, Alunorte refinery and Albras smelter. The other follows press trim through optical sorting, casting, rolling and winding. `landing-engraving.mjs` lays out six compositions. `factory-source.mjs` records the moving drawings as unlettered inputs for the renderer. The landing page selects a composition using its responsive picture and applies graphite ink to the field on warm paper.
 
 ## Engraving master
 
@@ -18,7 +18,7 @@ npm ci
 npm run build
 ```
 
-The full build regenerates the annotated study, six engraved source drawings, and six ASCII editions in `site/media/lineage/ascii/`. Install the site's and hero's locked dependencies as well. The ASCII build uses those packages' Puppeteer, Sharp and Asciify, and the shared poster writer uses Python with fontTools. For a typesetting-only rebuild run `npm run build:ascii` from this directory. Use `node landing-ascii.mjs --proof-only --layouts=wide,portrait` to render stills and editable Figma rows under the ignored `.qa/ascii-factory/` without rebuilding motion.
+The full build regenerates the annotated study, the six engraved source drawings, their source films, and the first-frame PNGs in `site/media/lineage/actuator/`. Install the site's and hero's locked dependencies and make FFmpeg available before running it. Use `npm run build:ascii` here to recapture the posters from the website renderer after changing the field.
 
 ## Drawing and motion
 

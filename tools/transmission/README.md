@@ -37,7 +37,9 @@ For the optional mesh-clearance audit, install Shapely 2.2.0 and run `tools/tran
 
 ## Landing field
 
-From the repository root, run `node tools/transmission/render-field.mjs` with the hero and site dependencies installed and FFmpeg on PATH (or set `FFMPEG_PATH`). It renders four transparent WebP stills and a synchronized 32-second film of the assembly, input spindle, planetary mesh and carrier from the checked-in CAD. The 24 fps H.264 film (1.61 MB) carries the silhouette of each frame alongside its color. Browsers without usable video frame readback can play the same 32-second turn as an 8 fps, 320 × 240 transparent animated WebP (1.77 MB). Use `--poster-only` to regenerate just the stills.
+The landing page renders the reducer CAD and its three detail views into one transparent 2? surface. The hero and gearbox share the same Three.js studio and Asciify field. Run `node tools/ascii/capture-actuator.mjs transmission` to rebuild the responsive stills from the live canvas.
+
+For the original source film, run `node tools/transmission/render-field.mjs` with the hero and site dependencies installed and FFmpeg on PATH (or set `FFMPEG_PATH`). It renders four transparent WebP stills and a synchronized 32-second film of the assembly, input spindle, planetary mesh and carrier from the checked-in CAD. The 24 fps H.264 film (1.61 MB) carries the silhouette of each frame alongside its color. Browsers without usable video frame readback can play the same 32-second turn as an 8 fps, 320 × 240 transparent animated WebP (1.77 MB). Use `--poster-only` to regenerate just the stills.
 
 ## Libraries and source assets
 
