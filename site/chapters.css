@@ -46,6 +46,14 @@ body > .skip { z-index: 51; }
 .chapter-ribbon a:hover { color: white; text-decoration: underline; text-underline-offset: 5px; }
 .chapter-ribbon a[aria-current="page"]:hover { text-decoration: none; }
 .chapter-ribbon a:focus-visible { outline: 2px solid var(--bright); outline-offset: 3px; }
+.chapter-ribbon[data-on-paper] {
+  color-scheme: light;
+  color: #101110;
+  background: var(--supply-paper);
+  border-color: rgb(16 17 16 / .16);
+}
+.chapter-ribbon[data-on-paper] nav a { color: inherit; }
+.chapter-ribbon[data-on-paper] a:focus-visible { outline-color: currentColor; }
 .reading-progress { z-index: 41; }
 .essay, .essay-body :is(h2, h3) { scroll-margin-top: 8px; }
 @media (max-width: 1100px) {

@@ -15,6 +15,10 @@ await build({
       import { SVGRenderer } from 'echarts/renderers';
       use([LineChart, GridComponent, TooltipComponent, GraphicComponent, SVGRenderer]);
       export { init };
+      export { default as Circle } from 'zrender/lib/graphic/shape/Circle.js';
+      export { default as Line } from 'zrender/lib/graphic/shape/Line.js';
+      export { default as Rect } from 'zrender/lib/graphic/shape/Rect.js';
+      export { default as Text } from 'zrender/lib/graphic/Text.js';
       export { animate } from 'motion/mini';
     `,
     resolveDir: root,

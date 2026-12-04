@@ -82,22 +82,20 @@ export function createDriveRigs(master, three) {
   return views.map((spec, index) => prepareView(master, spec, index, three));
 }
 
-// Size the physical views in CSS pixels before allocating the 2× drawing surface.
-// The narrow spindle needs a larger viewport than the broad planetary train.
+// Lay out the CAD silhouettes in reading order. The cropped assembly keeps
+// its original 21% left trim; the three details step diagonally on phones.
 function composition(width, height) {
   const phone = width <= 700;
-  const body = phone ? Math.min(.72 * width, height) : Math.min(.49 * width, 1.16 * height);
-  // The assembly extends 21% past the left trim. On phones the detail views
-  // descend diagonally so consecutive silhouettes have room to rotate.
+  const body = phone ? Math.min(.78 * width, 1.065 * height) : Math.min(.52 * width, 1.205 * height);
   const placements = phone
-    ? [[.29 * body, .55, body],
-       [.573 * width, .261, Math.min(.425 * width, .47 * height)],
-       [.775 * width, .62, Math.min(.302 * width, .34 * height)],
-       [.872 * width, .87, Math.min(.25 * width, .28 * height)]]
+    ? [[.29 * body, .582, body],
+       [.705 * width, .228, Math.min(.408 * width, .455 * height)],
+       [.807 * width, .60, Math.min(.315 * width, .34 * height)],
+       [.898 * width, .866, Math.min(.206 * width, .24 * height)]]
     : [[.29 * body, .50, body],
-       [.50 * width, .505, Math.min(.295 * width, .80 * height)],
-       [.71 * width, .44, Math.min(.19 * width, .52 * height)],
-       [.89 * width, .399, Math.min(.141 * width, .385 * height)]];
+       [.535 * width, .50, Math.min(.266 * width, .71 * height)],
+       [.748 * width, .44, Math.min(.19 * width, .50 * height)],
+       [.908 * width, .398, Math.min(.128 * width, .35 * height)]];
   return placements.map(([centerX, centerY, size]) => ({
     x: centerX - size / 2, y: height * (1 - centerY) - size / 2, size,
   }));
@@ -126,7 +124,8 @@ export async function createDriveGlyphSource(stage, { signal } = {}) {
   const { scene: model } = await loader.parseAsync(data, '');
   signal?.throwIfAborted();
 
-  const rigs = createDriveRigs(model, three);
+  const [motor, pin, planets, carrier] = createDriveRigs(model, three);
+  const rigs = [motor, planets, carrier, pin];
   const geometries = new Set(), materials = new Set();
   model.traverse(mesh => {
     if (!mesh.isMesh) return;

@@ -2,7 +2,7 @@
 
 ## Landing-page production line
 
-The homepage passes the Derya machine drawings through the same live Asciify field as the actuator. One route follows ore through the Paragominas mine, Alunorte refinery and Albras smelter. The other follows press trim through optical sorting, casting, rolling and winding. `landing-engraving.mjs` lays out six compositions. `factory-source.mjs` records the moving drawings as unlettered inputs for the renderer. The landing page selects a composition using its responsive picture and applies graphite ink to the field on warm paper.
+The responsive factory stills and films are captured from the Derya machine drawings using the same Asciify field as the actuator. One route follows ore through the Paragominas mine, Alunorte refinery and Albras smelter. The other follows press trim through optical sorting, casting, rolling and winding. `landing-engraving.mjs` lays out six compositions. `factory-source.mjs` records the moving drawings as unlettered inputs for the renderer. The landing page uses its responsive picture to select the matching film and composites the graphite ink over warm paper. Run `node tools/ascii/capture-actuator.mjs lineage --motion` from the repository root to rebuild all six editions.
 
 ## Engraving master
 

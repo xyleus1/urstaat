@@ -56,35 +56,74 @@ for (const stage of document.querySelectorAll('#specimens [data-field]')) {
   const section = stage.closest('section');
   const sky = section.querySelector('.chapter-air');
   const setBackgroundPlaying = sky && atmosphere(sky);
-  let visible = false, away = false, scene, loading;
+  const picture = stage.querySelector('picture');
+  const choices = [...picture.querySelectorAll('source')].map(source => ({
+    media: matchMedia(source.media), src: source.srcset,
+  }));
+  let visible = false, away = false, video, currentURL;
+
+  function stopFilm() {
+    if (!video) return;
+    const old = video;
+    video = currentURL = undefined;
+    delete stage.dataset.asciiLive;
+    old.pause();
+    old.removeAttribute('src');
+    old.load();
+    old.remove();
+  }
+
+  function startFilm(url) {
+    stopFilm();
+    currentURL = url;
+    const player = document.createElement('video');
+    video = player;
+    player.className = 'actuator-loop';
+    player.preload = 'none';
+    player.muted = true;
+    player.loop = true;
+    player.playsInline = true;
+    player.disablePictureInPicture = true;
+    player.setAttribute('aria-hidden', 'true');
+    player.addEventListener('playing', () => {
+      if (video === player && player.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) stage.dataset.asciiLive = '';
+    });
+    player.addEventListener('error', () => {
+      if (video === player) delete stage.dataset.asciiLive;
+    });
+    player.src = url;
+    stage.append(player);
+  }
+
   function update() {
     const saveData = connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType);
-    const playing = visible && !away && !document.hidden && !motion.matches && !saveData;
+    const allowed = !motion.matches && !saveData;
+    const playing = allowed && visible && !away && !document.hidden;
     setBackgroundPlaying?.(playing);
-    if (scene) scene.setPlaying(playing);
-    else if (playing && !loading) {
-      loading = import('./entrance-actuator.js?v=machinery-contours-1').then(({ mountAsciiScene }) => {
-        scene = mountAsciiScene(stage);
-        update();
-      }).catch(() => { loading = undefined; });
+    if (!allowed) { stopFilm(); return; }
+    if (!playing && !video) return;
+
+    // The responsive picture is the source of truth for both the still and film.
+    const poster = choices.find(choice => choice.media.matches)?.src || picture.querySelector('img').src;
+    const film = new URL(poster, document.baseURI);
+    film.pathname = film.pathname.replace(/\.png$/, '.mp4');
+    if (!playing) {
+      if (currentURL !== film.href) stopFilm();
+      else video.pause();
+      return;
     }
+    if (currentURL !== film.href) startFilm(film.href);
+    if (video.paused && !video.error) video.play().catch(() => {});
   }
+
   if ('IntersectionObserver' in window) {
-    const target = sky ? section : stage;
-    function syncViewport() {
-      // Rotation can queue an exit and an entry together. Read the settled
-      // bounds, including when picture finishes selecting its next plate.
-      const bounds = target.getBoundingClientRect();
-      visible = bounds.top < innerHeight && bounds.bottom > 0 && bounds.width > 0;
+    new IntersectionObserver(entries => {
+      const entry = entries[entries.length - 1];
+      visible = entry.isIntersecting && entry.intersectionRatio >= .001;
       update();
-    }
-    const observer = new IntersectionObserver(syncViewport);
-    observer.observe(target);
-    if (!sky) {
-      window.addEventListener('resize', syncViewport);
-      stage.querySelector('picture img').addEventListener('load', syncViewport);
-    }
+    }, { threshold: .001 }).observe(sky ? section : stage);
   } else { visible = true; update(); }
+  choices.forEach(choice => choice.media.addEventListener('change', update));
   document.addEventListener('visibilitychange', update);
   motion.addEventListener('change', update);
   connection?.addEventListener('change', update);

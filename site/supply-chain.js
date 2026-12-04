@@ -295,13 +295,45 @@ function searchSelected(){
   const value=$('#network-search').value.trim(),matches=searchNodes(value),exact=matches.find(n=>n.label.toLocaleLowerCase()===value.toLocaleLowerCase()||n.aliasNames?.some(a=>a.toLocaleLowerCase()===value.toLocaleLowerCase()));
   if(exact||matches.length===1){const match=exact||matches[0];selectEntity(match.searchId||match.id);}else announce(matches.length?`${matches.length} matching records. Choose a suggestion.`:'No matching records.');
 }
+async function prepareWorld() {
+  const [network, atlas, assets] = await Promise.all([
+    json('./data/network.json'), json('./data/atlas.json'), json('./assets/materials/manifest.json'),
+  ]);
+  Object.assign(state, { network, atlas, assets });
+  state.nodes = new Map(network.nodes.map(node => [node.id, node]));
+  fillSuggestions('');
+  await document.fonts.load('16px "General Sans"');
+  try {
+    return await createMaterialWorld($('#network-canvas'), network, {
+      onHover: event => { if (state.view) onHover(event); },
+      onSelect: id => { if (state.view) selectEntity(id); },
+      onCamera: reposition, reducedMotion: reduced.matches, materials: assets, atlas,
+    });
+  } catch (error) {
+    console.warn('Network renderer unavailable; using records.', error);
+    $('#network-fallback').hidden = false;
+    document.documentElement.dataset.networkFallback = 'true';
+    return null;
+  }
+}
 async function boot(){
   popup.flipBoundary=$('#record-boundary')||$('#atlas');popup.shiftBoundary=$('#record-boundary')||$('#atlas');popup.autoSizeBoundary=$('#record-boundary')||$('#atlas');
   popup.flipPadding=20;popup.shiftPadding=20;popup.autoSizePadding=20;popup.autoSize='vertical';
-  paintIcons();const[network,atlas,assets,evidence]=await Promise.all([json('./data/network.json'),json('./data/atlas.json'),json('./assets/materials/manifest.json'),json('./data/world-materials.json')]);Object.assign(state,{network,atlas,assets,evidence});state.nodes=new Map(network.nodes.map(n=>[n.id,n]));fillSuggestions('');
-  await document.fonts.load('16px "General Sans"');
-  try{state.view=await createMaterialWorld($('#network-canvas'),network,{onHover,onSelect:selectEntity,onCamera:reposition,reducedMotion:reduced.matches,materials:assets,atlas,worldEvidence:evidence});$('#atlas').dataset.worldReady='true';$('#world-poster').hidden=true;}
-  catch(error){console.warn('Network renderer unavailable; using records.',error);$('#network-fallback').hidden=false;document.documentElement.dataset.networkFallback='true';}
+  paintIcons();
+  // The scene can load its specimen textures while the record evidence downloads.
+  // Publish the interactive world only once its first selection can show full details.
+  const world = prepareWorld();
+  try {
+    [state.view, state.evidence] = await Promise.all([world, json('./data/world-materials.json')]);
+  } catch (error) {
+    world.then(view => view?.destroy(), () => {});
+    throw error;
+  }
+  const network = state.network;
+  if (state.view) {
+    $('#atlas').dataset.worldReady = 'true';
+    $('#world-poster').hidden = true;
+  }
   document.addEventListener('click',event=>{const target=event.target.closest('[data-entity],[data-close-entity],[data-family],[data-retry-detail],[data-sankey-link]');if(!target)return;
     if(target.hasAttribute('data-sankey-link'))return selectSankeyLink(target.dataset.sankeyLink);
     if(target.hasAttribute('data-close-entity'))return closeEntity();if(target.hasAttribute('data-family'))return selectFamily(target.dataset.family);if(target.hasAttribute('data-retry-detail'))return selectEntity(state.selected,{animate:false});selectEntity(target.dataset.entity);

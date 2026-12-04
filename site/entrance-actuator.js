@@ -144,13 +144,13 @@ export function mountAsciiScene(stage) {
   observer.observe(stage);
   window.addEventListener('resize', resize);
 
-  async function renderAt(seconds) {
+  async function renderAt(seconds, decodedFrame) {
     playing = false;
     pauseFrames();
     await prepare();
     if (!field || disposed) throw new Error('Illustration unavailable');
     time = seconds;
-    await source.draw(seconds);
+    await source.draw(seconds, decodedFrame);
     // A WebGL source must be sampled in the same frame that drew it.
     field.redraw();
     stage.dataset.asciiLive = '';

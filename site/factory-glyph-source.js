@@ -121,7 +121,8 @@ export async function createFactoryGlyphSource(stem, { signal } = {}) {
     },
     // During playback the native decoder owns the clock. A paused caller can
     // await a specific pose for a still or a deterministic comparison.
-    draw(seconds) {
+    draw(seconds, decodedFrame) {
+      if (decodedFrame) { paintRoutes(decodedFrame); return true; }
       if (!playing && Number.isFinite(seconds) && !disposed && (loaded || seconds !== 0)) return seek(seconds);
       return paint();
     },

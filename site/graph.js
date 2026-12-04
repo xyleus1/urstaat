@@ -1,4 +1,4 @@
-import { init, animate } from './vendor/graph-vendor.js?v=finish-1';
+import { init, animate, Circle, Line, Rect, Text } from './vendor/graph-vendor.js?v=inspection-1';
 import { graphDomain, graphSeries, graphViews, sampleSeries, readingAt, formatIndex, formatRaw, snapYear, stepYear, placeEndpointLabels, displayValue, inverseDisplayValue, indexPresentation, compressIndex, uncompressIndex } from './graph-data.js?v=rough-display-20261118-1';
 import { getStory } from './graph-stories.js?v=rough-display-20261118-1';
 
@@ -284,27 +284,49 @@ export function mountGraph(element) {
     series: buildSeries(),
   });
 
+  // These marks move on every scrub. Keeping their SVG shapes alive avoids
+  // rebuilding the six trajectories and all historical annotations each time.
+  const font = getComputedStyle(element).fontFamily;
+  const renderer = chart.getZr();
+  function mark(Shape, z, style) {
+    const shape = new Shape({ silent: true, z, style });
+    renderer.add(shape);
+    return shape;
+  }
+  const dividerLabel = mark(Text, 5, { text: '2026', fill: '#929A9F', font: `11px ${font}` });
+  const crosshair = mark(Line, 6, { stroke: '#C7CDD0', opacity: .6, lineWidth: 1, lineDash: [2, 4] });
+  const yearPill = mark(Rect, 7, { fill: '#C7CDD0' });
+  const yearLabel = mark(Text, 8, { fill: '#080A0B', align: 'center', verticalAlign: 'middle', font: `11px ${font}` });
+  const points = graphSeries.map(series => ({
+    halo: mark(Circle, 7, { fill: series.color }),
+    dot: mark(Circle, 8, { fill: series.color, stroke: '#080A0B', lineWidth: 2 }),
+  }));
+
+  function renderInspection() {
+    const currentX = x(year), dividerX = x(2026), right = x(2040);
+    dividerLabel.attr({ x: dividerX + 5, y: layout.gy + 12, style: { opacity: Math.abs(currentX - dividerX) < 50 ? 0 : 1 } });
+    crosshair.setShape({ x1: currentX, x2: currentX, y1: layout.gy, y2: layout.gy + layout.gh });
+    yearPill.setShape({ x: clamp(currentX - 25, layout.gx, right - 50), y: layout.gy - 28, width: 50, height: 21 });
+    yearLabel.attr({ x: clamp(currentX, layout.gx + 25, right - 25), y: layout.gy - 17, style: { text: String(year) } });
+    points.forEach(({ halo, dot }, index) => {
+      const value = readingAt(index, year)?.value, hidden = !positive(value);
+      const cy = hidden ? layout.gy : y(value), active = activeSeries.has(graphSeries[index].id);
+      halo.attr({ ignore: hidden, shape: { cx: currentX, cy, r: 8 }, style: { opacity: active ? .12 : 0 } });
+      dot.attr({ ignore: hidden, shape: { cx: currentX, cy, r: active && activeSeries.size < 6 ? 4.6 : 3.8 }, style: { opacity: active ? 1 : .13 } });
+    });
+  }
+
   function renderGraphics() {
     if (!layout || disposed) return;
-    const font = getComputedStyle(element).fontFamily, currentX = x(year);
     const elements = [
       { id: 'future-field', type: 'rect', silent: true, z: -1, shape: { x: x(2026), y: layout.gy, width: x(2040) - x(2026), height: layout.gh }, style: { fill: 'rgba(199,205,208,.022)' } },
       { id: 'divider', type: 'line', silent: true, z: 4, shape: { x1: x(2026), x2: x(2026), y1: layout.gy, y2: layout.gy + layout.gh }, style: { stroke: '#C7CDD0', opacity: .4, lineWidth: 1 } },
-      { id: 'divider-text', type: 'text', silent: true, z: 5, x: x(2026) + 5, y: layout.gy + 12, style: { text: '2026', fill: '#929A9F', font: `11px ${font}`, opacity: Math.abs(currentX - x(2026)) < 50 ? 0 : 1 } },
       { id: 'axis-title', type: 'text', silent: true, x: layout.gx, y: 13, style: { text: 'Compressed index · 2025 = 100', fill: '#929A9F', font: `10px ${font}` } },
       { id: 'future-title', type: 'text', silent: true, x: x(2040), y: 13, style: { text: layout.width < 500 ? 'Scenarios' : 'Projected scenarios', fill: '#929A9F', align: 'right', font: `10px ${font}` } },
-      { id: 'crosshair', type: 'line', silent: true, z: 6, shape: { x1: currentX, x2: currentX, y1: layout.gy, y2: layout.gy + layout.gh }, style: { stroke: '#C7CDD0', opacity: .6, lineWidth: 1, lineDash: [2, 4] } },
-      { id: 'year-pill', type: 'rect', silent: true, z: 7, shape: { x: clamp(currentX - 25, layout.gx, x(2040) - 50), y: layout.gy - 28, width: 50, height: 21 }, style: { fill: '#C7CDD0' } },
-      { id: 'year-text', type: 'text', silent: true, z: 8, x: clamp(currentX, layout.gx + 25, x(2040) - 25), y: layout.gy - 17, style: { text: String(year), fill: '#080A0B', align: 'center', verticalAlign: 'middle', font: `11px ${font}` } },
     ];
     const endpointPositions = placeEndpointLabels(graphSeries.map((series, index) => ({ id: series.id, index, y: y(endpoints[index]?.value) })), layout.gy - 5, layout.gy + layout.gh - 84, 80);
     graphSeries.forEach((series, index) => {
-      const active = activeSeries.has(series.id), reading = readingAt(index, year), hasReading = positive(reading?.value);
-      const pointY = hasReading ? y(reading.value) : layout.gy;
-      elements.push(
-        { id: `halo-${series.id}`, type: 'circle', silent: true, ignore: !hasReading, z: 7, shape: { cx: currentX, cy: pointY, r: 8 }, style: { fill: series.color, opacity: active ? .12 : 0 } },
-        { id: `dot-${series.id}`, type: 'circle', silent: true, ignore: !hasReading, z: 8, shape: { cx: currentX, cy: pointY, r: active && activeSeries.size < 6 ? 4.6 : 3.8 }, style: { fill: series.color, stroke: '#080A0B', lineWidth: 2, opacity: active ? 1 : .13 } },
-      );
+      const active = activeSeries.has(series.id);
       // Whiskers are only the intervals reported with measured observations.
       // They do not imply a confidence band for the author-defined scenarios.
       for (const observation of series.observations || []) {
@@ -324,6 +346,7 @@ export function mountGraph(element) {
       elements.push({ id: `leader-${series.id}`, type: 'polyline', silent: true, ignore: layout.compact, z: 2, shape: { points: [[x(2040), endpoint.y], [x(2040) + 14, endpoint.y], [labelX - 14, endpoint.labelY + 8], [labelX - 5, endpoint.labelY + 8]] }, style: { stroke: series.color, lineWidth: .8, fill: null, opacity: active ? .85 : .13 } });
     });
     chart.setOption({ graphic: { elements } });
+    renderInspection();
   }
 
   function resize() {
@@ -351,7 +374,7 @@ export function mountGraph(element) {
     year = snapped;
     slider.setAttribute('aria-valuetext', `${year}${year > 2026 ? ', possible future' : ', historical event'}`);
     output.value = String(year); output.textContent = String(year); element.dataset.inspectedYear = String(year);
-    renderGraphics();
+    renderInspection();
   }
 
   function selectView(id) {
@@ -368,9 +391,10 @@ export function mountGraph(element) {
   }
 
   function hidePreview() {
+    const wasVisible = Boolean(previewState);
     clearTimeout(hoverTimer); clearTimeout(hideTimer); previewMedia?.destroy(); previewMedia = null;
     previewState = null; previewKey = ''; pendingPreviewKey = ''; popupDistance = Infinity; popupAnimation?.cancel(); popup.hidden = true;
-    if (!disposed) chart.dispatchAction({ type: 'hideTip' });
+    if (wasVisible && !disposed) chart.dispatchAction({ type: 'hideTip' });
   }
   function scheduleHide() {
     clearTimeout(hoverTimer); pendingPreviewKey = '';

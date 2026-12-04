@@ -25,10 +25,18 @@ try {
   page.on('response', response => {
     if (response.status() >= 400 && !response.url().endsWith('/favicon.ico')) missing.push(`${response.status()} ${response.url()}`);
   });
+  let specimenRequested;
+  const firstSpecimen = new Promise(resolve => { specimenRequested = resolve; });
   await page.setRequestInterception(true);
   page.on('request', request => {
     const url = request.url();
     requests.push(url);
+    // A slow evidence download must not prevent the world from loading its textures.
+    if (url.startsWith(origin + '/') && /\/materials\/cutouts\/.+-preview\.webp/.test(url)) specimenRequested();
+    if (url.startsWith(origin + '/') && new URL(url).pathname.endsWith('/world-materials.json')) {
+      firstSpecimen.then(() => request.continue());
+      return;
+    }
     if (url.startsWith(origin + '/') || /^(?:data|blob):/.test(url)) request.continue();
     else { foreign.push(url); request.abort(); }
   });
