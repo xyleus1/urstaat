@@ -54,6 +54,13 @@ body > .skip { z-index: 51; }
 }
 .chapter-ribbon[data-on-paper] nav a { color: inherit; }
 .chapter-ribbon[data-on-paper] a:focus-visible { outline-color: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .landing-ribbon {
+    transition: background-color 400ms ease-in-out, border-bottom-color 400ms ease-in-out,
+      color 60ms ease-in-out 170ms;
+  }
+  .landing-ribbon nav a:not(:hover) { color: inherit; }
+}
 .reading-progress { z-index: 41; }
 .essay, .essay-body :is(h2, h3) { scroll-margin-top: 8px; }
 @media (max-width: 1100px) {
