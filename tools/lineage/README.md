@@ -2,7 +2,7 @@
 
 ## Landing-page production line
 
-The homepage uses the engraved machine drawings from the Derya design study. One route follows ore through the Paragominas mine, Alunorte refinery and Albras smelter. The other follows press trim through optical sorting, casting, rolling and winding. `landing-engraving.mjs` arranges those drawings for portrait, tablet, desktop and panoramic screens. The browser selects a plate with `picture`. Its SVG serves as the static illustration and supplies the paths animated by `site/lineage.js`.
+The homepage typesets the Derya machine drawings in IBM Plex Mono using the top actuator's Asciify character set. One route follows ore through the Paragominas mine, Alunorte refinery and Albras smelter. The other follows press trim through optical sorting, casting, rolling and winding. `landing-engraving.mjs` lays out the six compositions. `landing-ascii.mjs` samples the original press animation for each layout and writes its first-frame SVG and compact changes to the character grid. The browser loads the edition selected by its responsive picture.
 
 ## Engraving master
 
@@ -18,7 +18,7 @@ npm ci
 npm run build
 ```
 
-The build writes the annotated `site/media/lineage/study.svg` and the responsive `landing-engraving*.svg` files in the same folder. The website serves the exported artwork directly. The layout and optimization packages run during the build.
+The full build regenerates the annotated study, six engraved source drawings, and six ASCII editions in `site/media/lineage/ascii/`. Install the site's and hero's locked dependencies as well. The ASCII build uses those packages' Puppeteer, Sharp and Asciify, and the shared poster writer uses Python with fontTools. For a typesetting-only rebuild run `npm run build:ascii` from this directory. Use `node landing-ascii.mjs --proof-only --layouts=wide,portrait` to render stills and editable Figma rows under the ignored `.qa/ascii-factory/` without rebuilding motion.
 
 ## Drawing and motion
 
