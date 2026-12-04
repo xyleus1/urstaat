@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { baseMapMarkup, escapeMarkup, createMapProjection, normalizeMapSites, shareRadius } from './supply-map.js';
 import { writeSupplyNetwork } from './scripts/build-supply-network.mjs';
 import { writeSupplyWorld } from './scripts/build-supply-world.mjs';
+import { writeSupplySankey } from './scripts/build-supply-sankey.mjs';
 
 const site = dirname(fileURLToPath(import.meta.url));
 const publication = resolve(site, '../supply-chain');
@@ -66,15 +67,17 @@ export async function buildSupply() {
   await mkdir(assets, { recursive: true });
   const network = await writeSupplyNetwork();
   await writeSupplyWorld();
-  const [template, atlasSource, networkSource, worldSource, materialsSource, evidenceSource] = await Promise.all([
+  await writeSupplySankey();
+  const [template, atlasSource, networkSource, worldSource, materialsSource, evidenceSource, sankeySource] = await Promise.all([
     readFile(join(publication, 'index.template.html'), 'utf8'),
     readFile(join(publication, 'data/atlas.json'), 'utf8'),
     readFile(join(publication, 'data/network.json'), 'utf8'),
     readFile(join(publication, 'data/world.json'), 'utf8'),
     readFile(join(publication, 'assets/materials/manifest.json'), 'utf8'),
     readFile(join(publication, 'data/world-materials.json'), 'utf8'),
+    readFile(join(publication, 'data/sankey.json'), 'utf8'),
   ]);
-  const dataVersion = hash(atlasSource + '\n' + networkSource + '\n' + materialsSource + '\n' + evidenceSource);
+  const dataVersion = hash(atlasSource + '\n' + networkSource + '\n' + materialsSource + '\n' + evidenceSource + '\n' + sankeySource);
   const result = await build({
     absWorkingDir: site,
     entryPoints: ['supply-chain.js'],
@@ -145,6 +148,7 @@ export async function buildSupply() {
     script: scriptPath, style: stylePath,
     network: './data/network.json', world: './data/world.json', data: './data/atlas.json',
     materials: './assets/materials/manifest.json', evidence: './data/world-materials.json',
+    sankey: './data/sankey.json', sankeyBytes: Buffer.byteLength(sankeySource),
     leaderLine: `./assets/${leaderName}`, dataVersion,
     mapWorker: `./assets/${mapWorkerName}`,
     scriptBytes: entryMetadata.bytes,
@@ -173,7 +177,7 @@ export async function buildSupply() {
     writeFile(join(chapterDirectory, 'index.html'), chapterPage),
     writeFile(join(publication, 'asset-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`),
   ]);
-  console.log(`Built ${relative(site, publication)}: ${network.nodes.length} nodes, ${network.edges.length} associations; ${manifest.initialJavaScriptAndNetworkGzipBytes.toLocaleString()} initial JS + network bytes (gzip); ${files.length} split assets; ${worldSource.length.toLocaleString()} bytes of lazy geography.`);
+  console.log(`Built ${relative(site, publication)}: ${network.nodes.length} nodes, ${network.edges.length} associations; ${manifest.initialJavaScriptAndNetworkGzipBytes.toLocaleString()} initial JS + network bytes (gzip); ${files.length} split assets; ${Buffer.byteLength(sankeySource).toLocaleString()} bytes of lazy production Sankey data.`);
   return manifest;
 }
 

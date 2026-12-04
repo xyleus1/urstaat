@@ -16,7 +16,7 @@ const MP = 'co-4ef9c3a520813a50';
 const KOREA = 'co-1839650d72706cf5';
 const evidence = JSON.parse(await readFile(new URL('../../supply-chain/data/world-materials.json', import.meta.url), 'utf8'));
 try {
-  browser = await puppeteer.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] });
+  browser = await puppeteer.launch({ headless: process.env.PUPPETEER_HEADLESS_MODE === 'shell' ? 'shell' : true, protocolTimeout: 60000, args: ['--enable-unsafe-swiftshader'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
@@ -122,7 +122,7 @@ try {
   const idleFrames=await page.evaluate(()=>window.__supplyAtlas.state.view.frameCount);
   await new Promise(resolve=>setTimeout(resolve,400));
   assert.equal(await page.evaluate(()=>window.__supplyAtlas.state.view.frameCount),idleFrames,'Idle world does not spend animation frames');
-  await page.screenshot({ path: screenshots + '/overview-1440.png' });
+  await page.screenshot({captureBeyondViewport:false, path: screenshots + '/overview-1440.png' });
 
   // Exercise the specimen world's actual alpha-aware picking and hover bridge, not a
   // programmatic selection standing in for the interaction.
@@ -141,7 +141,7 @@ try {
   await openRecord.click();
   await selected('copper');
   await production('#entity-panel', 'copper');
-  await page.screenshot({ path: screenshots + '/production-copper-1440.png' });
+  await page.screenshot({captureBeyondViewport:false, path: screenshots + '/production-copper-1440.png' });
   await page.click('#world-layers');
   await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===1);
   assert.deepEqual(await page.evaluate(()=>window.__supplyAtlas.state.view.positions),originalPositions,'Depth separation preserves canonical layout');
@@ -156,14 +156,14 @@ try {
   assert.match(await page.$eval('#entity-panel .entity-locations', element => element.textContent), /Morenci[\s\S]*72% ownership/);
   await page.click('#entity-panel [data-entity="morenci"]');await selected('morenci');
   assert.match(await page.$eval('#entity-panel', element => element.textContent), /72% ownership/);
-  await page.click('#world-geography');
-  await page.waitForSelector('#world-map[data-map-ready="true"] canvas.maplibregl-canvas', {visible:true,timeout:20000});
-  assert.ok(await page.$eval('#world-map canvas', canvas => canvas.width>0&&canvas.height>0));
-  await page.screenshot({path:screenshots+'/geography-1440.png'});
-  await page.click('#world-geography');
+  await page.click('#world-sankey');
+  await page.waitForSelector('#supply-sankey[data-sankey-ready="true"] svg', {visible:true,timeout:20000});
+  assert.ok(await page.$eval('#supply-sankey svg', svg => svg.querySelectorAll('[data-sankey-node]').length>100));
+  await page.screenshot({captureBeyondViewport:false,path:screenshots+'/sankey-1440.png'});
+  await page.click('#world-sankey');
   await search('MP Materials');await selected(MP);
   assert.ok(await page.$eval('#entity-panel .entity-locations', element => element.textContent.includes('Mountain Pass')));
-  await page.screenshot({ path: screenshots + '/company-1440.png' });
+  await page.screenshot({captureBeyondViewport:false, path: screenshots + '/company-1440.png' });
   await page.keyboard.press('Escape'); await closed();
   assert.equal(await page.evaluate(()=>window.__supplyAtlas.state.layerSeparation),await page.evaluate(()=>window.__supplyAtlas.state.view.layerSeparation),'Restored camera and layer toggle remain synchronized');
 
@@ -216,7 +216,7 @@ try {
 
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   await go('/supply-chain/');
-  await page.screenshot({ path: screenshots + '/overview-390.png' });
+  await page.screenshot({captureBeyondViewport:false, path: screenshots + '/overview-390.png' });
   assert.ok(await page.$eval('#family-select', element => element.getBoundingClientRect().width > 0));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await search('Korea Zinc'); await selected(KOREA);
@@ -226,11 +226,11 @@ try {
   assert.equal(await page.$eval('#drawer-content h2', element => element.textContent), 'Korea Zinc');
   assert.equal(await page.$eval('#entity-popup', element => element.active), false);
   await production('#drawer-content', 'indium', '2024');
-  await page.screenshot({ path: screenshots + '/company-390.png' });
+  await page.screenshot({captureBeyondViewport:false, path: screenshots + '/company-390.png' });
   await page.keyboard.press('Escape'); await closed();
   await search('Copper'); await selected('copper');
   await production('#drawer-content', 'copper');
-  await page.screenshot({ path: screenshots + '/production-copper-390.png' });
+  await page.screenshot({captureBeyondViewport:false, path: screenshots + '/production-copper-390.png' });
   await page.click('#drawer-content .production-rows [data-entity="co-68250e371b5901db"]');
   await selected('co-68250e371b5901db');
   await production('#drawer-content', 'copper');
@@ -245,15 +245,17 @@ try {
   await page.setViewport({width:1440,height:1000,deviceScaleFactor:1,isMobile:false,hasTouch:false});
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
   await go('/supply-chain/');
+  const separating=page.waitForFunction(()=>{const x=window.__supplyAtlas.state.view.layerSeparation;return x>0&&x<1;},{polling:'raf',timeout:10000});
   await page.click('#world-layers');
-  await page.waitForFunction(()=>{const x=window.__supplyAtlas.state.view.layerSeparation;return x>0&&x<1;},{polling:'raf',timeout:5000});
+  await separating;
   await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===1,{timeout:5000});
   await page.waitForFunction(()=>!window.__supplyAtlas.state.view.rendering,{timeout:10000});
-  await page.screenshot({path:screenshots+'/world-layers-animated.png'});
+  await page.screenshot({captureBeyondViewport:false,path:screenshots+'/world-layers-animated.png'});
   await page.click('#world-layers');
   await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===0,{timeout:5000});
+  const separatingBeforeRecord=page.waitForFunction(()=>{const x=window.__supplyAtlas.state.view.layerSeparation;return x>0&&x<1;},{polling:'raf',timeout:10000});
   await page.click('#world-layers');
-  await page.waitForFunction(()=>{const x=window.__supplyAtlas.state.view.layerSeparation;return x>0&&x<1;},{polling:'raf',timeout:5000});
+  await separatingBeforeRecord;
   await page.evaluate(()=>window.__supplyAtlas.selectEntity('copper'));
   await selected('copper');
   await page.keyboard.press('Escape');await closed();
@@ -271,12 +273,13 @@ try {
   await page.keyboard.press('Escape');await closed();
   await page.waitForFunction(()=>!window.__supplyAtlas.state.view.rendering,{timeout:10000});
 
-  assert.ok(requests.some(url => url.includes('maplibre') && url.includes('worker')), 'Company geography loads its self-hosted worker');
+  assert.ok(requests.some(url => url.includes('/data/sankey.json')), 'Production Sankey loads its committed data');
   assert.equal(new Set(foreign).size, 0, `Foreign assets: ${[...new Set(foreign)].join('\n')}`);
   assert.equal(new Set(missing).size, 0, `Missing assets: ${[...new Set(missing)].join('\n')}`);
   assert.equal(new Set(errors).size, 0, `Browser errors: ${[...new Set(errors)].join('\n')}`);
-  console.log('Supply network browser checks passed: white global-production percentage bars, descending clickable companies, unavailable shares, pointer preview, pinned geography, alias/historical search, stable filters, deep links, rapid selection, mobile drawer, reduced motion, and local assets.');
+  console.log('Supply network browser checks passed: white global-production percentage bars, descending clickable companies, unavailable shares, pointer preview, production Sankey, alias/historical search, stable filters, deep links, rapid selection, mobile drawer, reduced motion, and local assets.');
 } catch (error) {
+  console.error(error.stack);
   console.error(JSON.stringify({ browserErrors: [...new Set(errors)], missing: [...new Set(missing)], foreign: [...new Set(foreign)] }, null, 2));
   throw error;
 } finally {

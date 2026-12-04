@@ -43,7 +43,11 @@
       <img id="world-poster" class="world-poster" src="./assets/world-poster.webp" alt="" fetchpriority="high" decoding="async">
     </picture>
     <div id="network-canvas" role="group" aria-label="Explore robotics materials, their producers, and documented production locations"></div>
-    <div id="world-map" class="world-map" role="region" aria-label="Geographic supply view" hidden></div>
+    <div id="supply-sankey" class="sankey-surface" role="region" aria-label="Production supply chain Sankey" hidden></div>
+    <div id="sankey-options" class="sankey-options" hidden>
+      <wa-button id="sankey-candidates" appearance="plain" aria-pressed="false">Company examples</wa-button>
+      <a id="sankey-export" href="./data/sankey.json" download="robotics-production-sankey.json">Download data <span aria-hidden="true">↗</span></a>
+    </div>
     <div id="record-boundary" aria-hidden="true"></div>
     <div class="world-intro">
       <h1 id="page-title">Material supply</h1>
@@ -75,8 +79,8 @@
         <wa-button id="world-layers" class="world-view-button" appearance="plain" aria-label="Separate layers" aria-controls="network-canvas" aria-pressed="false">
           <span data-icon="layers" aria-hidden="true"></span><span>Layers</span>
         </wa-button>
-        <wa-button id="world-geography" class="world-view-button" appearance="plain" aria-label="Geography view" aria-controls="world-map" aria-pressed="false">
-          <span data-icon="map" aria-hidden="true"></span><span class="view-button-label">Geography</span>
+        <wa-button id="world-sankey" class="world-view-button" appearance="plain" aria-label="Sankey view" aria-controls="supply-sankey" aria-pressed="false">
+          <span data-icon="flow" aria-hidden="true"></span><span class="view-button-label">Sankey</span>
         </wa-button>
         <div class="network-camera" role="group" aria-label="World camera">
           <wa-button id="zoom-out" appearance="plain" aria-label="Zoom out"><span data-icon="minus" aria-hidden="true"></span></wa-button>
@@ -93,6 +97,6 @@
   <wa-drawer id="entity-drawer" placement="bottom" label="Research details">
     <div id="drawer-content"></div>
   </wa-drawer>
-  <noscript><style>.network-fallback[hidden]{display:block!important}.network-dock,.world-intro,#network-canvas,#world-poster,#world-map{display:none!important}</style></noscript>
+  <noscript><style>.network-fallback[hidden]{display:block!important}.network-dock,.world-intro,#network-canvas,#world-poster,#supply-sankey{display:none!important}</style></noscript>
 </body>
 </html>

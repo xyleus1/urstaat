@@ -21,7 +21,7 @@ or deploy the committed website. ES modules require HTTP rather than file://.
 - `index.html`: homepage; page styles are in `revision/styles.css` and `site/`.
 - `research/index.html` and `research/media/`: research article and its figures.
 - [Teardown](research/part-2/) opens the Taku viewer, its exploded component studies and the inline supply atlas. The editable model pipeline lives in [tools/taku](tools/taku/).
-- [Supply chain](research/part-3/) opens the materials network. The aluminum production line on the homepage links to its aluminum view.
+- [Supply chain](research/part-3/) opens the materials network. Its Sankey control replaces the former Geography view with a production chain: producers → materials → processing → intermediates → components → assemblies. The aluminum production line on the homepage links to its aluminum view.
 - The landing illustrations use the hero’s IBM Plex Mono ASCII palette. Their poses come from the [transmission CAD](tools/transmission/) and the [aluminum production line](tools/lineage/). With the hero, site and lineage dependencies installed, FFmpeg on PATH and Python FontTools available, run `npm run build:entrance-previews` from `site/` to rebuild the responsive SVG posters and compressed motion grids.
 - `sources/index.html`: asset sources and licenses.
 - `site/graph.js`, `site/graph-data.js`, `site/graph-model.js`, `site/graph.css`: interactive graph.
@@ -34,6 +34,32 @@ reconstructions, and authored future scenarios. Each series uses its own
 reported 2025 value as index 100, with one shared compressed display scale.
 The sources page documents the metrics and assumptions; media manifests retain
 the footage credits and rights notes.
+
+## Production Sankey
+
+Open `/research/part-3/?view=sankey` to enter the production diagram directly.
+It reuses all 119 canonical producers, 18 material categories and 42 facility
+records in `supply-chain/data/world-materials.json`, plus sourced production
+examples from the Part 2 atlas. Buyer demand and customer flows are not included.
+Factory-stage nodes retain their canonical company identity without repeating
+or reallocating company production quantities.
+
+The supplied `robotics_sankey.html` guides the six-column presentation and the
+additional process routes. Solid producer and documented relationship links,
+dashed process dependencies, and optional dotted company examples remain
+distinct. Every link has weight one: the Sankey measures relationships, not
+tonnes, dollars, market share or procurement volume. Existing percentage charts
+remain the quantitative production view; missing comparable figures stay missing.
+
+`site/supply-sankey-data.mjs` and `site/scripts/build-supply-sankey.mjs` rebuild
+`supply-chain/data/sankey.json` from committed inputs. No local SQLite file or
+private download is required to reproduce the site. Geometry uses pinned
+`d3-sankey`; rendering is lazy-loaded, with no continuous animation loop.
+
+From `site/`, run `npm run build:supply`, `npm run test:supply`,
+`npm run test:supply:integration`, and `node tests/supply-sankey-browser.mjs`.
+Browser suites run sequentially. Deep links preserve the selected node or link,
+family and optional company-example view.
 
 ## Graph data and scenarios
 
