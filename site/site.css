@@ -50,7 +50,7 @@ main:focus { outline: none; }
 .chapter-air { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .chapter-field [data-field] { position: absolute; pointer-events: none; }
 .chapter-field .drive-field { inset: 0 0 62px; }
-.chapter-field .lineage-print { inset: clamp(16px, 3.1vh, 42px) clamp(4px, .7vw, 16px); }
+.chapter-field .lineage-print { inset: max(var(--chapter-height), 5dvh) clamp(16px, 3.8vw, 88px); }
 .chapter-field [data-field] :is(picture, img) {
   display: block; position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: contain; object-position: center;
@@ -63,14 +63,33 @@ main:focus { outline: none; }
 .actuator-surface canvas { display: block; max-width: none; }
 .chapter-field [data-ascii-live] > .actuator-surface { visibility: visible; }
 .chapter-field [data-ascii-live] > picture { visibility: hidden; }
+.chapter-contours {
+  display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+  overflow: visible; pointer-events: none; stroke-width: .85px;
+}
+.gear-contours { color: rgb(211 217 221 / .14); }
+.gear-contours .phone, .factory-contours use { display: none; }
+@media (max-width: 700px) {
+  .gear-contours .wide { display: none; }
+  .gear-contours .phone { display: inline; }
+}
+.factory-contours { color: rgb(16 17 14 / .12); }
+/* Each horizon uses the same viewBox and fit as its responsive machine drawing. */
+@media (aspect-ratio >= 213/100) { .factory-contours .panorama { display: inline; } }
+@media (151/100 < aspect-ratio < 213/100) { .factory-contours .wide { display: inline; } }
+@media (27/25 < aspect-ratio <= 151/100) { .factory-contours .landscape { display: inline; } }
+@media (17/25 < aspect-ratio <= 27/25) { .factory-contours .square { display: inline; } }
+@media (aspect-ratio < 8/15) and (height > 650px) { .factory-contours .portrait { display: inline; } }
+@media (8/15 <= aspect-ratio <= 17/25), (aspect-ratio < 8/15) and (max-height: 650px) {
+  .factory-contours .compact { display: inline; }
+}
 .chapter-jump {
-  position: absolute; left: var(--field-edge); bottom: clamp(14px, 2.2vw, 38px); z-index: 1;
+  position: absolute; right: var(--field-edge); bottom: max(4px, env(safe-area-inset-bottom)); z-index: 1;
   display: inline-flex; align-items: center; gap: 9px; min-height: 44px;
   font: 400 15px/1.3 var(--site-font); color: var(--bright);
   text-decoration: underline; text-decoration-color: #7d8385; text-underline-offset: .27em;
 }
 #supply-chain .chapter-jump {
-  left: auto; right: var(--field-edge); bottom: max(4px, env(safe-area-inset-bottom));
   color: #34382f; text-decoration-color: #929286;
 }
 #supply-chain .chapter-jump img { filter: brightness(.26); }
@@ -84,12 +103,6 @@ main:focus { outline: none; }
   .chapter-fields { --field-edge: 20px; }
   .chapter-field { height: clamp(388px, 104vw, 490px); }
   .chapter-field .drive-field { bottom: 55px; }
-}
-@media (min-aspect-ratio: 2/1) {
-  .chapter-field .lineage-print { top: max(3.1vh, var(--chapter-height)); }
-}
-@media (max-height: 650px) {
-  .chapter-field .lineage-print { top: calc(var(--chapter-height) - 5px); bottom: 43px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .chapter-jump:is(:hover, :focus-visible) img { transform: none; }

@@ -82,18 +82,24 @@ export function createDriveRigs(master, three) {
   return views.map((spec, index) => prepareView(master, spec, index, three));
 }
 
-// Coordinates are the four original print placements. Keep them in CSS pixels
-// until the source renderer allocates its 2× antialiased drawing surface.
+// Size the physical views in CSS pixels before allocating the 2× drawing surface.
+// The narrow spindle needs a larger viewport than the broad planetary train.
 function composition(width, height) {
   const phone = width <= 700;
-  const body = phone ? Math.min(.92 * width, 1.11 * height) : Math.min(.64 * width, 1.16 * height);
+  const body = phone ? Math.min(.72 * width, height) : Math.min(.49 * width, 1.16 * height);
+  // The assembly extends 21% past the left trim. On phones the detail views
+  // descend diagonally so consecutive silhouettes have room to rotate.
   const placements = phone
-    ? [[-.21 * body, .49, body], [.675 * width, .23, .23 * width],
-       [.68 * width, .51, .275 * width], [.665 * width, .795, .255 * width]]
-    : [[-.21 * body, .50, body], [.38 * width, .56, .132 * width],
-       [.51 * width, .475, .152 * width], [.66 * width, .39, .141 * width]];
-  return placements.map(([left, centerY, size]) => ({
-    x: left, y: height * (1 - centerY) - size / 2, size,
+    ? [[.29 * body, .55, body],
+       [.573 * width, .261, Math.min(.425 * width, .47 * height)],
+       [.775 * width, .62, Math.min(.302 * width, .34 * height)],
+       [.872 * width, .87, Math.min(.25 * width, .28 * height)]]
+    : [[.29 * body, .50, body],
+       [.50 * width, .505, Math.min(.295 * width, .80 * height)],
+       [.71 * width, .44, Math.min(.19 * width, .52 * height)],
+       [.89 * width, .399, Math.min(.141 * width, .385 * height)]];
+  return placements.map(([centerX, centerY, size]) => ({
+    x: centerX - size / 2, y: height * (1 - centerY) - size / 2, size,
   }));
 }
 
