@@ -107,13 +107,7 @@ try {
   assert.ok(materialIds.every(id => initialIds.includes(id)), 'Every existing material appears in the production view');
   await capture('production-overview-1440.png');console.log('Production overview and scope passed');
 
-  await page.click('#sankey-candidates');
-  await page.waitForFunction(() => document.querySelector('#sankey-candidates').getAttribute('aria-pressed') === 'true');
-  const exampleIds = await visibleNodeIds();
-  assert.ok(exampleIds.some(id => candidateIds.has(id)), 'Company examples appear only when requested');
-  assert.ok(exampleIds.length > initialIds.length);
-  await page.click('#sankey-candidates');
-  await page.waitForFunction(() => document.querySelector('#sankey-candidates').getAttribute('aria-pressed') === 'false');
+  assert.equal(await page.$('#sankey-candidates'), null, 'The company-examples control is removed');
   assert.ok((await visibleNodeIds()).every(id => !candidateIds.has(id)));
 
   await page.click('[data-family="energy-storage"]');

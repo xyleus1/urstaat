@@ -16,7 +16,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const narrow = matchMedia('(max-width: 768px)');
 const version = typeof __ATLAS_DATA_VERSION__ === 'undefined' ? 'dev' : __ATLAS_DATA_VERSION__;
 const cache = new Map();
-const state = { network:null, atlas:null, assets:null, evidence:null, view:null, sankey:false, flowData:null, layerSeparation:0, selected:null, hover:null, family:null, token:0, year:null, material:null, restore:null, trigger:null };
+const state = { network:null, atlas:null, assets:null, evidence:null, view:null, sankey:false, flowData:null, includeCandidates:false, layerSeparation:0, selected:null, hover:null, family:null, token:0, year:null, material:null, restore:null, trigger:null };
 let hoverTimer, leaveTimer, leader, leaderPromise, mapView, flowPromise, flowView, productionChart, productionChartModule, sankeyToken=0, panelHasPointer = false;
 const popup = $('#entity-popup'), panel = $('#entity-panel'), drawer = $('#entity-drawer');
 const icons = {plus:Plus,minus:Minus,scan:Scan,search:Search,x:X,layers:Layers,map:MapPin,flow:Workflow,'map-pin':MapPin,arrow:ArrowUpRight};
@@ -121,7 +121,7 @@ function onHover(event){
 function writeURL(node){
   const url=new URL(location.href);for(const key of ['company','material','location','family','node','link'])url.searchParams.delete(key);
   if(state.sankey)url.searchParams.set('view','sankey');else url.searchParams.delete('view');
-  if(state.sankey&&$('#sankey-candidates').getAttribute('aria-pressed')==='true')url.searchParams.set('examples','1');else url.searchParams.delete('examples');
+  if(state.sankey&&state.includeCandidates)url.searchParams.set('examples','1');else url.searchParams.delete('examples');
   if(node){
     if(state.sankey&&node.type!=='sankey-link'&&flowNode(state.selectedFlowId||node.id))url.searchParams.set('node',state.selectedFlowId||flowNode(node.id).id);
     else url.searchParams.set(node.type==='sankey-node'?'node':node.type==='sankey-link'?'link':node.type==='family'?'family':node.type,node.id);
@@ -281,10 +281,10 @@ function selectFamily(id,{animate=true,updateURL=true}={}){
   state.view?.setFamily(state.family,{animate:animate&&!reduced.matches});if(updateURL)writeURL(null);
   if(state.sankey)flowView?.setFamily(state.family);
 }
-function reset(){if(state.sankey){selectFamily(null);$('#network-search').value='';fillSuggestions('');flowView?.reset();flowView?.setSearch('');$('#sankey-candidates').setAttribute('aria-pressed','false');flowView?.setCandidates(false);announce('Production supply chain overview');return;}setLayers(0,{animate:false});selectFamily(null);$('#network-search').value='';fillSuggestions('');state.view?.reset({animate:!reduced.matches});announce('Supply chain overview');}
+function reset(){if(state.sankey){state.includeCandidates=false;selectFamily(null);$('#network-search').value='';fillSuggestions('');flowView?.reset();flowView?.setSearch('');flowView?.setCandidates(false);announce('Production supply chain overview');return;}setLayers(0,{animate:false});selectFamily(null);$('#network-search').value='';fillSuggestions('');state.view?.reset({animate:!reduced.matches});announce('Supply chain overview');}
 function searchNodes(query){
   const q=query.trim().toLocaleLowerCase();
-  const visible=state.sankey&&state.flowData?state.flowData.nodes.filter(n=>(!n.candidate||$('#sankey-candidates').getAttribute('aria-pressed')==='true')&&(!state.family||n.familyIds.includes(state.family))).map(n=>({...nodeById(n.entityId)||nodeById(n.id),searchId:n.id,searchText:n.searchText,aliases:n.aliases})).filter(n=>n.id):[...state.nodes.values()];
+  const visible=state.sankey&&state.flowData?state.flowData.nodes.filter(n=>(!n.candidate||state.includeCandidates)&&(!state.family||n.familyIds.includes(state.family))).map(n=>({...nodeById(n.entityId)||nodeById(n.id),searchId:n.id,searchText:n.searchText,aliases:n.aliases})).filter(n=>n.id):[...state.nodes.values()];
   return visible.filter(n=>n.type!=='family').filter(n=>!q||[n.label,...(n.aliasNames||n.aliases||[]),n.searchText||'',n.country?countryName(n.country):'',...(n.materialIds||[]).map(id=>state.nodes.get(id)?.label||'')].join(' ').toLocaleLowerCase().includes(q));
 }
 function fillSuggestions(query){
@@ -342,7 +342,6 @@ async function boot(){
   $('#family-select').addEventListener('change',event=>selectFamily(event.target.value));$('#zoom-in').addEventListener('click',()=>state.sankey?flowView?.zoomIn():state.view?.zoomIn());$('#zoom-out').addEventListener('click',()=>state.sankey?flowView?.zoomOut():state.view?.zoomOut());$('#network-reset').addEventListener('click',reset);
   $('#world-layers').addEventListener('click',()=>setLayers(state.layerSeparation?0:1));
   $('#world-sankey').addEventListener('click',()=>setSankey(!state.sankey));
-  $('#sankey-candidates').addEventListener('click',()=>{closeEntity({updateURL:false});const enabled=$('#sankey-candidates').getAttribute('aria-pressed')!=='true';$('#sankey-candidates').setAttribute('aria-pressed',String(enabled));flowView?.setCandidates(enabled);fillSuggestions($('#network-search').value);writeURL(null);});
   popup.addEventListener('pointerenter',()=>{panelHasPointer=true;clearTimeout(leaveTimer);});popup.addEventListener('pointerleave',()=>{panelHasPointer=false;leaveTimer=setTimeout(hidePreview,240);});popup.addEventListener('wa-reposition',()=>leader?.position());
   drawer.addEventListener('wa-after-hide',()=>{if(narrow.matches&&state.selected)closeEntity();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();state.selected?closeEntity():hidePreview();}});
@@ -351,7 +350,7 @@ async function boot(){
   async function readURL(){
     const params=new URL(location.href).searchParams,wantsSankey=params.get('view')==='sankey';
     if(wantsSankey!==state.sankey)await setSankey(wantsSankey,{updateURL:false});
-    if(wantsSankey){const examples=params.get('examples')==='1';$('#sankey-candidates').setAttribute('aria-pressed',String(examples));flowView?.setCandidates(examples);}
+    if(wantsSankey){state.includeCandidates=params.get('examples')==='1';flowView?.setCandidates(state.includeCandidates);}
     const family=params.get('family')||null;if(family!==state.family)selectFamily(family,{animate:false,updateURL:false});
     state.material=params.get('material');state.year=params.get('year');
     const id=params.get('node')||params.get('link')||params.get('company')||params.get('location')||params.get('material');
