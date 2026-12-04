@@ -40,7 +40,7 @@ export const graphSeries = Object.freeze([
 
 export const graphViews = Object.freeze([
   { id: 'all', label: 'All systems', series: graphSeries.map(series => series.id) },
-  { id: 'intelligence', label: 'Intelligence → action', series: ['llm', 'humanoid'] },
+  { id: 'intelligence', label: 'Intelligence -> action', series: ['llm', 'humanoid'] },
   { id: 'data', label: 'The data bottleneck', series: ['data', 'llm'] },
   { id: 'deployment', label: 'Deployment', series: ['deployment', 'humanoid', 'hardware'] },
   { id: 'specialist', label: 'Specialist robots', series: ['specialist'] },
