@@ -2,6 +2,9 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { startPreviewServer } from '../../site/tests/preview-server.mjs';
 
+import { encodeMotion } from './encode-motion.mjs';
+const motion = process.argv.includes('--motion');
+const [selection, ...profiles] = process.argv.slice(2).filter(arg => arg !== '--motion');
 const require = createRequire(new URL('../../site/package.json', import.meta.url));
 const puppeteer = require('puppeteer');
 const sharp = require('sharp');
@@ -26,15 +29,20 @@ try {
   await page.setRequestInterception(true);
   page.on('request', request => {
     const url = new URL(request.url());
-    if (url.origin !== origin || url.pathname.endsWith('/site/app.js') || url.pathname.endsWith('/hero/mount.js')) request.abort();
+    if (url.origin !== origin
+      || ['/site/app.js', '/hero/mount.js', '/site/entrances.js'].includes(url.pathname)) request.abort();
     else request.continue();
   });
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
+  // Interception of each film frame would copy its entire body through CDP.
+  page.removeAllListeners('request');
+  await page.setRequestInterception(false);
   for (const [field, poses] of Object.entries(layouts)) {
-    if (process.argv[2] && field !== process.argv[2]) continue;
+    if (selection && field !== selection) continue;
     const dir = new URL(`../../site/media/${field}/actuator/`, import.meta.url);
     await mkdir(dir, { recursive: true });
     for (const [name, width, height] of poses) {
+      if (profiles.length && !profiles.includes(name)) continue;
       await page.setViewport({ width, height, deviceScaleFactor: 1 });
       const frame = await page.evaluate(async ({ field, name }) => {
         const stage = document.querySelector(`[data-field="${field}"]`);
@@ -42,13 +50,18 @@ try {
         const filename = new URL(selected?.srcset || stage.querySelector('img').src, location.href).pathname.split('/').pop();
         if (filename !== name + '.png') throw new Error('Wrong responsive picture: ' + filename);
         const { mountAsciiScene } = await import('./site/entrance-actuator.js');
-        const controller = mountAsciiScene(stage);
-        try { return await controller.snapshot(0); }
-        finally { controller.dispose(); }
+        window.captureScene = mountAsciiScene(stage);
+        return window.captureScene.snapshot(0);
       }, { field, name });
       const png = Buffer.from(frame.split(',')[1], 'base64');
-      const { data, info } = await sharp(png).png({ compressionLevel: 9 }).toBuffer({ resolveWithObject: true });
+      // The stock glyph field uses one ink with fewer than 256 coverage values.
+      const { data, info } = await sharp(png).png({ palette: true, dither: 0, compressionLevel: 9 }).toBuffer({ resolveWithObject: true });
       await writeFile(new URL(name + '.png', dir), data);
+      if (motion) {
+        const sourceFilm = field === 'lineage' && new URL('../source/' + name + '.mp4', dir);
+        await encodeMotion(page, origin, new URL(name + '.mp4', dir), field, info.width / 2, info.height / 2, width <= 700, sourceFilm);
+      }
+      await page.evaluate(() => { window.captureScene.dispose(); window.captureScene = null; });
       console.log(`${field}/${name}: ${info.width}×${info.height} (${data.length} bytes)`);
     }
   }

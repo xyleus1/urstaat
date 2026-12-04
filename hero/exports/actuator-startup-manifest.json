@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "purpose": "Native startup motion while the unchanged full-quality interactive renderer initializes.",
+  "purpose": "Archival GPU captures used to encode the landing page actuator loops and stills.",
   "source": {
     "commit": "547072703144c384addac39456ad7ce5254cccf8",
     "originalRendererBaseline": "eab18b0",

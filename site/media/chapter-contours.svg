@@ -2,18 +2,18 @@
   <!-- The envelopes are drawn in the same coordinates as the four CAD viewports. -->
   <symbol id="reducer-wide" viewBox="0 0 1000 500" preserveAspectRatio="none" overflow="visible">
     <g fill="none" stroke="currentColor">
-      <path vector-effect="non-scaling-stroke" d="M-80 -50 C123 -42 302 12 493 54 S791 117 1045 131"/>
-      <path opacity=".48" vector-effect="non-scaling-stroke" d="M-82 -66 C124 -56 304 0 494 43 S792 110 1048 125"/>
+      <path vector-effect="non-scaling-stroke" d="M-80 -58 C123 -50 302 4 493 46 S791 109 1045 123"/>
+      <path opacity=".48" vector-effect="non-scaling-stroke" d="M-82 -74 C124 -64 304 -8 494 35 S792 102 1048 117"/>
       <path vector-effect="non-scaling-stroke" d="M-90 575 C153 562 318 509 498 446 S795 300 1055 264"/>
       <path opacity=".48" vector-effect="non-scaling-stroke" d="M-94 594 C154 578 321 524 501 458 S799 307 1057 270"/>
     </g>
   </symbol>
   <symbol id="reducer-phone" viewBox="0 0 400 360" preserveAspectRatio="none" overflow="visible">
     <g fill="none" stroke="currentColor">
-      <path vector-effect="non-scaling-stroke" d="M-26 56 C51 9 141 -48 203 -17 S276 19 314 114 S372 220 421 278"/>
-      <path opacity=".48" vector-effect="non-scaling-stroke" d="M-28 50 C50 1 142 -56 205 -24 S283 15 320 111 S378 215 424 272"/>
-      <path vector-effect="non-scaling-stroke" d="M-45 292 C65 385 150 337 206 339 S335 361 433 356"/>
-      <path opacity=".48" vector-effect="non-scaling-stroke" d="M-48 298 C65 393 151 345 207 346 S336 368 435 362"/>
+      <path vector-effect="non-scaling-stroke" d="M-26 56 C51 9 181 -67 252 -49 S355 -20 377 112 S419 225 441 272"/>
+      <path opacity=".48" vector-effect="non-scaling-stroke" d="M-28 50 C50 3 182 -74 254 -55 S361 -24 383 109 S425 221 446 268"/>
+      <path vector-effect="non-scaling-stroke" d="M-45 303 C45 428 136 379 197 350 S294 335 345 350 S401 372 433 361"/>
+      <path opacity=".48" vector-effect="non-scaling-stroke" d="M-48 309 C45 435 137 386 198 357 S295 342 346 357 S403 379 435 368"/>
     </g>
   </symbol>
   <symbol id="factory-wide" viewBox="0 0 960 520" overflow="visible">

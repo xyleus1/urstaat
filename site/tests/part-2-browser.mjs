@@ -9,15 +9,15 @@ try {
   const page = await browser.newPage();
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.setRequestInterception(true);
-  let motionRequests = 0, blockMotion = false, graphGate;
+  let motionRequests = 0, blockMotion = false, graphGate, graphRequested;
   page.on('request', async request => {
     const url = new URL(request.url());
-    if (url.pathname === '/site/graph.js' && graphGate) await graphGate;
-    if (url.pathname.includes('/lineage/source/') || url.pathname.endsWith('/transmission/reducer.glb.gz')) {
+    if (url.pathname === '/site/graph.js' && graphGate) { graphRequested(); await graphGate; }
+    if (/\/(lineage|transmission)\/actuator\/[^/]+\.mp4$/.test(url.pathname)) {
       motionRequests++;
       if (blockMotion) { request.abort(); return; }
     }
-    if (url.origin !== origin || url.pathname.includes('/hero/mount.js')) request.abort();
+    if (url.origin !== origin) request.abort();
     else request.continue();
   });
 
@@ -102,6 +102,27 @@ try {
     assert.equal(sticky.top, 0, 'Chapter navigation remains visible on scroll');
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   };
+  const checkPaperRibbon = async light => {
+    await page.waitForFunction(light => {
+      const ribbon = document.querySelector('.chapter-ribbon');
+      if (ribbon.hasAttribute('data-on-paper') !== light) return false;
+      const paper = getComputedStyle(document.querySelector('#supply-chain')).backgroundColor;
+      return (getComputedStyle(ribbon).backgroundColor === paper) === light
+        && [...ribbon.querySelectorAll('nav a')].every(link =>
+          (getComputedStyle(link).color === 'rgb(16, 17, 16)') === light);
+    }, {}, light);
+  };
+  const crossPaperBoundary = async () => {
+    const scroll = distance => page.evaluate(distance => {
+      const edge = document.querySelector('.chapter-ribbon').offsetHeight;
+      const white = document.querySelector('#supply-chain').getBoundingClientRect().top + scrollY;
+      scrollTo({ top: white - edge + distance, behavior: 'instant' });
+    }, distance);
+    await scroll(12); await checkPaperRibbon(true);
+    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await checkPaperRibbon(true);
+    await scroll(-12); await checkPaperRibbon(false);
+  };
   const checkLandingEnd = async () => {
     const footer = 'footer.landing-colophon#research-footer';
     const sectionIds = await page.$$eval('main section[id], footer[id]', sections => sections.map(el => el.id));
@@ -167,7 +188,9 @@ try {
     assert.ok(videos.every(href => href.startsWith(part1 + '#')));
     await checkFields(home);
     await checkLandingEnd();
+    await crossPaperBoundary();
 
+    await page.$eval('#trajectories', el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
     await page.waitForSelector('.graph-open-year', { visible: true });
     assert.equal(await label('#trajectories-title'), 'When does knowing become doing?');
     await checkGraphPlacement(false);
@@ -228,18 +251,39 @@ try {
     await follow('.chapter-turn', part2);
   }
 
+  await page.goto(origin + '/');
+  await page.waitForFunction(() => !!window.__robotHero);
+  assert.equal(await page.$eval('#hero-startup', video => video.currentSrc), '', 'Reduced motion loads only the hero poster');
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+  await page.waitForFunction(() => document.querySelector('#hero-motor').hasAttribute('data-frame')
+    && document.querySelector('#hero-startup').currentTime > 0);
+  assert.ok(await page.$eval('#hero-startup', video => video.currentSrc.endsWith('/actuator-mobile.mp4')));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('#hero-startup').paused);
+  const stoppedAt = await page.$eval('#hero-startup', video => video.currentTime);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(stoppedAt => document.querySelector('#hero-startup').currentTime > stoppedAt + .1
+    && document.querySelector('#hero-waves').dataset.swell === 'playing', {}, stoppedAt);
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await page.waitForFunction(() => document.querySelector('#hero-startup').paused
+    && !document.querySelector('#hero-motor').hasAttribute('data-frame'));
   assert.equal(motionRequests, 0, 'Reduced motion uses the static character prints');
   let releaseGraph;
+  const chartRequest = new Promise(resolve => { graphRequested = resolve; });
   graphGate = new Promise(resolve => { releaseGraph = resolve; });
   await page.goto(origin + '/?late-graph#supply-chain', { waitUntil: 'domcontentloaded' });
   const supplyTop = () => document.querySelector('#supply-chain').getBoundingClientRect().top;
   await page.waitForFunction(() => Math.abs(document.querySelector('#supply-chain').getBoundingClientRect().top) < 2);
+  await checkPaperRibbon(true);
+  assert.equal(await page.$('.graph-open-year'), null, 'The direct factory link works before the graph is loaded');
+  await page.$eval('#trajectories', el => el.scrollIntoView({ behavior: 'instant' }));
+  await chartRequest;
+  await page.$eval('#supply-chain', el => el.scrollIntoView({ behavior: 'instant' }));
   releaseGraph();
   graphGate = undefined;
   await page.waitForSelector('.graph-open-year');
-  assert.ok(Math.abs(await page.evaluate(supplyTop)) < 2, 'A direct phone link stays on the factory when the graph mounts');
+  assert.ok(Math.abs(await page.evaluate(supplyTop)) < 2, 'Loading the graph keeps the reader on the factory');
   await page.goto(origin + '/');
-  await page.waitForSelector('.graph-open-year');
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
   assert.equal(motionRequests, 0, 'The hero loads without either entrance animation');
   await page.goto(origin + '/#specimens');
@@ -248,29 +292,36 @@ try {
   await page.addStyleTag({ content: '.chapter-air { visibility: hidden !important; }' });
   const checkInkMotion = async field => {
     await page.waitForFunction(el => el.hasAttribute('data-ascii-live'), {}, field);
-    // Capture the composited WebGL surface. The browser may discard its drawing
-    // buffer between frames. The chapter atmosphere has already been hidden.
-    const canvas = await field.$('.actuator-surface canvas');
-    const geometry = await canvas.evaluate(node => {
-      const rect = node.getBoundingClientRect();
-      // Asciify can present a shared GPU context through a 2D canvas on small surfaces.
-      return { loaded: performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.endsWith('/hero/hero-renderer.js')),
-        width: node.width, height: node.height, cssWidth: rect.width, cssHeight: rect.height,
-        fontReady: document.fonts.check('400 12px "IBM Plex Mono"'), viewport: [innerWidth, innerHeight, devicePixelRatio] };
+    const film = await field.$('video.actuator-loop');
+    const geometry = await film.evaluate(player => {
+      const poster = new URL(player.parentNode.querySelector('img').currentSrc);
+      poster.pathname = poster.pathname.replace(/\.png$/, '.mp4');
+      return { selected: player.currentSrc === poster.href, moving: !player.paused && player.readyState >= 2,
+        loop: player.loop, muted: player.muted, inline: player.playsInline, width: player.videoWidth };
     });
-    assert.ok(geometry.loaded && geometry.fontReady && Math.abs(geometry.width - 2 * geometry.cssWidth) <= 2
-      && Math.abs(geometry.height - 2 * geometry.cssHeight) <= 2, JSON.stringify(geometry));
-    // An automatic scroll on a rotated phone can move the illustration offscreen and pause it.
-    const options = { captureBeyondViewport: false, scrollIntoView: false };
-    const first = await canvas.screenshot(options);
-    let moved = false;
-    const deadline = Date.now() + 15000;
-    while (!moved && Date.now() < deadline) {
-      await new Promise(resolve => setTimeout(resolve, 450));
-      const next = await canvas.screenshot(options);
-      moved = !Buffer.from(first).equals(Buffer.from(next));
-    }
-    assert.ok(moved, 'The machinery moves within the shared glyph field');
+    assert.ok(geometry.selected && geometry.moving && geometry.loop && geometry.muted && geometry.inline
+      && geometry.width > 0, JSON.stringify(geometry));
+    // Sample the decoded frames directly. The ambient animation cannot change these pixels.
+    const changed = await film.evaluate(async player => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 200;
+      canvas.height = Math.max(1, Math.round(200 * player.videoHeight / player.videoWidth));
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      function pixels() {
+        ctx.drawImage(player, 0, 0, canvas.width, canvas.height);
+        return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      }
+      const first = pixels(), start = player.currentTime, until = performance.now() + 8000;
+      while (performance.now() < until) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+        if (player.currentTime !== start && pixels().some((value, i) => Math.abs(first[i] - value) > 4)) return true;
+      }
+      return false;
+    });
+    assert.ok(changed, 'Decoded glyphs move within the film');
+    assert.ok(await field.evaluate(() => performance.getEntriesByType('resource').every(entry =>
+      !/\/(hero-renderer\.js|reducer\.glb\.gz)$|\/lineage\/source\//.test(new URL(entry.name).pathname))),
+    'Landing animations work without fetching rendering code or their source geometry');
   };
   for (const field of await page.$$('#specimens [data-field]')) {
     await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -288,11 +339,11 @@ try {
       const img = stage.querySelector('picture img');
       const choice = [...stage.querySelectorAll('picture source')].find(node => matchMedia(node.media).matches) || img;
       const expected = new URL(choice.getAttribute('srcset') || img.src, location.href).href;
-      const mounted = stage.querySelectorAll('.actuator-surface canvas');
+      const mounted = stage.querySelectorAll('video.actuator-loop');
       const ratio = Number(choice.getAttribute('width')) / Number(choice.getAttribute('height'));
       return img.complete && img.currentSrc === expected && expected !== previous
         && stage.hasAttribute('data-ascii-live') && mounted.length === 1
-        && Math.abs(mounted[0].width / mounted[0].height - ratio) < 0.01;
+        && Math.abs(mounted[0].videoWidth / mounted[0].videoHeight - ratio) < 0.01;
     }, {}, supply, source, width, height);
     await checkInkMotion(supply);
     source = await supply.$eval('picture img', img => img.currentSrc);
@@ -300,9 +351,8 @@ try {
 
   blockMotion = true;
   await page.goto(origin + '/?ascii-fallback');
-  await page.waitForSelector('.graph-open-year');
   const sample = await page.$('#supply-chain .lineage-print');
-  const failed = page.waitForRequest(req => req.url().includes('/lineage/source/') && req.url().endsWith('.webp'));
+  const failed = page.waitForRequest(req => /\/lineage\/actuator\/[^/]+\.mp4$/.test(new URL(req.url()).pathname));
   await sample.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await failed;
   await sample.$eval('img', img => img.decode());
