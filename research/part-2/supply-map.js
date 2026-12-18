@@ -67,7 +67,7 @@ export function createAtlas(root) {
   let selectionFocus = 'opening';
   async function mountGlobe() {
     try {
-      const { createGlobe } = await import('./supply-globe.min.js?v=studio-3');
+      const { createGlobe } = await import('./supply-globe.min.js?v=touch-1');
       if (disposed) return;
       globe = createGlobe(canvas, (item) => pick(item, false));
       if (sites.length) globe.setData(sites, network);
@@ -95,9 +95,7 @@ export function createAtlas(root) {
     flatButtons.forEach((b) =>
       b.setAttribute('aria-pressed', String((b.dataset.projection === 'flat') === value)),
     );
-    mapHint.textContent = value
-      ? 'Select a site or route.'
-      : 'Drag to rotate. Select a site or route.';
+    mapHint.querySelector('.globe-hint').hidden = value;
   }
   for (const b of flatButtons) b.onclick = () => projection(b.dataset.projection === 'flat');
   for (const b of mapButtons.querySelectorAll('button'))

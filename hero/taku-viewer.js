@@ -102,6 +102,9 @@ export async function mountTaku({
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.009, 22);
   const controls = new OrbitControls(camera, canvas);
+  // The surrounding surface handles two-finger gestures across renderer changes.
+  controls.touches.ONE = controls.touches.TWO = null;
+  canvas.style.removeProperty('touch-action');
   controls.minDistance = 0.08;
   controls.maxDistance = 5.5;
   controls.maxPolarAngle = Math.PI * 0.88;
@@ -308,7 +311,8 @@ export async function mountTaku({
   function resize() {
     if (dead) return;
     const box = canvas.getBoundingClientRect();
-    if (!box.width || !box.height || (width === box.width && height === box.height)) return;
+    // Fractional dimensions can round down to an invalid zero-size render target.
+    if (box.width < 1 || box.height < 1 || (width === box.width && height === box.height)) return;
     width = box.width;
     height = box.height;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 1.75));
@@ -619,6 +623,7 @@ export async function mountTaku({
       },
       zoom,
       orbitStep,
+      cancelPick() { down = null; },
       inspect,
       reset: () => setView('overview'),
       dispose,

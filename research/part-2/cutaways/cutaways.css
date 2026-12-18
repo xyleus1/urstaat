@@ -46,7 +46,7 @@
 .study-poster,
 .cutaway-poster { object-fit: contain; }
 #part-study-host .cutaway-canvas,
-.cutaway-canvas { pointer-events: auto; touch-action: none; cursor: grab; }
+.cutaway-canvas { pointer-events: auto; touch-action: manipulation; cursor: grab; }
 #part-study-host .cutaway-canvas:active { cursor: grabbing; }
 .cutaway-tag,
 .cutaway-wire { position: absolute; pointer-events: none; }

@@ -127,7 +127,7 @@
   display: block;
   width: 100%;
   height: clamp(330px, 39vw, 580px);
-  touch-action: none;
+  touch-action: manipulation;
   cursor: grab;
 }
 #supply-globe:active {
@@ -138,7 +138,7 @@
 }
 #supply-globe[data-flat='true'] {
   cursor: crosshair;
-  touch-action: pan-y;
+  touch-action: auto;
 }
 .atlas-legend {
   display: flex;

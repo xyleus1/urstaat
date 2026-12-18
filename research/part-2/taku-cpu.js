@@ -1,5 +1,5 @@
 import { zoomRange, zoomAvailability } from './taku-composition.js?v=studio-3';
-import { installZoomGestures } from './taku-gestures.js?v=orbit-3';
+import { installZoomGestures } from './taku-gestures.js?v=touch-1';
 const views = ['overview', 'side', 'face', 'shoulder', 'elbow', 'wrist', 'claw', 'waist', 'base'];
 const arms = new Set(['shoulder', 'elbow', 'wrist', 'claw']);
 const directions = [
@@ -115,8 +115,7 @@ export async function mountCpu({
     workerTimer;
   let returnedBuffer;
   const pointers = new Map();
-  let click,
-    previousSpan = 0;
+  let click;
   let firstResolve, firstReject;
   const first = new Promise((resolve, reject) => {
     firstResolve = resolve;
@@ -370,7 +369,6 @@ export async function mountCpu({
     if (worker) worker.postMessage({ type: 'pick', x, y, request });
     else if (raster) messageReceived({ type: 'pick', tag: raster.pick(x, y), request });
   }
-  canvas.style.touchAction = 'none';
   canvas.addEventListener(
     'pointerdown',
     (e) => {
@@ -379,10 +377,6 @@ export async function mountCpu({
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, [e.clientX, e.clientY]);
       click = pointers.size === 1 ? [e.clientX, e.clientY] : null;
-      if (pointers.size === 2) {
-        const [a, b] = pointers.values();
-        previousSpan = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      }
     },
     { signal },
   );
@@ -408,17 +402,12 @@ export async function mountCpu({
       }
       if (click && Math.hypot(e.clientX - click[0], e.clientY - click[1]) < 4) return;
       click = null;
+      if (e.pointerType === 'touch') return;
       pointers.set(e.pointerId, [e.clientX, e.clientY]);
-      if (pointers.size >= 2) {
-        const [a, b] = pointers.values(),
-          span = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (previousSpan > 0 && span > 0) zoom(span / previousSpan);
-        previousSpan = span;
-      } else
-        adjust(
-          ((prev[0] - e.clientX) * 2 * Math.PI) / cssHeight,
-          ((e.clientY - prev[1]) * Math.PI) / cssHeight,
-        );
+      adjust(
+        ((prev[0] - e.clientX) * 2 * Math.PI) / cssHeight,
+        ((e.clientY - prev[1]) * Math.PI) / cssHeight,
+      );
     },
     { signal },
   );
@@ -455,10 +444,7 @@ export async function mountCpu({
   canvas.addEventListener(
     'lostpointercapture',
     (event) => {
-      if (pointers.delete(event.pointerId)) {
-        click = null;
-        previousSpan = 0;
-      }
+      if (pointers.delete(event.pointerId)) click = null;
     },
     { signal },
   );
@@ -599,6 +585,7 @@ export async function mountCpu({
           : Promise.resolve(visibleAnchors),
       zoom,
       orbitStep: (yaw, pitch) => adjust(yaw, -pitch),
+      cancelPick() { click = null; pickRequest++; },
       reset: () => setView('overview'),
       dispose,
       getState: () => ({

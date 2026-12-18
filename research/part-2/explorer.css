@@ -71,8 +71,8 @@ body { font-family: Geist, Arial, sans-serif; }
 }
 .taku-surface #still img { object-fit: contain; }
 .robot-canvas { z-index: 1; opacity: 0; pointer-events: none; }
-.taku-stage[data-mode="live"] .robot-canvas { opacity: 1; pointer-events: auto; cursor: grab; touch-action: none; }
-.taku-stage[data-mode="loading"] #still { touch-action: none; user-select: none; cursor: grab; }
+.taku-stage[data-mode="live"] .robot-canvas { opacity: 1; pointer-events: auto; cursor: grab; touch-action: manipulation; }
+.taku-stage[data-mode="loading"] #still { touch-action: manipulation; user-select: none; cursor: grab; }
 .taku-stage .robot-canvas:active, .taku-stage[data-mode="loading"] #still:active { cursor: grabbing; }
 .taku-stage[data-mode="live"] #still { visibility: hidden; }
 .robot-canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
@@ -89,7 +89,14 @@ body { font-family: Geist, Arial, sans-serif; }
   min-width: 44px; min-height: 44px; padding: 0 10px; border: 0;
   border-inline-start: 1px solid #444848; background: none; color: inherit; font: inherit; cursor: pointer;
 }
-.stage-tools button:first-child { border-inline-start: 0; }
+.stage-tools button:first-of-type { border-inline-start: 0; }
+.touch-hint { display: none; }
+@media (pointer: coarse) {
+  .mouse-hint { display: none; }
+  .touch-hint { display: inline; }
+  .stage-tools .touch-hint { margin-right: auto; padding: 5px 12px; color: var(--muted); line-height: 1.35; text-wrap: balance; }
+  .stage-tools button:first-of-type { border-inline-start: 1px solid #444848; }
+}
 .stage-tools button, .robot-callout { touch-action: manipulation; }
 .stage-tools [data-zoom] { font-size: 18px; }
 .stage-tools button:hover { background: #262a2b; }
@@ -120,6 +127,8 @@ body { font-family: Geist, Arial, sans-serif; }
   .taku-heading { padding-block: 18px 15px; align-items: center; gap: 12px; }
   .robot-callout { font-size: 11px; min-height: 38px; }
   .robot-callout span { padding: 4px 5px; }
+}
+@media (max-width: 760px), (pointer: coarse) {
   .stage-tools { position: static; width: 100%; justify-content: flex-end; border: 0; border-bottom: 1px solid var(--line); background: var(--paper); }
 }
 @media (max-width: 760px) and (orientation: portrait) {

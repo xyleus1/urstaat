@@ -1,6 +1,7 @@
 // WebGL and Canvas 2D share the same camera, assemblies and interactive controls.
 const assetBase = new URL('../research/part-2/cutaways/', import.meta.url);
 import { studyCatalog } from '../research/part-2/robot-parts.js?v=inline-1';
+import { installTouchCamera } from '../research/part-2/taku-gestures.js?v=touch-1';
 const studyLayouts = {
   optics: {
     radii: [
@@ -222,7 +223,6 @@ export function mountTakuCutaway(
     poster = el('img', 'cutaway-poster');
   let canvas = el('canvas', 'cutaway-canvas');
   const spin = button('Pause spin', 'cutaway-spin');
-  spin.setAttribute('aria-label', 'Automatic rotation');
   const cameraTools = el('div', 'cutaway-camera-tools');
   cameraTools.append(spin);
   const tag = el('span', 'cutaway-tag'),
@@ -263,8 +263,7 @@ export function mountTakuCutaway(
     zoom = 1,
     roll = 1.14,
     moved = false,
-    start = null,
-    pinch = null;
+    start = null;
   const pointers = new Map();
   const heldPointers = new Set();
   function mode(m) {
@@ -512,7 +511,7 @@ export function mountTakuCutaway(
       'Exploded ' + study.title.toLowerCase() + ' with its components arranged along the assembly axis.';
     canvas.setAttribute(
       'aria-label',
-      study.title + '. Drag or use arrow keys to rotate. Use plus and minus to zoom. Home resets the view.',
+      study.title + '. Rotate with two fingers, a mouse drag or the arrow keys. Pinch or use plus and minus to zoom. Home resets the view.',
     );
     resetView();
     syncSpin();
@@ -671,7 +670,20 @@ export function mountTakuCutaway(
     },
     { capture: true },
   );
+  function rotate(dx, dy) {
+    yaw -= dx * 0.012;
+    pitch = clamp(pitch + dy * 0.012, -1.48, 1.48);
+    invalidate();
+  }
+  installTouchCamera(stage, (dx, dy, factor) => {
+    rotate(dx, dy);
+    if (factor !== 1) changeZoom(factor);
+  }, { signal: events.signal, enabled: () => !canvas.hidden });
   listen(stage, 'pointerdown', (e) => {
+    if (!e.isPrimary) {
+      moved = true;
+      return;
+    }
     if (e.button !== 0 || e.target !== canvas) return;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -679,31 +691,15 @@ export function mountTakuCutaway(
       start = [e.clientX, e.clientY];
       moved = false;
     }
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      pinch = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      moved = true;
-    }
   });
   listen(stage, 'pointermove', (e) => {
     const before = pointers.get(e.pointerId);
     if (!before) return;
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      const d = Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
-      if (pinch) changeZoom(d / pinch);
-      pinch = d;
-      return;
-    }
     const dx = e.clientX - before[0],
       dy = e.clientY - before[1];
     if (start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 3) moved = true;
-    if (moved) {
-      yaw -= dx * 0.012;
-      pitch = clamp(pitch + dy * 0.012, -1.48, 1.48);
-      invalidate();
-    }
+    if (moved && e.pointerType !== 'touch') rotate(dx, dy);
   });
   function pointerEnd(e) {
     if (!pointers.has(e.pointerId)) return;
@@ -726,7 +722,6 @@ export function mountTakuCutaway(
       draw(false);
     }
     pointers.delete(e.pointerId);
-    pinch = null;
     if (!pointers.size) start = null;
   }
   function releasePointer(event) {
@@ -739,7 +734,7 @@ export function mountTakuCutaway(
   listen(window, 'blur', () => {
     pointers.clear();
     heldPointers.clear();
-    pinch = start = null;
+    start = null;
     syncSpin();
   });
   const ready = setPart(part);
