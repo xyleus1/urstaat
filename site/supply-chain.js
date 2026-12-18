@@ -1,5 +1,4 @@
 import '@awesome.me/webawesome/dist/styles/themes/default.css';
-import '@awesome.me/webawesome/dist/components/button/button.js';
 import '@awesome.me/webawesome/dist/components/popup/popup.js';
 import '@awesome.me/webawesome/dist/components/drawer/drawer.js';
 import '@awesome.me/webawesome/dist/components/select/select.js';
@@ -73,7 +72,7 @@ function shellMarkup(node,pinned) {
   const material=materialFor(node),hasOwnership=state.evidence?.ownership.some(r=>r.facilityId===node.id);
   const visible=node.type==='company'?peers.filter(n=>n.type==='material'&&n.id!==material?.id):node.type==='location'&&hasOwnership?[]:peers;
   const flowRecord=state.sankey&&flowNode(state.selectedFlowId||node.id),factory=flowRecord?.stage>1&&flowRecord.capability;
-  return `<div class="entity-heading"><h2 id="${pinned&&narrow.matches?'drawer-entity-title':'entity-title'}">${e(node.label)}</h2><wa-button class="entity-close" appearance="plain" data-close-entity aria-label="Close details"><span data-icon="x"></span></wa-button></div>${factory?`<p class="entity-kind">${e(flowRecord.capability)}</p><p class="entity-description">${e(flowRecord.description)}</p>${flowSourceMarkup(flowRecord.sourceIds)}`:''}${specimenMarkup(material,{showName:node.type!=='material'})}${primaryMarkup(node)}${!factory&&descriptionFor(node)?`<p class="entity-description">${e(descriptionFor(node))}</p>`:''}${relationsMarkup(pinned?visible.filter(n=>n.type!=='company'):visible.slice(0,4))}${pinned?'<div class="entity-detail"></div>':`<button type="button" class="entity-open" data-entity="${e(node.id)}">Open record <span aria-hidden="true">↗</span></button>`}`;
+  return `<div class="entity-heading"><h2 id="${pinned&&narrow.matches?'drawer-entity-title':'entity-title'}">${e(node.label)}</h2><button type="button" class="entity-close" data-close-entity aria-label="Close details"><span data-icon="x"></span></button></div>${factory?`<p class="entity-kind">${e(flowRecord.capability)}</p><p class="entity-description">${e(flowRecord.description)}</p>${flowSourceMarkup(flowRecord.sourceIds)}`:''}${specimenMarkup(material,{showName:node.type!=='material'})}${primaryMarkup(node)}${!factory&&descriptionFor(node)?`<p class="entity-description">${e(descriptionFor(node))}</p>`:''}${relationsMarkup(pinned?visible.filter(n=>n.type!=='company'):visible.slice(0,4))}${pinned?'<div class="entity-detail"></div>':`<button type="button" class="entity-open" data-entity="${e(node.id)}">Open record <span aria-hidden="true">↗</span></button>`}`;
 }
 function removeLeader(){leader?.remove();leader=null;}
 async function ensureLeader(){
@@ -188,7 +187,7 @@ function flowRecordMarkup(node,pinned){
   const stage=state.flowData.stages?.find((s,i)=>(s.id??s.index??i)===record.stage);
   const type=link?flowType(record):(record.candidate?'Company example':stage?.label||stage?.name||record.type||'Production');
   const targets=link?[flowNode(record.source),flowNode(record.target)].filter(Boolean):[];
-  return `<div class="entity-heading"><h2 id="${pinned&&narrow.matches?'drawer-entity-title':'entity-title'}">${e(node.label)}</h2><wa-button class="entity-close" appearance="plain" data-close-entity aria-label="Close details"><span data-icon="x"></span></wa-button></div><p class="entity-kind" data-relationship-type="${e(link?record.type:record.type||'process')}">${e(type)}</p>${node.description?`<p class="entity-description">${e(node.description)}</p>`:''}${targets.length?relationsMarkup(targets):''}${pinned?`${flowConnectionsMarkup(node)}${flowSourceMarkup(record.sourceIds)}${record.part2Id?`<a class="sankey-teardown-link" href="../research/part-2/">Open teardown ↗</a>`:''}`:`<button type="button" class="entity-open" data-entity="${e(node.id)}">Open record <span aria-hidden="true">↗</span></button>`}`;
+  return `<div class="entity-heading"><h2 id="${pinned&&narrow.matches?'drawer-entity-title':'entity-title'}">${e(node.label)}</h2><button type="button" class="entity-close" data-close-entity aria-label="Close details"><span data-icon="x"></span></button></div><p class="entity-kind" data-relationship-type="${e(link?record.type:record.type||'process')}">${e(type)}</p>${node.description?`<p class="entity-description">${e(node.description)}</p>`:''}${targets.length?relationsMarkup(targets):''}${pinned?`${flowConnectionsMarkup(node)}${flowSourceMarkup(record.sourceIds)}${record.part2Id?`<a class="sankey-teardown-link" href="../research/part-2/">Open teardown ↗</a>`:''}`:`<button type="button" class="entity-open" data-entity="${e(node.id)}">Open record <span aria-hidden="true">↗</span></button>`}`;
 }
 function setLayers(value,{animate=true}={}){
   state.layerSeparation=Number(value)>0?1:0;
