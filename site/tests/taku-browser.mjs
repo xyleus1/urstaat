@@ -5,11 +5,12 @@ import { startPreviewServer } from './preview-server.mjs';
 const { server, origin } = await startPreviewServer();
 const live = process.argv.find((arg) => /^https?:/.test(arg));
 const software = process.argv.includes('--software');
+const hardware = process.argv.includes('--hardware');
 const browser = await puppeteer.launch({
   headless: 'shell',
   args: software
     ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-    : ['--disable-gpu', '--disable-webgl'],
+    : hardware ? ['--enable-gpu'] : ['--disable-gpu', '--disable-webgl'],
 });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const active = '.taku-stage[data-mode="live"]';
@@ -52,7 +53,7 @@ async function surfacePoint(page, id) {
 
 async function orbitDrag(page, client, mobile) {
   const [x, y] = await surfacePoint(page, 'elbow');
-  if (mobile) return surfaceTouch(client, x, y, 62, -27);
+  if (mobile) return surfaceTouch(client, x, y, -54, -30, 2);
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 72, y - 28, { steps: 8 });
@@ -104,15 +105,39 @@ async function pressSurface(page, id, mobile) {
   if (mobile) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
 }
-async function surfaceTouch(client, x, y, dx, dy) {
-  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+async function surfaceTouch(client, x, y, dx, dy, fingers = 1) {
+  const points = (step) => Array.from({ length: fingers }, (_, id) => ({
+    id: id + 1, x: x + dx * step / 5 - id * 68, y: y + dy * step / 5,
+  }));
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(0) });
   for (let i = 1; i <= 5; i++)
     await client.send('Input.dispatchTouchEvent', {
       type: 'touchMove',
-      touchPoints: [{ x: x + (dx * i) / 5, y: y + (dy * i) / 5 }],
+      touchPoints: points(i),
     });
   await wait(95);
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+async function checkSecondaryViewer(page, client, selector) {
+  const element = await page.waitForSelector(selector, { visible: true });
+  await element.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await frame(page);
+  const box = await element.boundingBox();
+  const x = box.x + box.width / 2 + 34, y = box.y + box.height / 2;
+  const top = await page.evaluate(() => scrollY);
+  // Keep the viewport fixed. An offscreen capture can temporarily resize it to 1x1.
+  const picture = () => element.screenshot({ captureBeyondViewport: false });
+  const before = Buffer.from(await picture());
+  await surfaceTouch(client, x, y, 0, -84);
+  await page.waitForFunction(start => scrollY > start + 20, {}, top);
+  await headerScroll(page);
+  await page.evaluate(start => scrollTo({ top: start, behavior: 'instant' }), top);
+  await frame(page);
+  assert.ok(before.equals(await picture()), selector + ' stays still while reading');
+  await surfaceTouch(client, x, y, 0, -46, 2);
+  await frame(page);
+  assert.equal(await page.evaluate(() => scrollY), top, selector + ' rotates without scrolling');
+  assert.ok(!before.equals(await picture()), selector + ' responds to a vertical two-finger drag');
 }
 try {
   const requestedWidth = process.argv.find((arg) => arg.startsWith('--width='))?.slice(8);
@@ -124,6 +149,7 @@ try {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => {
+      if (message.text().includes('GL_INVALID_FRAMEBUFFER_OPERATION')) errors.push(message.text());
       if (message.type() === 'warn' || message.type() === 'error') console.warn(message.text());
     });
     await page.setViewport({ width, height: mobile ? 844 : 900, isMobile: mobile, hasTouch: mobile });
@@ -171,32 +197,68 @@ try {
     assert.equal(await page.$('#engage-model'), null);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const size = () => page.$eval(canvas, (c) => [c.width, c.height]);
-    const normal = await pin(page, 'elbow');
-    const normalFace = await pin(page, 'face');
+    // Capture pin positions and their renderer together. A slow GPU can hand
+    // off to Canvas 2D between any two round trips to the browser.
+    const pose = () => page.$eval('.taku-stage', stage => {
+      function position(part) {
+        const node = stage.querySelector('g[data-part="' + part + '"] circle');
+        return ['cx', 'cy'].map(key => Number(node.getAttribute(key)));
+      }
+      return { normal: position('elbow'), normalFace: position('face'), tier: stage.dataset.tier };
+    });
     const client = await page.createCDPSession();
-    if (!mobile) {
+    if (mobile) {
+      await page.waitForSelector('.stage-tools .touch-hint', { visible: true });
+      const { normalFace, tier } = await pose();
+      const [x, y] = await surfacePoint(page, 'elbow');
+      await surfaceTouch(client, x, y, 7, -120);
+      await page.waitForFunction(() => scrollY > 50);
+      await headerScroll(page);
+      await assertStationary(page, normalFace, tier, 'One finger scrolls without moving the camera');
+      assert.ok(await page.$eval('#part-study', el => el.hidden), 'A swipe over a joint is not a tap');
+      await surfaceTouch(client, x, y, -60, 0);
+      await frame(page);
+      await assertStationary(page, normalFace, tier, 'A single sideways swipe cannot rotate the camera');
+      assert.ok(await page.$eval('#part-study', el => el.hidden));
+    } else {
       const box = await (await page.$(canvas)).boundingBox();
       await page.mouse.move(box.x + 22, box.y + 65);
       await page.mouse.wheel({ deltaY: 180 });
       await page.waitForFunction(() => scrollY > 18);
       await headerScroll(page);
     }
-    // Start on a pickable joint with no prior tap, click, keyboard focus or toolbar input.
+    // Rotate directly over a pickable joint without an activation tap.
+    await page.waitForSelector('.taku-stage[data-settled="overview"]');
+    const { normal, normalFace, tier } = await pose();
     const scrollBeforeDrag = await page.evaluate(() => scrollY);
     const originalSize = await size();
-    const originalTier = await page.$eval('.taku-stage', (el) => el.dataset.tier);
     await orbitDrag(page, client, mobile);
     const sampleCell = Math.ceil(Math.max(...originalSize) / 220);
     await waitForMovedPin(page, 'elbow', normal, sampleCell + 2);
     assert.equal(await page.evaluate(() => scrollY), scrollBeforeDrag, 'Dragging the robot rotates in place');
     assert.equal(await page.$eval('#part-study', (el) => el.hidden), true, 'Dragging a joint does not open it');
     const rotatedTier = await page.$eval('.taku-stage', (el) => el.dataset.tier);
-    if (rotatedTier === originalTier) {
+    if (rotatedTier === tier) {
       assert.deepEqual(await size(), originalSize, 'Rotating preserves render resolution');
     } else {
       assert.equal(rotatedTier, 'cpu', 'A slow graphics driver handed off to the software renderer');
     }
     await resetPose(page, mobile, normalFace);
+    if (mobile) {
+      // The still finger shouldn't pick the elbow when the other starts over a label.
+      const [x, y] = await surfacePoint(page, 'elbow');
+      const label = await (await page.$(callout('face'))).boundingBox();
+      const touches = dx => [{ id: 1, x, y }, {
+        id: 2, x: label.x + label.width / 2 + dx, y: label.y + label.height / 2,
+      }];
+      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touches(0) });
+      for (const dx of [10, 20, 30, 40])
+        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touches(dx) });
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await waitForMovedPin(page, 'face', normalFace);
+      await resetPose(page, mobile, normalFace);
+      assert.ok(await page.$eval('#part-study', el => el.hidden), 'A pinch across a label cannot select a joint');
+    }
     const resetFace = await pin(page, 'face');
     const resetTier = await page.$eval('.taku-stage', (e) => e.dataset.tier);
     await press(page, callout('face'), mobile);
@@ -205,11 +267,13 @@ try {
     assert.equal(await page.$$('.study-piece').then((a) => a.length), 6);
     assert.equal(await page.$eval('#supply-map', (map) => map.dataset.part), 'overview');
     await assertStationary(page, resetFace, resetTier, 'Inspecting a component preserves the camera');
+    if (mobile) await checkSecondaryViewer(page, client, '.cutaway-study[data-mode="live"] .cutaway-canvas');
     await press(page, '.study-close', mobile);
     await press(page, '[data-atlas-part="wrist"]', mobile);
     await page.waitForSelector('#supply-map[data-part="wrist"]');
     assert.equal(await page.$eval('.taku-stage', (stage) => stage.dataset.part), 'wrist');
     await assertStationary(page, resetFace, resetTier, 'Atlas tabs preserve the orbit');
+    if (mobile) await checkSecondaryViewer(page, client, '#supply-globe');
     await headerScroll(page);
     const arm = await page.$eval(callout('elbow'), (el) => el.dataset.side);
     await pressSurface(page, 'elbow', mobile);
@@ -246,6 +310,7 @@ try {
         await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await wait(160);
       }
+      assert.equal(await page.evaluate(() => visualViewport.scale), 1, 'Pinching the model leaves the page scale alone');
     } else {
       await page.mouse.move(zoomBox.x + zoomBox.width * 0.09, zoomBox.y + zoomBox.height * 0.81);
       for (let i = 0; i < 22; i++) {
@@ -296,8 +361,7 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
     console.log(
-      width +
-        'px: direct orbit on the first drag, native page scrolling, zoom, reset, surface picking and deep links passed',
+      width + 'px (' + tier + '): direct orbit, native page scrolling, zoom, reset, surface picking and deep links passed',
     );
   }
 
@@ -335,6 +399,28 @@ try {
   const loadedPin = await pin(page, 'elbow');
   await page.click('#reset');
   await waitForMovedPin(page, 'elbow', loadedPin);
+  // The poster must let readers scroll while a cold model download is in flight.
+  await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await page.setCacheEnabled(false);
+  const client = await page.createCDPSession();
+  blockedModel = new Promise((resolve) => { hold = resolve; });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(callout('face'));
+  const poster = await (await page.$('#still')).boundingBox();
+  const y = poster.y + poster.height / 2;
+  await surfaceTouch(client, 195, y, 0, -120);
+  await page.waitForFunction(() => scrollY > 50);
+  await headerScroll(page);
+  assert.ok(await page.$eval('#part-study', el => el.hidden));
+  await surfaceTouch(client, 229, y, 46, -28, 2);
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  await (await blockedModel).continue();
+  await page.waitForSelector(active);
+  await frame(page);
+  const turned = await pin(page, 'elbow');
+  await page.tap('#reset');
+  await waitForMovedPin(page, 'elbow', turned);
+  await page.setViewport({ width: 1200, height: 850, isMobile: false, hasTouch: false });
   blockedModel = new Promise((resolve) => { hold = resolve; });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector(callout('face'));

@@ -18,13 +18,13 @@
   <link rel="icon" href="../../site/media/cog.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../../revision/styles.css?v=local-font-1">
   <link rel="stylesheet" href="../../site/site.css?v=read-part-2-20261122-1">
-  <link rel="stylesheet" href="explorer.css?v=chapters-1">
+  <link rel="stylesheet" href="explorer.css?v=touch-1">
   <link rel="stylesheet" href="taku-atmosphere.css?v=drift-1">
-  <link rel="stylesheet" href="supply-map.css?v=subtitles-1">
+  <link rel="stylesheet" href="supply-map.css?v=touch-1">
   <link rel="stylesheet" href="supply-identity.css?v=orbit-2">
-  <link rel="stylesheet" href="cutaways/cutaways.css?v=field-1">
+  <link rel="stylesheet" href="cutaways/cutaways.css?v=touch-1">
   <link rel="stylesheet" href="../../site/chapters.css?v=chapters-1">
-  <script type="module" src="explorer.js?v=orbit-3"></script>
+  <script type="module" src="explorer.js?v=touch-1"></script>
   <script type="module" src="../../site/mobile-link-arrows.js?v=1"></script>
 </head>
 <body>
@@ -57,8 +57,9 @@
               <div class="robot-callouts" role="group" aria-label="Exploded studies" hidden></div>
               <div class="stage-status" role="status" aria-live="polite"></div>
             </div>
-            <span id="keyboard-hint" class="screen-reader">Drag to rotate or use the arrow keys. Use plus and minus to zoom, Home to reset, and Enter to inspect the selected part.</span>
+            <span id="keyboard-hint" class="screen-reader">Use two fingers to rotate or pinch to zoom. With a mouse, drag to rotate. Use arrow keys to rotate, plus and minus to zoom, Home to reset, and Enter to inspect the selected part.</span>
             <fieldset class="stage-tools" aria-label="Robot controls" hidden disabled>
+              <span class="touch-hint" aria-hidden="true">Use two fingers to rotate or zoom.</span>
               <button type="button" data-zoom="1.25" aria-label="Zoom in">+</button>
               <button type="button" data-zoom="0.8" aria-label="Zoom out">−</button>
               <button type="button" id="reset">Reset</button>
@@ -98,7 +99,7 @@
               <div class="atlas-legend">
                 <span><i></i>Documented relationship</span><span><i></i>Process connection</span>
               </div>
-              <p id="map-use">Drag to rotate. Select a site or route.</p>
+              <p id="map-use"><span class="globe-hint"><span class="mouse-hint">Drag to rotate.</span><span class="touch-hint">Use two fingers to rotate or zoom.</span> </span>Select a site or route.</p>
             </div>
             <div class="site-file" id="site-file" aria-label="Selected supply step"><div id="step-detail" aria-live="polite"></div></div>
           </div>

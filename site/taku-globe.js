@@ -1,5 +1,6 @@
 import { geoDistance, geoEqualEarth, geoGraticule, geoInterpolate, geoOrthographic, geoPath } from 'd3-geo';
 import land from './taku-land.json';
+import { installTouchCamera } from '../research/part-2/taku-gestures.js';
 
 // Natural Earth 1:110m physical land, v5.1.2, rounded to hundredths of a degree.
 // https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_110m_land.geojson
@@ -84,16 +85,10 @@ export function createGlobe(canvas, onPick) {
     pins = [],
     strokes = [],
     moved = false,
-    tween,
-    pinch;
-  const contacts = new Map();
+    tween;
   function magnify(value) {
     zoom = clamp(value, 0.8, 8);
     paint();
-  }
-  function span() {
-    const [a, b] = contacts.values();
-    return Math.hypot(a[0] - b[0], a[1] - b[1]);
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const project = () => (flatMode ? flat : ortho);
@@ -411,45 +406,35 @@ export function createGlobe(canvas, onPick) {
       }
     return edge ? { kind: 'edge', id: edge } : null;
   }
+  function rotate(from, dx, dy) {
+    const scale = 90 / (Math.max(100, Math.min(width, height) * 0.44) * zoom);
+    center = [from[0] - dx * scale, clamp(from[1] + dy * scale, -85, 85)];
+    paint();
+  }
+  installTouchCamera(canvas, (dx, dy, factor) => {
+    tween = null;
+    rotate(center, dx, dy);
+    if (factor !== 1) magnify(zoom * factor);
+  }, { signal: events.signal, enabled: () => !flatMode });
   listen('pointerdown', (e) => {
     if (e.button !== 0) return;
-    contacts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (contacts.size === 2 && !flatMode) {
-      pinch = { span: Math.max(8, span()), zoom };
+    if (!e.isPrimary) {
       drag = null;
-      moved = true;
-      canvas.setPointerCapture(e.pointerId);
       return;
     }
-    if (contacts.size > 1 || drag) return;
-    tween = null;
+    if (e.pointerType !== 'touch') tween = null;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, center: [...center] };
     moved = false;
     canvas.setPointerCapture(e.pointerId);
   });
   listen('pointermove', (e) => {
-    if (contacts.has(e.pointerId)) contacts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pinch && contacts.size >= 2) {
-      magnify((pinch.zoom * span()) / pinch.span);
-      return;
-    }
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y;
     if (Math.hypot(dx, dy) > 4) moved = true;
-    if (moved && !flatMode) {
-      const scale = 90 / (Math.max(100, Math.min(width, height) * 0.44) * zoom);
-      center = [drag.center[0] - dx * scale, clamp(drag.center[1] + dy * scale, -85, 85)];
-      paint();
-    }
+    if (moved && !flatMode && e.pointerType !== 'touch') rotate(drag.center, dx, dy);
   });
   listen('pointerup', (e) => {
-    contacts.delete(e.pointerId);
-    if (pinch) {
-      pinch = null;
-      drag = null;
-      return;
-    }
     if (!drag || e.pointerId !== drag.id) return;
     drag = null;
     if (!moved) {
@@ -459,9 +444,7 @@ export function createGlobe(canvas, onPick) {
     }
   });
   const release = (e) => {
-    contacts.delete(e.pointerId);
     if (drag?.id === e.pointerId) drag = null;
-    if (contacts.size < 2) pinch = null;
   };
   listen('lostpointercapture', release);
   listen('pointercancel', release);

@@ -1,4 +1,5 @@
-import { createInspector } from './part-inspector.js?v=teardown-2';
+import { createInspector } from './part-inspector.js?v=touch-1';
+import { installTouchCamera } from './taku-gestures.js?v=touch-1';
 import { robotParts } from './robot-parts.js?v=inline-1';
 import { mountCallouts } from './robot-callouts.js?v=teardown-2';
 import { mountTakuAtmosphere } from './taku-atmosphere.js?v=drift-1';
@@ -141,6 +142,7 @@ function posterHit(event) {
   if (code) return [surfaceIds[(code - 1) % 9], code > 9 ? 'right' : 'left'];
 }
 still.addEventListener('pointermove', event => {
+  if (event.pointerType === 'touch') return;
   still.style.cursor = posterHit(event) ? 'pointer' : '';
 });
 still.addEventListener('click', event => {
@@ -151,16 +153,32 @@ still.addEventListener('click', event => {
 
 // The surface survives both initial loading and a slow GPU's handoff to Canvas 2D.
 let loadingDrag, pendingYaw = 0, pendingPitch = 0;
+function moveCamera(dx, dy, zoom = 1) {
+  const scale = Math.PI / Math.max(1, surface.clientHeight);
+  const yaw = -dx * scale * 2, pitch = -dy * scale;
+  if (controller) {
+    if (dx || dy) controller.orbitStep(yaw, pitch);
+    if (zoom !== 1) controller.zoom(zoom);
+  } else {
+    pendingYaw += yaw;
+    pendingPitch += pitch;
+    if (zoom !== 1) pendingZoom.push(zoom);
+  }
+}
+installTouchCamera(surface, moveCamera, { enabled: () => stage.dataset.mode !== 'stills' });
 surface.addEventListener('pointerdown', event => {
-  if (stage.dataset.mode === 'stills' || (event.target !== canvas && !still.contains(event.target))) return;
+  if (stage.dataset.mode === 'stills') return;
   if (!event.isPrimary) {
+    // The other finger may land on a callout rather than the underlying canvas.
+    controller?.cancelPick();
     loadingDrag = undefined;
     return;
   }
+  if (event.target !== canvas && !still.contains(event.target)) return;
   if (event.button !== 0) return;
   loadingDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, hit: posterHit(event), moved: false, bridged: !controller };
   if (controller) return;
-  if (still.contains(event.target)) still.focus({ preventScroll: true });
+  if (event.pointerType !== 'touch' && still.contains(event.target)) still.focus({ preventScroll: true });
   surface.setPointerCapture(event.pointerId);
 });
 surface.addEventListener('pointermove', event => {
@@ -171,17 +189,12 @@ surface.addEventListener('pointermove', event => {
     loadingDrag.y = event.clientY;
     return;
   }
-  const dx = loadingDrag.x - event.clientX, dy = loadingDrag.y - event.clientY;
+  const dx = event.clientX - loadingDrag.x, dy = event.clientY - loadingDrag.y;
   if (!loadingDrag.moved && Math.hypot(dx, dy) < 5) return;
   loadingDrag.moved = true;
   loadingDrag.x = event.clientX;
   loadingDrag.y = event.clientY;
-  const scale = Math.PI / Math.max(1, surface.clientHeight);
-  if (controller) controller.orbitStep(dx * scale * 2, dy * scale);
-  else {
-    pendingYaw += dx * scale * 2;
-    pendingPitch += dy * scale;
-  }
+  if (event.pointerType !== 'touch') moveCamera(dx, dy);
 });
 surface.addEventListener('pointerup', event => {
   if (loadingDrag?.id !== event.pointerId) return;
@@ -386,7 +399,7 @@ async function openRenderer(graphics) {
         return response.arrayBuffer();
       });
       assetData.catch(() => {});
-      const [{ mountTaku }] = await Promise.all([import('./taku-viewer.min.js?v=orbit-3'), assetData]);
+      const [{ mountTaku }] = await Promise.all([import('./taku-viewer.min.js?v=touch-1'), assetData]);
       if (stale()) return;
       deadline = setTimeout(() => {
         if (!stale()) openRenderer('unavailable');
@@ -402,7 +415,7 @@ async function openRenderer(graphics) {
         },
       });
     } else {
-      const { mountCpu } = await import('./taku-cpu.js?v=orbit-3');
+      const { mountCpu } = await import('./taku-cpu.js?v=touch-1');
       if (stale()) return;
       next = await mountCpu(callbacks);
     }

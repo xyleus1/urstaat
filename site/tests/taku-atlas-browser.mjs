@@ -50,7 +50,7 @@ try {
     const camera = await page.$eval('.taku-stage', (stage) => stage.dataset.view);
     for (const [id, p] of Object.entries(parts)) {
       console.log('  ' + id + ' · ' + p.edgeIds.length + ' connections');
-      await page.click('[data-atlas-part="' + id + '"]');
+      await activateInView('[data-atlas-part="' + id + '"]');
       await page.waitForSelector('#supply-map[data-part="' + id + '"]');
       const first = await page.$('.index-step');
       assert.ok(
@@ -85,7 +85,7 @@ try {
     await page.click('[data-projection="flat"]');
     await frame(page);
     // Hit the ink of a real transcontinental connection, independently of the HTML index.
-    await page.click('[data-atlas-part="shoulder"]');
+    await activateInView('[data-atlas-part="shoulder"]');
     await page.waitForSelector('#supply-map[data-part="shoulder"] [data-site="motor"]');
     await page.click('[data-site="motor"]');
     await page.$eval('#supply-globe', (c) => c.scrollIntoView({ block: 'center', behavior: 'instant' }));

@@ -63,8 +63,9 @@ try {
       });
       assert.equal(info.name, ['Teardown', 'Supply chain'][i]);
       assert.equal(info.field, ['transmission', 'lineage'][i]);
-      assert.equal(info.label, ['See more', 'See the supply chain'][i]);
-      assert.equal(info.text, info.label, 'Only the chapter link has visible text');
+      const arrow = width <= 768 && page.isJavaScriptEnabled() ? '\u2197\ufe0e' : '';
+      assert.equal(info.label, ['See more', 'See the supply chain'][i] + arrow);
+      assert.equal(info.text.replace(/\s+(?=\u2197)/u, ''), info.label, 'Only the chapter link has visible text');
       assert.equal(info.url, home + ['research/part-2/#shoulder', 'research/part-3/?material=aluminum'][i]);
       assert.equal(info.controls, 0);
       assert.equal(info.links, 1);

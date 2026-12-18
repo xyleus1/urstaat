@@ -99,7 +99,7 @@ export function mountInlineStudy(host, id, side, { onTrace, onClose, allow3D = t
   const ready = (async () => {
     if (!study) return false;
     try {
-      const { mountTakuCutaway } = await import('../../hero/taku-cutaways.js?v=drift-1');
+      const { mountTakuCutaway } = await import('../../hero/taku-cutaways.js?v=touch-1');
       if (dead) return false;
       renderer = mountTakuCutaway(viewport, {
         part: part.study,
@@ -147,7 +147,6 @@ export function createInspector({ onAtlasSelect, onCloseStudy } = {}) {
   for (const [id, part] of Object.entries(robotParts)) {
     const tab = button('atlas-part', part.tab);
     tab.dataset.atlasPart = id;
-    tab.setAttribute('aria-label', part.label);
     tab.setAttribute('aria-pressed', 'false');
     tab.addEventListener('click', () => selectAtlas(id, atlasSide), { signal: listeners.signal });
     buttons.set(id, tab);
@@ -169,7 +168,7 @@ export function createInspector({ onAtlasSelect, onCloseStudy } = {}) {
       map.querySelector('#supply-title').textContent = robotParts[id].label;
     }
     try {
-      loadingAtlas ||= import('./supply-map.js?v=inline-1')
+      loadingAtlas ||= import('./supply-map.js?v=touch-1')
         .then(({ createAtlas }) => createAtlas(map))
         .catch((error) => {
           loadingAtlas = undefined;
