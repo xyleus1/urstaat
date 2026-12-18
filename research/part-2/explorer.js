@@ -1,7 +1,7 @@
 import { createInspector } from './part-inspector.js?v=touch-1';
 import { installTouchCamera } from './taku-gestures.js?v=touch-1';
 import { robotParts } from './robot-parts.js?v=inline-1';
-import { mountCallouts } from './robot-callouts.js?v=teardown-2';
+import { mountCallouts } from './robot-callouts.js?v=startup-1';
 import { mountTakuAtmosphere } from './taku-atmosphere.js?v=drift-1';
 
 const stage = document.querySelector('.taku-stage');
@@ -399,7 +399,7 @@ async function openRenderer(graphics) {
         return response.arrayBuffer();
       });
       assetData.catch(() => {});
-      const [{ mountTaku }] = await Promise.all([import('./taku-viewer.min.js?v=touch-1'), assetData]);
+      const [{ mountTaku }] = await Promise.all([import('./taku-viewer.min.js?v=startup-1'), assetData]);
       if (stale()) return;
       deadline = setTimeout(() => {
         if (!stale()) openRenderer('unavailable');

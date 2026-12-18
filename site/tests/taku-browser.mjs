@@ -188,6 +188,18 @@ try {
     );
     assert.equal(labels.length, 5);
     assert.equal(new Set(labels.map(([id]) => id)).size, labels.length);
+    // Mimic new font metrics while the camera and viewport remain stationary.
+    const caption = await page.$(callout('face'));
+    await caption.evaluate(el => { el.style.letterSpacing = '1.25px'; });
+    await frame(page);
+    const offset = await caption.evaluate(el => {
+      const surface = el.closest('.robot-callouts');
+      const start = surface.querySelector('g[data-part="face"] path').getPointAtLength(0);
+      return Math.abs(el.getBoundingClientRect().right - surface.getBoundingClientRect().left - start.x);
+    });
+    assert.ok(offset < 1.5, 'Leader stays attached when label width changes');
+    await caption.evaluate(el => { el.style.removeProperty('letter-spacing'); });
+    await frame(page);
     assert.ok(labels.every(([, text, name]) => !/\bleft\b|\bright\b|\b[LR]\./i.test(text + ' ' + name)));
     const tools = await page.$$eval('.stage-tools button', (buttons) =>
       buttons.map((button) => ({ label: button.textContent.trim(), visible: !!button.offsetHeight })),

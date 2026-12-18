@@ -3,6 +3,21 @@
 const cellSize = .11;
 const mergeGap = 1800 * 3;
 
+// Keep the poster and native page scrolling responsive during the initial build.
+// Only check the clock between blocks, never per vertex or on a camera change.
+export function createBuildBudget(signal) {
+  let start = performance.now();
+  return {
+    due: () => performance.now() - start >= 10,
+    async pause() {
+      if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+      else await new Promise(resolve => setTimeout(resolve, 0));
+      signal.throwIfAborted();
+      start = performance.now();
+    },
+  };
+}
+
 function spacedBits(value) {
   // Interleave ten bits per coordinate into a Morton key. Taku occupies a
   // small portion of this 112 m span in its fixed stage coordinates.
@@ -13,10 +28,11 @@ function spacedBits(value) {
   return (n | (n << 2)) & 0x9249249;
 }
 
-function makeSpatialIndex(THREE, positions, indices) {
+async function makeSpatialIndex(THREE, positions, indices, budget) {
   const byKey = new Map(), cells = [];
   const assignment = new Uint32Array(indices.length / 3);
   for (let i = 0; i < indices.length; i += 3) {
+    if (i % (4096 * 3) === 0 && budget.due()) await budget.pause();
     const a = indices[i] * 3, b = indices[i + 1] * 3, c = indices[i + 2] * 3;
     const x = Math.floor((positions[a] + positions[b] + positions[c]) / (3 * cellSize));
     const y = Math.floor((positions[a+1] + positions[b+1] + positions[c+1]) / (3 * cellSize));
@@ -50,6 +66,7 @@ function makeSpatialIndex(THREE, positions, indices) {
   }
   const sorted = new indices.constructor(indices.length);
   for (let i = 0; i < indices.length; i += 3) {
+    if (i % (4096 * 3) === 0 && budget.due()) await budget.pause();
     const id = assignment[i / 3], offset = offsets[id];
     sorted[offset] = indices[i];
     sorted[offset+1] = indices[i+1];
@@ -100,7 +117,7 @@ function showRanges(batch, frustum, showAll) {
 
 // Bake the fixed display pose into stage coordinates. The source scene stays
 // intact for semantic hit testing and joint targets.
-export function batchTakuMeshes(THREE, robot, surfaceTags) {
+export async function batchTakuMeshes(THREE, robot, surfaceTags, budget) {
   const batches = new Map();
   const display = new THREE.Group();
   const spatialBatches = [], displayBounds = new THREE.Box3();
@@ -182,6 +199,7 @@ export function batchTakuMeshes(THREE, robot, surfaceTags) {
       normalMatrix.getNormalMatrix(matrix);
       const mirrored = matrix.determinant() < 0;
       for (let i = 0; i < source.count; i++) {
+        if (i % 4096 === 0 && budget.due()) await budget.pause();
         // Three attribute accessors decode strided glTF buffers and normalized
         // integer quantization. The node matrix includes gltfpack's position scale.
         sourcePoint.fromBufferAttribute(source, i).applyMatrix4(matrix);
@@ -198,6 +216,7 @@ export function batchTakuMeshes(THREE, robot, surfaceTags) {
       const original = geometry.index;
       for (const [start, end] of intervals) {
         for (let i = start; i < end; i += 3) {
+          if ((i - start) % (4096 * 3) === 0 && budget.due()) await budget.pause();
           const a = original ? original.getX(i) : i;
           const b = original ? original.getX(i + 1) : i + 1;
           const c = original ? original.getX(i + 2) : i + 2;
@@ -216,7 +235,7 @@ export function batchTakuMeshes(THREE, robot, surfaceTags) {
     // Preserve submission order for overlay/transparent surfaces, including
     // the offset print on the chest. Small materials already cost one draw.
     const spatial = indices.length > mergeGap && !material.transparent &&
-      material.depthWrite && !material.polygonOffset ? makeSpatialIndex(THREE, positions, indices) : null;
+      material.depthWrite && !material.polygonOffset ? await makeSpatialIndex(THREE, positions, indices, budget) : null;
     result.setIndex(new THREE.BufferAttribute(spatial ? spatial.indices : indices, 1));
     result.boundingBox = bounds;
     result.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());

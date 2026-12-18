@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { applyTakuMaterials } from './taku-material.js';
 import { createSoftwareStudio, prefersSoftwareStudio } from './taku-software-studio.js';
-import { batchTakuMeshes } from './taku-draw.js';
+import { batchTakuMeshes, createBuildBudget } from './taku-draw.js';
 import { bilateral, createTakuOutline, identifySurface, partCode } from './taku-outline.js';
 import { dressTakuJoints } from './taku-joint-detail.js';
 
@@ -450,8 +450,11 @@ export async function mountTaku({
       throw new Error('Model loading was interrupted.');
     }
     robot = gltf.scene;
+    const budget = createBuildBudget(signal);
+    await budget.pause();
     robot.updateWorldMatrix(true, true);
     dressTakuJoints(THREE, robot, mobile);
+    if (budget.due()) await budget.pause();
     robot.updateWorldMatrix(true, true);
     bounds = new THREE.Box3().setFromObject(robot);
     robot.traverse((node) => {
@@ -470,10 +473,15 @@ export async function mountTaku({
         partBoxes.get(info.code).union(box);
       }
     });
-    freeMaterials = applyTakuMaterials(THREE, robot, activePart, softwareStudio);
-    batches = batchTakuMeshes(THREE, robot, hitMetadata);
-    scene.add(batches.group);
+    if (budget.due()) await budget.pause();
+    freeMaterials = applyTakuMaterials(THREE, robot, activePart, softwareStudio, renderer);
+    if (budget.due()) await budget.pause();
     freeGround = ground(scene, bounds);
+    outline.prepare(scene, camera, robot);
+    if (budget.due()) await budget.pause();
+    batches = await batchTakuMeshes(THREE, robot, hitMetadata, budget);
+    scene.add(batches.group);
+    await budget.pause();
     controls.addEventListener('change', invalidate);
     installZoomGestures(canvas, {
       hasPointers: () => activePointers.size > 0,

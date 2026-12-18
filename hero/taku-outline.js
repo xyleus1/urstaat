@@ -281,6 +281,24 @@ export function createTakuOutline(THREE, renderer, softwareAA = false) {
       region.w += 4 * p.y;
     }
   }
+  // Submit the shader programs while the geometry is still being prepared.
+  // Compile each pass for the same framebuffer it will use on the first draw.
+  function prepare(scene, camera, robot) {
+    const previous = renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(target);
+      renderer.compile(scene, camera);
+      renderer.compile(robot, camera, scene);
+      renderer.setRenderTarget(null);
+      renderer.compile(screen, screenCamera);
+      renderer.setRenderTarget(sampleTarget);
+      triangle.material = sampleMaterial;
+      renderer.compile(screen, screenCamera);
+    } finally {
+      triangle.material = material;
+      renderer.setRenderTarget(previous);
+    }
+  }
   function render(scene, camera, box, robotBox) {
     renderer.getDrawingBufferSize(size);
     if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
@@ -295,6 +313,7 @@ export function createTakuOutline(THREE, renderer, softwareAA = false) {
     renderer.render(screen, screenCamera);
   }
   return {
+    prepare,
     render,
     readAnchors,
     anchorsReady: () => pendingRead || Promise.resolve(lastAnchors),

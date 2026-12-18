@@ -132,6 +132,8 @@ export function mountCallouts(layer, card, open) {
   const sizes = new ResizeObserver(measure);
   sizes.observe(surface);
   sizes.observe(card);
+  // A late font swap can change a caption without resizing the viewer.
+  for (const { button } of entries.values()) sizes.observe(button);
   const change = new MutationObserver(measure);
   change.observe(card, { attributes: true, attributeFilter: ['hidden'] });
   measure();
