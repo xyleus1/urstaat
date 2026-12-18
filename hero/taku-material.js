@@ -75,7 +75,7 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-export function applyTakuMaterials(THREE, robot, activePart = { value: -1 }, softwareStudio) {
+export function applyTakuMaterials(THREE, robot, activePart = { value: -1 }, softwareStudio, renderer) {
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   white.colorSpace = THREE.SRGBColorSpace;
   white.needsUpdate = true;
@@ -129,6 +129,8 @@ export function applyTakuMaterials(THREE, robot, activePart = { value: -1 }, sof
     }
   });
   for (const source of materials.keys()) source.dispose();
+  // Upload the chest print separately from the first visible draw.
+  for (const texture of textures) renderer?.initTexture(texture);
   // releaseRobot owns the shader materials.
   return () => {
     for (const texture of textures) texture.dispose();
