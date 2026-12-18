@@ -153,7 +153,7 @@ async function setSankey(enabled,{updateURL=true}={}){
   $('#supply-sankey').hidden=!state.sankey;$('#sankey-options').hidden=!state.sankey;
   $('#atlas').classList.toggle('is-sankey',state.sankey);state.view?.setGeography?.(state.sankey);
   $('#world-layers').disabled=state.sankey;$('#page-title').textContent=state.sankey?'The machinery behind the machine':'Material supply';
-  $('#network-search').placeholder=state.sankey?'Find a company, material or process':'Find a material or company';
+  updateSearchHint();
   if(updateURL)writeURL(null);updateContext();
   if(!enabled){fillSuggestions($('#network-search').value);return;}
   try{
@@ -290,9 +290,40 @@ function fillSuggestions(query){
   const matches=searchNodes(query);$('#network-suggestions').innerHTML=matches.slice(0,50).map(n=>`<option value="${e(n.label)}">${e(n.type==='location'?'Location':n.type)}</option>`).join('');
   $('#network-fallback').innerHTML=`<ul>${matches.map(n=>`<li><button type="button" data-entity="${e(n.id)}">${e(n.label)}</button></li>`).join('')}</ul>`;return matches;
 }
+function updateSearchHint(){
+  const input=$('#network-search');
+  input.labels[0].textContent=state.sankey?'Find a company, material, or process':'Find a material, company, or location';
+  const compact=input.clientWidth<242;
+  input.placeholder=state.sankey
+    ? (compact?'Search flows':'Find a company or process')
+    : (compact?'Search records':'Find a material or company');
+}
 function searchSelected(){
   const value=$('#network-search').value.trim(),matches=searchNodes(value),exact=matches.find(n=>n.label.toLocaleLowerCase()===value.toLocaleLowerCase()||n.aliasNames?.some(a=>a.toLocaleLowerCase()===value.toLocaleLowerCase()));
-  if(exact||matches.length===1){const match=exact||matches[0];selectEntity(match.searchId||match.id);}else announce(matches.length?`${matches.length} matching records. Choose a suggestion.`:'No matching records.');
+  if(exact||matches.length===1){
+    const match=exact||matches[0],id=match.searchId||match.id;
+    // A single Enter can fire both change and submit. Open the record only once.
+    if(id!==(state.selectedFlowId||state.selected))selectEntity(id);
+  }else announce(matches.length?`${matches.length} matching records. Choose a suggestion.`:'No matching records.');
+}
+function bindSearch(){
+  const input=$('#network-search');
+  new ResizeObserver(updateSearchHint).observe(input);
+  input.addEventListener('input',()=>{
+    fillSuggestions(input.value);
+    if(state.sankey)flowView?.setSearch(input.value);
+  });
+  let pending;
+  const commit=()=>{clearTimeout(pending);searchSelected();};
+  input.form.addEventListener('submit',event=>{event.preventDefault();commit();});
+  input.addEventListener('change',commit);
+  input.addEventListener('keydown',event=>{
+    // Allow the native suggestion list to finish first. WebKit can consume
+    // Enter without sending either a change or a form submission.
+    if(event.key!=='Enter'||event.isComposing||event.repeat)return;
+    clearTimeout(pending);
+    pending=setTimeout(commit,0);
+  });
 }
 async function prepareWorld() {
   const [network, atlas, assets] = await Promise.all([
@@ -337,7 +368,7 @@ async function boot(){
     if(target.hasAttribute('data-sankey-link'))return selectSankeyLink(target.dataset.sankeyLink);
     if(target.hasAttribute('data-close-entity'))return closeEntity();if(target.hasAttribute('data-family'))return selectFamily(target.dataset.family);if(target.hasAttribute('data-retry-detail'))return selectEntity(state.selected,{animate:false});selectEntity(target.dataset.entity);
   });
-  $('#network-search-form').addEventListener('submit',event=>{event.preventDefault();searchSelected();});$('#network-search').addEventListener('input',event=>{fillSuggestions(event.target.value);if(state.sankey)flowView?.setSearch(event.target.value);});$('#network-search').addEventListener('change',searchSelected);
+  bindSearch();
   $('#family-select').addEventListener('change',event=>selectFamily(event.target.value));$('#zoom-in').addEventListener('click',()=>state.sankey?flowView?.zoomIn():state.view?.zoomIn());$('#zoom-out').addEventListener('click',()=>state.sankey?flowView?.zoomOut():state.view?.zoomOut());$('#network-reset').addEventListener('click',reset);
   $('#world-layers').addEventListener('click',()=>setLayers(state.layerSeparation?0:1));
   $('#world-sankey').addEventListener('click',()=>setSankey(!state.sankey));
