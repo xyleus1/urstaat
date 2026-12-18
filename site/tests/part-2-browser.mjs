@@ -362,6 +362,46 @@ try {
   'A failed animation download keeps the selected ASCII poster visible');
   blockMotion = false;
 
+  await page.setViewport({ width: 2560, height: 1080 });
+  await page.goto(origin + '/');
+  await page.waitForSelector('#hero-motor[data-frame]');
+  for (const [width, height] of [[2560, 1080], [3440, 1440], [5120, 1440]]) {
+    await page.setViewport({ width, height });
+    const coverage = await page.evaluate(async () => {
+      const { clientWidth, scrollWidth } = document.documentElement;
+      const motor = document.querySelector('#hero-motor').getBoundingClientRect();
+      const layers = [...document.querySelectorAll('#hero-waves .swell-phase')];
+      const bounds = layers.map(layer => layer.getBoundingClientRect());
+      const running = layers.every(layer => getComputedStyle(layer).animationPlayState === 'running');
+      // A full-width box can still contain a narrow or transparent print.
+      // Compare the actual glyphs at both margins using the centered cover crop.
+      const prints = await Promise.all(layers.map(async layer => {
+        const img = new Image();
+        img.src = getComputedStyle(layer).backgroundImage.match(/url\("([^"]+)"\)/)[1];
+        await img.decode();
+        return img;
+      }));
+      const canvas = document.createElement('canvas');
+      canvas.width = 48;
+      canvas.height = Math.round(bounds[0].height * .65);
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const edges = [0, clientWidth - canvas.width].map(x => {
+        const [first, next] = prints.map(img => {
+          const scale = Math.max(clientWidth / img.width, bounds[0].height / img.height);
+          const w = img.width * scale, h = img.height * scale;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, (clientWidth - w) / 2 - x, (canvas.height - h) / 2, w, h);
+          return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        });
+        return first.some((value, i) => i % 4 === 3 && Math.abs(value - next[i]) > 8);
+      });
+      return { running, edges, full: bounds.every(r => r.left === 0 && r.right === clientWidth),
+        centered: Math.abs(motor.left + motor.width / 2 - clientWidth / 2) < 1, fits: scrollWidth === clientWidth };
+    });
+    assert.deepEqual(coverage, { running: true, edges: [true, true], full: true, centered: true, fits: true },
+      `The hero reaches both edges at ${width}px and keeps the assembly centered`);
+  }
+
   await page.setJavaScriptEnabled(false);
   await page.setViewport({ width: 320, height: 568, hasTouch: true, isMobile: true });
   const home = origin + '/urstaat/';
