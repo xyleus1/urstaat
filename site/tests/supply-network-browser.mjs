@@ -215,6 +215,12 @@ try {
     await go(`${route}?company=${PLS_ALIAS}&material=tantalum`);
     assert.equal(await page.evaluate(() => window.__supplyAtlas.state.selected), PLS);
     await production('#entity-panel', 'tantalum');
+    const recordURL = page.url();
+    await page.focus('.atlas-skip');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.activeElement.id === 'atlas');
+    assert.equal(page.url(), recordURL + '#atlas', 'Skipping to the atlas stays on this chapter and record');
+    assert.equal(await page.evaluate(() => window.__supplyAtlas.state.selected), PLS);
     const nav = await page.$$eval('.chapter-ribbon nav a', nodes => nodes.map(node => ({ text: node.textContent, url: node.href, current: node.getAttribute('aria-current') })));
     assert.deepEqual(nav, [
       { text: 'Paper', url: origin + '/research/', current: null },

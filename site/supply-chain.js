@@ -117,6 +117,13 @@ function onHover(event){
   if(event?.id)hoverTimer=setTimeout(()=>showPreview(event.id),110);
   else leaveTimer=setTimeout(()=>{if(!panelHasPointer)hidePreview();},240);
 }
+// The chapter's asset base points at /supply-chain/. Keep the keyboard skip
+// link on the current document, including the selected record and filters.
+function syncSkipLink(){
+  const target=new URL(location.href);
+  target.hash='atlas';
+  $('.atlas-skip').href=target.href;
+}
 function writeURL(node){
   const url=new URL(location.href);for(const key of ['company','material','location','family','node','link'])url.searchParams.delete(key);
   if(state.sankey)url.searchParams.set('view','sankey');else url.searchParams.delete('view');
@@ -129,6 +136,7 @@ function writeURL(node){
   else if(state.family)url.searchParams.set('family',state.family);
   if(state.family)url.searchParams.set('family',state.family);
   if(!state.year)url.searchParams.delete('year');if(url.href!==location.href)history.pushState(null,'',url);
+  syncSkipLink();
 }
 async function selectEntity(id,{animate=true,updateURL=true}={}){
   const graphNode=state.sankey&&flowNode(id);state.selectedFlowId=graphNode?.id||null;
@@ -347,6 +355,7 @@ async function prepareWorld() {
   }
 }
 async function boot(){
+  syncSkipLink();
   popup.flipBoundary=$('#record-boundary')||$('#atlas');popup.shiftBoundary=$('#record-boundary')||$('#atlas');popup.autoSizeBoundary=$('#record-boundary')||$('#atlas');
   popup.flipPadding=20;popup.shiftPadding=20;popup.autoSizePadding=20;popup.autoSize='vertical';
   paintIcons();
@@ -378,6 +387,7 @@ async function boot(){
   narrow.addEventListener('change',()=>{if(state.selected)selectEntity(state.selectedFlowId||state.selected,{animate:false,updateURL:false});else hidePreview();});window.addEventListener('resize',reposition);
   window.addEventListener('pagehide',()=>{state.view?.destroy();mapView?.destroy();flowView?.destroy();productionChart?.destroy();removeLeader();},{once:true});
   async function readURL(){
+    syncSkipLink();
     const params=new URL(location.href).searchParams,wantsSankey=params.get('view')==='sankey';
     if(wantsSankey!==state.sankey)await setSankey(wantsSankey,{updateURL:false});
     if(wantsSankey){state.includeCandidates=params.get('examples')==='1';flowView?.setCandidates(state.includeCandidates);}
