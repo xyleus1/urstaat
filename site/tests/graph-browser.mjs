@@ -96,6 +96,14 @@ try {
     }), 'A closed tooltip wrapper cannot intercept the graph');
   };
   const verifyRail = async () => {
+    for (const button of await page.$$('.graph-label')) {
+      const accessible = await page.accessibility.snapshot({ root: button });
+      const visible = await button.evaluate(el => el.innerText);
+      const normalize = text => text.trim().replace(/\s+/g, ' ');
+      assert.equal(accessible?.role, 'button');
+      assert.equal(normalize(accessible.name), normalize(visible));
+      assert.match(accessible.description, /compressed index/);
+    }
     const rail = await page.$$eval('.graph-label', nodes => nodes.map(node => {
       const rect = node.getBoundingClientRect(), value = node.querySelector('.graph-label-value').getBoundingClientRect();
       const metric = node.querySelector('.graph-label-metric'), bounds = metric.getBoundingClientRect();

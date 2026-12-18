@@ -21,7 +21,7 @@ function whenNear(element, start, margin = 200) {
 
 const graphHost = document.querySelector('#robotics-graph');
 whenNear(graphHost, () => {
-  import('./graph.js?v=inspection-1').then(({ mountGraph }) => {
+  import('./graph.js?v=endpoint-names-1').then(({ mountGraph }) => {
     // ECharts measures several intermediate layouts. Keep the reserved section
     // height until the completed chart can take over in one layout change.
     graphHost.style.minHeight = `${graphHost.offsetHeight}px`;
