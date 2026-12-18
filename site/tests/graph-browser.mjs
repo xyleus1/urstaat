@@ -179,6 +179,10 @@ try {
     assert.equal(await page.$$eval('a[href]', nodes => nodes.filter(node => /\.json(?:[?#]|$)/i.test(node.getAttribute('href'))).length), 0, 'Sources do not expose raw JSON links');
     assert.equal(await page.$$eval('.source-article code', nodes => nodes.length), 0);
     assert.equal(await page.$eval('#trajectories', node => node.textContent), 'Graph sources');
+    assert.ok(await page.$$eval('.footage-sources .source-detail a', links => {
+      const target = matchMedia('(any-pointer: coarse)').matches ? 44 : 24;
+      return links.length > 0 && links.every(a => a.offsetHeight >= target);
+    }), 'Footage references have a usable hit area');
     assert.match(text, /Historical trajectories combine published observations with interpolation and backward extensions\./);
     const contributors = await page.$eval('section[aria-labelledby="contributors"]', node => node.innerText);
     assert.match(contributors, /Written by Nima Kamali and Ava Poole, with contributions from Mert Turna\./);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer';
 import { startPreviewServer } from './preview-server.mjs';
 import { parts, edges } from '../../research/part-2/supply-data.js';
+import { studyCatalog } from '../../research/part-2/robot-parts.js';
 
 const preview = await startPreviewServer();
 const live = process.argv.find((arg) => /^https?:/.test(arg));
@@ -38,6 +39,17 @@ try {
     });
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     const url = live || preview.origin + (noWebGL ? '/urstaat/' : '/') + 'research/part-2/';
+    const checkSources = async selector => {
+      const links = await page.$$eval(selector, nodes => nodes.map(link => {
+        const rect = link.getBoundingClientRect();
+        return { text: link.textContent, width: rect.width, height: rect.height };
+      }));
+      assert.ok(links.length, 'Source links present in ' + selector);
+      for (const link of links) {
+        assert.ok(link.height >= (width < 500 ? 44 : 24), link.text + ' needs a larger target');
+        assert.ok(link.width >= 24 && link.width <= width, 'Readable source width for ' + link.text);
+      }
+    };
     console.log('Checking ' + width + 'px at ' + url);
     await page.goto(url + '#right-elbow', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.taku-stage[data-mode="live"]', { timeout: 60000 });
@@ -70,6 +82,7 @@ try {
       await first.click();
       assert.ok(await page.$eval('#step-detail .identity-name', (e) => e.textContent.trim()));
       assert.ok(await page.$eval('#step-detail .supply-sources a', (a) => a.href.startsWith('https://')));
+      await checkSources('#step-detail .supply-sources a');
       await page.click('#step-detail .connection-link');
       await page.waitForSelector('.edge-ends .connection-link');
       assert.equal(await page.$$('.edge-ends button').then((a) => a.length), 2);
@@ -180,6 +193,12 @@ try {
       );
       assert.equal(await page.$('.cutaway-explode, .cutaway-slider, .cutaway-reset'), null);
       assert.match(await page.$eval('.cutaway-poster', (el) => el.src), new RegExp(study + '\\.webp$'));
+      await activateInView('.study-sources summary');
+      await page.waitForSelector('.study-sources[open] p', { visible: true });
+      const sourceCount = studyCatalog[study].links.length;
+      assert.equal(await page.$$eval('.study-sources a', nodes => nodes.length), sourceCount);
+      if (sourceCount) await checkSources('.study-sources a');
+      await activateInView('.study-sources summary');
       await controls[piece].focus();
       await page.keyboard.press('Enter');
       assert.equal(await controls[piece].evaluate((el) => el.getAttribute('aria-pressed')), 'true');
