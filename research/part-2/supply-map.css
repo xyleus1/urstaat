@@ -201,6 +201,10 @@
   gap: 5px 16px;
 }
 .supply-sources a {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  overflow-wrap: anywhere;
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -209,6 +213,10 @@
 }
 .supply-sources a:hover {
   color: white;
+}
+@media (any-pointer: coarse) {
+  .supply-sources { row-gap: 0; }
+  .supply-sources a { min-height: 44px; }
 }
 .connection-list,
 .edge-ends {
