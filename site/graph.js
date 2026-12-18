@@ -342,7 +342,6 @@ export function mountGraph(element) {
       const endpoint = endpointPositions.find(item => item.id === series.id), labelX = x(2040) + 46;
       labels[index].style.left = `${labelX}px`; labels[index].style.top = `${endpoint.labelY}px`;
       labels[index].style.width = `${Math.max(0, layout.width - labelX)}px`;
-      labels[index].setAttribute('aria-label', `Highlight ${series.name}. ${series.definition}. 2040 projected compressed index about ${formatIndex(endpoints[index]?.value)}. 2025 = 100.`);
       elements.push({ id: `leader-${series.id}`, type: 'polyline', silent: true, ignore: layout.compact, z: 2, shape: { points: [[x(2040), endpoint.y], [x(2040) + 14, endpoint.y], [labelX - 14, endpoint.labelY + 8], [labelX - 5, endpoint.labelY + 8]] }, style: { stroke: series.color, lineWidth: .8, fill: null, opacity: active ? .85 : .13 } });
     });
     chart.setOption({ graphic: { elements } });
@@ -626,7 +625,11 @@ export function mountGraph(element) {
   };
   listen(plot, 'wheel', wheel, { passive: false }); listen(slider, 'wheel', wheel, { passive: false });
   buttons.forEach(button => listen(button, 'click', () => selectView(button.dataset.graphView)));
-  labels.forEach(label => listen(label, 'click', () => selectView(`series:${label.dataset.graphSeries}`)));
+  labels.forEach(label => {
+    // Keep the visible text as the button name for voice and screen-reader users.
+    label.setAttribute('aria-description', 'Highlight this trajectory. The compressed index is approximate.');
+    listen(label, 'click', () => selectView(`series:${label.dataset.graphSeries}`));
+  });
   listen(window, 'keydown', event => {
     if (event.key !== 'Escape' || (!previewState && !opened)) return;
     event.preventDefault();
