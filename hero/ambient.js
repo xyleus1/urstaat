@@ -20,6 +20,10 @@ export function mountAmbient(field, region) {
   }
   function onPointer(event) {
     if (!playing || event.pointerType === 'touch') return;
+    if (!wake) {
+      wake = add('swell-wake');
+      surface = add('swell-refraction', wake);
+    }
     clientX = event.clientX;
     clientY = event.clientY;
     if (!frame) frame = requestAnimationFrame(updatePointer);
@@ -34,12 +38,6 @@ export function mountAmbient(field, region) {
     setPlaying(next) {
       if (!field || playing === next) return;
       playing = next;
-      if (!wake) {
-        add('swell-phase');
-        add('swell-phase swell-next');
-        wake = add('swell-wake');
-        surface = add('swell-refraction', wake);
-      }
       field.dataset.swell = playing ? 'playing' : 'paused';
       if (playing) {
         region?.addEventListener('pointermove', onPointer, { passive: true });
@@ -52,7 +50,8 @@ export function mountAmbient(field, region) {
     },
     dispose() {
       this.setPlaying(false);
-      if (wake) { field.replaceChildren(); delete field.dataset.swell; wake = surface = null; }
+      wake?.remove();
+      wake = surface = null;
     },
   };
 }

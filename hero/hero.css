@@ -144,6 +144,7 @@
   height: auto;
   padding: 20px 0 16px;
 }
+.hero-study .hero-intro { width: 100%; }
 .has-epigraph .hero-title { position: static; order: 1; }
 .hero-study.has-epigraph .hero-information {
   position: static;
@@ -198,8 +199,12 @@
   margin-top: 10px;
 }
 .hero-study.has-epigraph .hero-motor { top: 0; height: 100%; }
-.hero-study.has-epigraph .hero-waves {
-  mask-image: linear-gradient(to bottom, transparent, black 20%, black 85%, transparent);
+.hero-study.has-epigraph .hero-waves { mask-image: none; }
+.hero-study.has-epigraph .hero-waves::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, var(--paper), transparent 20%, transparent 85%, var(--paper));
 }
 @media (max-width: 760px) {
   .hero.hero-study.has-epigraph { padding: 18px 0 8px; }
@@ -222,6 +227,18 @@
   container-type: size;
   --swell-a: url("./exports/swell-wide-0.webp");
   --swell-b: url("./exports/swell-wide-1.webp");
+}
+@media (min-width: 1850px) {
+  .hero-waves[data-swell] {
+    --swell-a: url("./exports/swell-panorama-0.webp");
+    --swell-b: url("./exports/swell-panorama-1.webp");
+  }
+}
+@media (min-width: 3200px) {
+  .hero-waves[data-swell] {
+    --swell-a: url("./exports/swell-ultrawide-0.webp");
+    --swell-b: url("./exports/swell-ultrawide-1.webp");
+  }
 }
 @media (max-width: 759px) {
   .hero-waves[data-swell] {

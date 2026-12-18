@@ -40,7 +40,10 @@ try {
     window.capturePhase = 0;
   });
 
-  for (const [layout, width, height] of [['wide', 1680, 480], ['small', 730, 340]]) {
+  for (const [layout, width, height] of [
+    ['wide', 1680, 480], ['small', 730, 340],
+    ['panorama', 2880, 480], ['ultrawide', 5120, 480],
+  ]) {
     if (process.argv[2] && process.argv[2] !== layout) continue;
     console.log(`Rendering ${layout}`);
     await page.setViewport({ width, height, deviceScaleFactor: 1 });

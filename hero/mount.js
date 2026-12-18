@@ -1,4 +1,4 @@
-import { mountAmbient } from './ambient.js';
+import { mountAmbient } from './ambient.js?v=full-width-1';
 
 const stage = document.getElementById('hero-motor');
 if (stage) {
