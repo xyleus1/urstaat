@@ -53,6 +53,11 @@ try {
     assert.deepEqual(world.assetErrors,[]);assert.ok(world.drawCalls<35,'Specimens and paths use batched GPU draws');
   };
   const selected = id => page.waitForFunction(id => window.__supplyAtlas.state.selected === id, { timeout: 10000 }, id);
+  const checkTools = async () => {
+    for (const name of ['Separate layers', 'Sankey view', 'Zoom out', 'Zoom in', 'Reset material world']) {
+      assert.ok(await page.$(`::-p-aria(${name}[role="button"])`), 'Missing accessible button: ' + name);
+    }
+  };
   const closed = () => page.waitForFunction(() => !window.__supplyAtlas.state.selected && !document.querySelector('#entity-popup').active && !document.querySelector('#entity-drawer').open);
   const search = async text => {
     await page.click('#network-search');
@@ -149,6 +154,8 @@ try {
   await openRecord.click();
   await selected('copper');
   await production('#entity-panel', 'copper');
+  await checkTools();
+  assert.ok(await page.$('::-p-aria(Close details[role="button"])'));
   await page.screenshot({captureBeyondViewport:false, path: screenshots + '/production-copper-1440.png' });
   await page.click('#world-layers');
   await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===1);
@@ -225,6 +232,8 @@ try {
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   await go('/supply-chain/');
   await page.screenshot({captureBeyondViewport:false, path: screenshots + '/overview-390.png' });
+  await checkTools();
+  assert.ok(await page.$('::-p-aria(Material family[role="combobox"])'));
   assert.ok(await page.$eval('#family-select', element => element.getBoundingClientRect().width > 0));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await search('Korea Zinc'); await selected(KOREA);

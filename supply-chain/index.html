@@ -21,8 +21,8 @@
   <link rel="preload" href="./assets/world-poster.webp" as="image" media="(min-width: 680px)" fetchpriority="high">
   <link rel="preload" href="./assets/world-poster-mobile.webp" as="image" media="(max-width: 679px)" fetchpriority="high">
   <link rel="stylesheet" href="../site/chapters.css?v=chapters-1">
-  <link rel="stylesheet" href="./assets/network-MQKU2YQT.css">
-  <script type="module" src="./assets/network-ATN5UKOW.js"></script>
+  <link rel="stylesheet" href="./assets/network-MSZVMAME.css">
+  <script type="module" src="./assets/network-I3MOUIAZ.js"></script>
   <script type="module" src="../site/mobile-link-arrows.js?v=1"></script>
 </head>
 <body class="supply-chain" id="top">
@@ -240,13 +240,13 @@
         <datalist id="network-suggestions"></datalist>
       </form>
       <div id="family-controls" class="family-controls" role="group" aria-label="Material family">
-        <wa-button appearance="plain" data-family="" aria-pressed="true">All</wa-button>
-        <wa-button appearance="plain" data-family="motor-drive" aria-pressed="false">Motor / drive</wa-button>
-        <wa-button appearance="plain" data-family="energy-storage" aria-pressed="false">Energy storage</wa-button>
-        <wa-button appearance="plain" data-family="electronics" aria-pressed="false">Electronics</wa-button>
-        <wa-button appearance="plain" data-family="body-frame" aria-pressed="false">Body / frame</wa-button>
+        <button type="button" data-family="" aria-pressed="true">All</button>
+        <button type="button" data-family="motor-drive" aria-pressed="false">Motor / drive</button>
+        <button type="button" data-family="energy-storage" aria-pressed="false">Energy storage</button>
+        <button type="button" data-family="electronics" aria-pressed="false">Electronics</button>
+        <button type="button" data-family="body-frame" aria-pressed="false">Body / frame</button>
       </div>
-      <wa-select id="family-select" class="family-select" value="" aria-label="Material family" appearance="outlined" size="m">
+      <wa-select id="family-select" class="family-select" value="" label="Material family" appearance="outlined" size="m">
         <wa-option value="">All materials</wa-option>
         <wa-option value="motor-drive">Motor / drive</wa-option>
         <wa-option value="energy-storage">Energy storage</wa-option>
@@ -254,17 +254,17 @@
         <wa-option value="body-frame">Body / frame</wa-option>
       </wa-select>
       <div class="network-tools" role="group" aria-label="World view">
-        <wa-button id="world-layers" class="world-view-button" appearance="plain" aria-label="Separate layers" aria-controls="network-canvas" aria-pressed="false">
+        <button type="button" id="world-layers" class="world-view-button" aria-label="Separate layers" aria-controls="network-canvas" aria-pressed="false">
           <span data-icon="layers" aria-hidden="true"></span><span>Layers</span>
-        </wa-button>
-        <wa-button id="world-sankey" class="world-view-button" appearance="plain" aria-label="Sankey view" aria-controls="supply-sankey" aria-pressed="false">
+        </button>
+        <button type="button" id="world-sankey" class="world-view-button" aria-label="Sankey view" aria-controls="supply-sankey" aria-pressed="false">
           <span data-icon="flow" aria-hidden="true"></span><span class="view-button-label">Sankey</span>
-        </wa-button>
+        </button>
         <div class="network-camera" role="group" aria-label="World camera">
-          <wa-button id="zoom-out" appearance="plain" aria-label="Zoom out"><span data-icon="minus" aria-hidden="true"></span></wa-button>
-          <wa-button id="zoom-in" appearance="plain" aria-label="Zoom in"><span data-icon="plus" aria-hidden="true"></span></wa-button>
+          <button type="button" id="zoom-out" aria-label="Zoom out"><span data-icon="minus" aria-hidden="true"></span></button>
+          <button type="button" id="zoom-in" aria-label="Zoom in"><span data-icon="plus" aria-hidden="true"></span></button>
         </div>
-        <wa-button id="network-reset" class="world-reset" appearance="plain" aria-label="Reset material world"><span data-icon="scan" aria-hidden="true"></span></wa-button>
+        <button type="button" id="network-reset" class="world-reset" aria-label="Reset material world"><span data-icon="scan" aria-hidden="true"></span></button>
       </div>
     </div>
     <div id="network-status" class="sr-only" role="status" aria-live="polite"></div>
