@@ -91,6 +91,15 @@ body.supply-chain { margin: 0; overflow: hidden; overscroll-behavior: none; back
 #record-boundary { position: absolute; inset: 20px 20px calc(var(--world-dock-height) + 20px); pointer-events: none; }
 .world-intro { position: absolute; z-index: 5; top: 24px; left: var(--world-gutter); right: var(--world-gutter); width: fit-content; max-width: calc(100% - var(--world-gutter) * 2); pointer-events: none; }
 .world-intro h1 { color: var(--bright); font: 500 22px/1.3 var(--site-font); letter-spacing: -.025em; }
+/* Specimens can pass under the title as the camera moves, especially on short phones. */
+.network-atlas:not(.is-sankey) .world-intro::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -7px -9px;
+  background: rgb(8 10 11 / 92%);
+  filter: blur(6px);
+}
 .world-context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; max-width: 580px; margin-top: 8px; color: var(--muted); font: 400 13px/1.5 var(--site-font); }
 .world-context:empty { display: none; }
 .world-context :is(a, button) { pointer-events: auto; }

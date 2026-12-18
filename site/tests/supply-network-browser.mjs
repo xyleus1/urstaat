@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
+import sharp from 'sharp';
 import { startPreviewServer } from './preview-server.mjs';
 import { getProductionChart } from '../supply-production-chart.mjs';
 
@@ -233,6 +234,24 @@ try {
   assert.equal(await page.$eval('#entity-panel h2', element => element.textContent), 'Korea Zinc');
   assert.ok(await page.$eval('#entity-panel .entity-locations', element => !element.textContent.includes('Mountain Pass')));
   await production('#entity-panel', 'indium', '2024');
+
+  // The default camera puts a bright aluminum specimen behind the title on a short phone.
+  await page.setViewport({ width: 320, height: 568, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  await go('/research/part-3/');
+  const headingBox = await page.$('#page-title');
+  const foreground = await headingBox.evaluate(el => {
+    const rgb = getComputedStyle(el).color.match(/\d+/g).slice(0, 3).map(Number);
+    el.style.color = 'transparent';
+    return rgb;
+  });
+  const pixels = await sharp(await headingBox.screenshot({ captureBeyondViewport: false })).removeAlpha().raw().toBuffer();
+  const linear = value => value < 11 ? value / 3294.6 : ((value / 255 + 0.055) / 1.055) ** 2.4;
+  const luminance = (r, g, b) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  let brightest = 0;
+  for (let i = 0; i < pixels.length; i += 3)
+    brightest = Math.max(brightest, luminance(pixels[i], pixels[i + 1], pixels[i + 2]));
+  const contrast = (luminance(...foreground) + 0.05) / (brightest + 0.05);
+  assert.ok(contrast >= 4.5, 'Title contrast over the specimen is ' + contrast.toFixed(2));
 
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   await go('/supply-chain/');
