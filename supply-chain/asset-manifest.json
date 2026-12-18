@@ -1,6 +1,6 @@
 {
   "script": "./assets/network-77VIY5KO.js",
-  "style": "./assets/network-MSZVMAME.css",
+  "style": "./assets/network-LDNMRWFJ.css",
   "network": "./data/network.json",
   "world": "./data/world.json",
   "data": "./data/atlas.json",
@@ -17,10 +17,10 @@
   "networkBytes": 140663,
   "networkGzipBytes": 20419,
   "initialJavaScriptAndNetworkGzipBytes": 263314,
-  "styleBytes": 77097,
-  "styleGzipBytes": 12415,
+  "styleBytes": 77242,
+  "styleGzipBytes": 12461,
   "totalJavaScriptBytes": 1479261,
-  "totalStyleBytes": 80513,
+  "totalStyleBytes": 80658,
   "dependencies": [
     "@awesome.me/webawesome",
     "@floating-ui/core",
@@ -81,9 +81,9 @@
       "initial": true
     },
     {
-      "path": "./assets/network-MSZVMAME.css",
-      "bytes": 77097,
-      "gzipBytes": 12415,
+      "path": "./assets/network-LDNMRWFJ.css",
+      "bytes": 77242,
+      "gzipBytes": 12461,
       "initial": true
     },
     {
