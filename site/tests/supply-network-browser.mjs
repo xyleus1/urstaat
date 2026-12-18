@@ -175,8 +175,13 @@ try {
   await page.waitForSelector('#supply-sankey[data-sankey-ready="true"] svg', {visible:true,timeout:20000});
   assert.ok(await page.$eval('#supply-sankey svg', svg => svg.querySelectorAll('[data-sankey-node]').length>100));
   await page.screenshot({captureBeyondViewport:false,path:screenshots+'/sankey-1440.png'});
+  assert.match(await page.$eval('#network-search', el => el.labels[0].textContent), /process/);
   await page.click('#world-sankey');
+  assert.match(await page.$eval('#network-search', el => el.labels[0].textContent), /location/);
   await search('MP Materials');await selected(MP);
+  const heading = await page.$('#entity-panel h2');
+  await page.$eval('#network-search-form', form => form.requestSubmit());
+  assert.ok(await heading.evaluate(el => el.isConnected), 'A duplicate submit should preserve the open record');
   assert.ok(await page.$eval('#entity-panel .entity-locations', element => element.textContent.includes('Mountain Pass')));
   await page.screenshot({captureBeyondViewport:false, path: screenshots + '/company-1440.png' });
   await page.keyboard.press('Escape'); await closed();
