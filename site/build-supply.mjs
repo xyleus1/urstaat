@@ -164,7 +164,9 @@ export async function buildSupply() {
   // Both established routes use the same immutable bundles and data revision.
   const chapterDirectory = resolve(publication, '../research/part-3');
   await mkdir(chapterDirectory, { recursive: true });
-  const chapterPage = page.replace('<head>', '<head>\n  <base href="../../supply-chain/">');
+  const chapterPage = page
+    .replace('<head>', '<head>\n  <base href="../../supply-chain/">')
+    .replace('href="#atlas"', 'href="../research/part-3/#atlas"');
   await Promise.all([
     ...result.outputFiles.map(async file => {
       await mkdir(dirname(file.path), { recursive: true });

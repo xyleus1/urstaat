@@ -1,5 +1,5 @@
 {
-  "script": "./assets/network-77VIY5KO.js",
+  "script": "./assets/network-5XYE6WWW.js",
   "style": "./assets/network-LDNMRWFJ.css",
   "network": "./data/network.json",
   "world": "./data/world.json",
@@ -11,15 +11,15 @@
   "leaderLine": "./assets/leader-line-1.0.8.min.js",
   "dataVersion": "38d7ea0a4617",
   "mapWorker": "./assets/maplibre-gl-worker-6.20.0.js",
-  "scriptBytes": 936924,
-  "initialJavaScriptBytes": 937173,
-  "initialJavaScriptGzipBytes": 242895,
+  "scriptBytes": 937027,
+  "initialJavaScriptBytes": 937276,
+  "initialJavaScriptGzipBytes": 242924,
   "networkBytes": 140663,
   "networkGzipBytes": 20419,
-  "initialJavaScriptAndNetworkGzipBytes": 263314,
+  "initialJavaScriptAndNetworkGzipBytes": 263343,
   "styleBytes": 77242,
   "styleGzipBytes": 12461,
-  "totalJavaScriptBytes": 1479261,
+  "totalJavaScriptBytes": 1479364,
   "totalStyleBytes": 80658,
   "dependencies": [
     "@awesome.me/webawesome",
@@ -57,9 +57,9 @@
   ],
   "files": [
     {
-      "path": "./assets/network-77VIY5KO.js",
-      "bytes": 936924,
-      "gzipBytes": 242701,
+      "path": "./assets/network-5XYE6WWW.js",
+      "bytes": 937027,
+      "gzipBytes": 242730,
       "initial": true
     },
     {
