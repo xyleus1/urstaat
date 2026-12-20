@@ -54,7 +54,7 @@ try {
         const filename = new URL(selected?.srcset || stage.querySelector('img').src, location.href).pathname.split('/').pop();
         if (filename !== name + '.png') throw new Error('Wrong responsive picture: ' + filename);
         const { mountAsciiScene } = await import('./site/entrance-actuator.js');
-        window.captureScene = mountAsciiScene(stage);
+        window.captureScene = mountAsciiScene(stage, { allowSoftware: field === 'lineage' });
         return window.captureScene.snapshot(0);
       }, { field, name });
       const png = Buffer.from(frame.split(',')[1], 'base64');
