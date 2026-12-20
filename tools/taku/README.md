@@ -48,7 +48,9 @@ npm --prefix site run render:taku-stills
 
 The detailed exterior keeps Dyna’s elbow cap and smooths its rim from the source normals. Recessed fasteners, the elbow retainer and the wrist sleeve and seals illustrate the mating interfaces. The on-demand [exploded studies](cutaway-notes.md) have separate meshes, source notes and assembly controls. Regenerating the stills also captures the visible selection masks for clicking a part in the fallback renders.
 
-The supply atlas stores each site, operation and evidence link in `research/part-2/supply-data.js`. A part selects its relevant edges and opening site. The world map and manufacturing sequence use those same directed edges. Solid lines represent published relationships, including product-level evidence where a factory is unknown. Individual line records distinguish a documented process from a representative connection.
+The five callouts open the enclosure, optics, shoulder, wrist and DynaClaw studies. The shoulder shows the actuator design shared with the elbow. Selecting an elbow cap directly or following an existing elbow link still opens its evidence.
+
+The supply atlas stores each site, operation and evidence link in `research/part-2/supply-data.js`. The world map and manufacturing sequence use the same directed edges. The map names each locality once. Select a pin for the full facility record or a route for the evidence behind it. In the sequence, each step links to its destinations by name. Solid arrows represent published relationships and dashed arrows connect compatible processes.
 
 To rebuild the local map renderer, run `npm --prefix site run build:taku-globe`. The bundled [Natural Earth land polygons](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_110m_land.geojson) are public-domain, 1:110m geometry rounded to hundredths of a degree.
 

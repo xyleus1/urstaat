@@ -7,9 +7,11 @@ import { toCreasedNormals } from '../../hero/node_modules/three/examples/jsm/uti
 import { NodeIO } from '../../hero/node_modules/@gltf-transform/core/dist/index.js';
 import { ALL_EXTENSIONS } from '../../hero/node_modules/@gltf-transform/extensions/dist/index.js';
 import { MeshoptDecoder, MeshoptSimplifier } from '../../hero/node_modules/meshoptimizer/index.js';
+import { buildGripper } from './gripper-model.mjs';
 
 const out = new URL('../../research/part-2/cutaways/', import.meta.url);
 const tau = 2 * Math.PI;
+const precision = 160;
 // Color/finish slots are kept in sync with the cutaway renderer.
 const shell = 0,
   alloy = 1,
@@ -23,7 +25,8 @@ const shell = 0,
   lensGlass = 9,
   solderMask = 10,
   silicon = 11,
-  smokedWindow = 12;
+  smokedWindow = 12,
+  contactPad = 13;
 const batches = new Map();
 function add(group, material, geo) {
   const id = group + '/' + material;
@@ -44,7 +47,7 @@ function add(group, material, geo) {
       const ox = z < 0 ? (1 - Math.abs(y)) * (Math.sign(x) || 1) : x;
       const oy = z < 0 ? (1 - Math.abs(x)) * (Math.sign(y) || 1) : y;
       const v = [positions.getX(i), positions.getY(i), positions.getZ(i)].map((value) =>
-        Math.round(value * 160),
+        Math.round(value * precision),
       );
       v.push(Math.round(ox * 127), Math.round(oy * 127));
       const key = v.join(',');
@@ -708,6 +711,13 @@ const recipes = {
     await save('panel');
   },
   optics,
+  gripper: async () => {
+    await buildGripper(
+      { add, lathe, circ, roundPath, extrusion, tube, precision },
+      { shell, alloy, machined, black, copper, steel, gasket, brass, contactPad },
+    );
+    await save('gripper');
+  },
 };
 const requested = process.argv[2];
 if (requested && !Object.hasOwn(recipes, requested)) throw Error('Unknown study ' + requested);

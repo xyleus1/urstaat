@@ -5,7 +5,11 @@ import { startPreviewServer } from './preview-server.mjs';
 const { server, origin } = await startPreviewServer();
 let browser;
 try {
-  browser = await puppeteer.launch({ headless: true });
+  browser = await puppeteer.launch({
+    headless: true,
+    // Headless Linux can report no pointer even when Puppeteer moves a mouse.
+    args: ['--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2'],
+  });
   const page = await browser.newPage();
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.setRequestInterception(true);
@@ -238,18 +242,12 @@ try {
     await checkRibbon(home, 'Paper');
     assert.ok(await page.evaluate(urls => urls.every(url => document.getElementById(new URL(url).hash.slice(1))), videos));
     await checkReadingAnchor('#generalization');
-    assert.ok(await page.$eval('.chapter-turn', link => {
-      const row = link.getBoundingClientRect();
-      return row.height > 0 && row.top >= document.querySelector('.essay-body').getBoundingClientRect().bottom - 1
-        && row.bottom <= document.querySelector('.essay-end').getBoundingClientRect().top + 1;
-    }), 'The chapter link follows the essay and precedes its utility footer');
-    assert.equal(await label('.chapter-turn .chapter-action'), 'Read Part 2 →');
-    assert.equal(await label('.chapter-turn .chapter-title'), 'Run before you walk — Part 2');
+    assert.equal(await page.$('.chapter-turn'), null, 'The paper has no duplicate teardown link at the bottom');
     await follow('.essay-end a[href$="sources/"]', home + 'sources/');
     await checkRibbon(home);
     await checkReadingAnchor('#footage');
     await follow('.chapter-ribbon nav a[href$="research/"]', part1);
-    await follow('.chapter-turn', part2);
+    await follow('.chapter-ribbon nav a[href$="part-2/"]', part2);
   }
 
   await page.goto(origin + '/');
@@ -365,6 +363,21 @@ try {
   await page.setViewport({ width: 2560, height: 1080 });
   await page.goto(origin + '/');
   await page.waitForSelector('#hero-motor[data-frame]');
+  assert.ok(await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches));
+  const heroTransforms = () => page.evaluate(async () => {
+    await new Promise(requestAnimationFrame);
+    return [...document.querySelectorAll('#hero-motor, #hero-waves > *')].map(node => getComputedStyle(node).transform);
+  });
+  const initial = await heroTransforms();
+  const motor = await page.$eval('#hero-motor', node => node.getBoundingClientRect().toJSON());
+  await page.mouse.move(motor.left + motor.width * .25, motor.top + motor.height * .4, { steps: 5 });
+  assert.deepEqual(await heroTransforms(), initial, 'Hover keeps the actuator and background fixed during playback');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('#hero-startup').paused);
+  await page.mouse.move(motor.left + motor.width * .75, motor.top + motor.height * .6, { steps: 5 });
+  assert.deepEqual(await heroTransforms(), initial, 'Hover keeps the paused artwork fixed');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('#hero-waves').dataset.swell === 'playing');
   for (const [width, height] of [[2560, 1080], [3440, 1440], [5120, 1440]]) {
     await page.setViewport({ width, height });
     const coverage = await page.evaluate(async () => {

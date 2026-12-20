@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer';
 import { startPreviewServer } from './preview-server.mjs';
-import { parts, edges } from '../../research/part-2/supply-data.js';
+import { parts, edges, nodes } from '../../research/part-2/supply-data.js';
 import { studyCatalog } from '../../research/part-2/robot-parts.js';
 
 const preview = await startPreviewServer();
@@ -54,17 +54,20 @@ try {
     await page.goto(url + '#right-elbow', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.taku-stage[data-mode="live"]', { timeout: 60000 });
     await page.waitForSelector('#supply-map[data-part="elbow"] .index-step');
-    assert.equal(await page.$$eval('[data-atlas-part]', (links) => links.length), 9);
+    const tabs = await page.$$eval('[data-atlas-part]', (links) => links.map((el) => el.dataset.atlasPart));
+    assert.deepEqual(tabs, Object.keys(parts).filter((id) => id !== 'elbow'));
+    await page.waitForSelector('[data-site="cap"][aria-current="true"]');
     assert.equal(await page.$eval('#part-study', (el) => el.hidden), true);
     assert.equal(await page.$('.cutaway-slider, #cutaway-dialog'), null);
     assert.ok(!requests.some((u) => /cutaways\/[^/]+\.bin\.gz/.test(u)), 'Geometry loads on opening a study');
     assert.equal(await page.evaluate(() => scrollY), 0);
     const camera = await page.$eval('.taku-stage', (stage) => stage.dataset.view);
-    for (const [id, p] of Object.entries(parts)) {
+    // Legacy elbow links still expose all cap evidence without a second actuator tab.
+    for (const id of ['elbow', ...tabs]) {
+      const p = parts[id];
       console.log('  ' + id + ' · ' + p.edgeIds.length + ' connections');
-      await activateInView('[data-atlas-part="' + id + '"]');
+      if (id !== 'elbow') await activateInView('[data-atlas-part="' + id + '"]');
       await page.waitForSelector('#supply-map[data-part="' + id + '"]');
-      const first = await page.$('.index-step');
       assert.ok(
         await page.$$eval('.index-step', (steps) =>
           steps.every(
@@ -79,21 +82,50 @@ try {
         ),
         'Each stage shows a company and site flag on paper with a sans-serif category',
       );
-      await first.click();
+      await activateInView('.index-step');
       assert.ok(await page.$eval('#step-detail .identity-name', (e) => e.textContent.trim()));
+      assert.ok(await page.$$eval('#step-detail .identity-name, #step-detail .step-location', (items) =>
+        items.every(el => getComputedStyle(el).fontFamily === getComputedStyle(document.body).fontFamily),
+      ), 'Company and location use the page typeface');
       assert.ok(await page.$eval('#step-detail .supply-sources a', (a) => a.href.startsWith('https://')));
       await checkSources('#step-detail .supply-sources a');
-      await page.click('#step-detail .connection-link');
+      await activateInView('#step-detail .connection-link');
       await page.waitForSelector('.edge-ends .connection-link');
       assert.equal(await page.$$('.edge-ends button').then((a) => a.length), 2);
       await frame(page);
-      assert.equal(
-        await page.$$eval('[data-wire]', (a) => a.length),
-        p.edgeIds.length,
-        'Every route is also drawn in the sequence',
+      const routes = await page.$$eval('button[data-wire]', (buttons) => buttons.map((b) => ({
+        key: b.dataset.wire,
+        label: b.textContent.trim(),
+        name: b.getAttribute('aria-label'),
+        selected: b.classList.contains('is-selected'),
+      })));
+      assert.deepEqual(routes.map(r => r.key).sort(), [...p.edgeIds].sort(), 'Every route remains accessible');
+      for (const route of routes) {
+        const edge = edges[route.key];
+        assert.equal(route.label, nodes[edge.to].label);
+        assert.ok(route.name.includes(nodes[edge.from].label) && route.name.includes(route.label));
+      }
+      const { key } = routes.find(route => !route.selected);
+      await activateInView('[data-wire="' + key + '"]');
+      assert.equal(await page.$eval('#step-detail h3', el => el.textContent), edges[key].label);
+      assert.deepEqual(
+        await page.$$eval('#step-detail .supply-sources a', links => links.map(a => a.getAttribute('href'))),
+        [...new Set(edges[key].sources.map(source => source.url))],
+        'The named route opens its own evidence',
       );
       const ids = new Set(p.edgeIds.flatMap((k) => [edges[k].from, edges[k].to]));
       assert.equal(await page.$$('.index-step').then((x) => x.length), ids.size);
+      if (id === 'shoulder') {
+        // The longest sequence must be reachable without dragging a diagram.
+        await page.$eval('.sequence-window', el => { el.scrollLeft = 0; });
+        await frame(page);
+        await activateInView('[data-sequence-scroll="1"]');
+        await frame(page);
+        assert.ok(await page.$eval('.sequence-window', el => el.scrollLeft > 0));
+        await activateInView('[data-sequence-scroll="-1"]');
+        await frame(page);
+        assert.ok(await page.$eval('.sequence-window', el => el.scrollLeft < 2));
+      }
     }
     await page.click('[data-projection="flat"]');
     await frame(page);
@@ -172,7 +204,7 @@ try {
       ['overview', 'panel', 3, 'al-sheet'],
       ['face', 'optics', 1, 'imager'],
       ['shoulder', 'actuator', 2, 'magnet'],
-      ['elbow', 'actuator', 1, 'wire'],
+      ['claw', 'gripper', 5, 'pad'],
       ['wrist', 'wrist', 2, 'rollers'],
     ]) {
       await page.evaluate((part) => {
@@ -186,13 +218,14 @@ try {
       await page.waitForSelector('#part-study:not([hidden]) [data-cutaway-mode="live"]');
       assert.equal(await page.$eval('#supply-map', (el) => el.dataset.part), 'base');
       const controls = await page.$$('.study-piece');
-      assert.equal(controls.length, study === 'panel' ? 5 : 6);
+      assert.equal(controls.length, studyCatalog[study].parts.length);
       assert.equal(
         await page.$$eval('.study-piece', (items) => items.every((el) => el.offsetWidth && el.offsetHeight)),
         true,
       );
       assert.equal(await page.$('.cutaway-explode, .cutaway-slider, .cutaway-reset'), null);
-      assert.match(await page.$eval('.cutaway-poster', (el) => el.src), new RegExp(study + '\\.webp$'));
+      const poster = await page.$eval('.cutaway-poster', (el) => new URL(el.src).pathname);
+      assert.ok(poster.endsWith('/cutaways/' + study + '.webp'), poster);
       await activateInView('.study-sources summary');
       await page.waitForSelector('.study-sources[open] p', { visible: true });
       const sourceCount = studyCatalog[study].links.length;
@@ -226,7 +259,7 @@ try {
         'Trace preserves the complete network',
       );
     }
-    for (const id of ['side', 'claw', 'waist', 'base']) {
+    for (const id of ['side', 'waist', 'base']) {
       await activateInView('[data-atlas-part="' + id + '"]');
       await page.waitForSelector('#supply-map[data-part="' + id + '"]');
       await page.focus('#taku-canvas');
@@ -241,7 +274,7 @@ try {
     await page.close();
     await browser.close();
     browser = null;
-    console.log(width + 'px passed nine supply maps, full process diagrams and four exploded assemblies');
+    console.log(width + 'px passed nine supply maps, full process diagrams and five exploded assemblies');
   }
 } finally {
   await browser?.close();

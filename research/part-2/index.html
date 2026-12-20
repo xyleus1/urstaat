@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080A0B">
   <title>Run before you walk — Part 2</title>
-  <meta name="description" content="Explore Dyna Taku in 3D, open an exploded study of a joint, optical assembly or body panel, and trace the materials and manufacturing steps behind each component on a world map.">
+  <meta name="description" content="Explore Dyna Taku in 3D, open an exploded study of a joint, end effector, optical assembly or body panel, and trace the materials and manufacturing steps behind each component on a world map.">
   <link rel="canonical" href="https://runbeforeyouwalk.com/research/part-2/">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Run before you walk">
@@ -18,13 +18,13 @@
   <link rel="icon" href="../../site/media/cog.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../../revision/styles.css?v=local-font-1">
   <link rel="stylesheet" href="../../site/site.css?v=read-part-2-20261122-1">
-  <link rel="stylesheet" href="explorer.css?v=touch-1">
+  <link rel="stylesheet" href="explorer.css?v=gripper-1">
   <link rel="stylesheet" href="taku-atmosphere.css?v=drift-1">
-  <link rel="stylesheet" href="supply-map.css?v=source-targets-1">
-  <link rel="stylesheet" href="supply-identity.css?v=orbit-2">
-  <link rel="stylesheet" href="cutaways/cutaways.css?v=source-targets-1">
+  <link rel="stylesheet" href="supply-map.css?v=gripper-1">
+  <link rel="stylesheet" href="supply-identity.css?v=gripper-1">
+  <link rel="stylesheet" href="cutaways/cutaways.css?v=gripper-1">
   <link rel="stylesheet" href="../../site/chapters.css?v=chapters-1">
-  <script type="module" src="explorer.js?v=startup-1"></script>
+  <script type="module" src="explorer.js?v=gripper-1"></script>
   <script type="module" src="../../site/mobile-link-arrows.js?v=1"></script>
 </head>
 <body>
@@ -60,8 +60,8 @@
             <span id="keyboard-hint" class="screen-reader">Use two fingers to rotate or pinch to zoom. With a mouse, drag to rotate. Use arrow keys to rotate, plus and minus to zoom, Home to reset, and Enter to inspect the selected part.</span>
             <fieldset class="stage-tools" aria-label="Robot controls" hidden disabled>
               <span class="touch-hint" aria-hidden="true">Use two fingers to rotate or zoom.</span>
-              <button type="button" data-zoom="1.25" aria-label="Zoom in">+</button>
               <button type="button" data-zoom="0.8" aria-label="Zoom out">−</button>
+              <button type="button" data-zoom="1.25" aria-label="Zoom in">+</button>
               <button type="button" id="reset">Reset</button>
             </fieldset>
           </div>
@@ -70,6 +70,7 @@
         <noscript><p class="static-studies">Exploded studies
           <a href="cutaways/actuator.webp">Rotary actuator</a>
           <a href="cutaways/wrist.webp">Wrist bearing</a>
+          <a href="cutaways/gripper.webp">DynaClaw end effector</a>
           <a href="cutaways/optics.webp">Head optical assembly</a>
           <a href="cutaways/panel.webp">Enclosure panel</a>
         </p></noscript>
@@ -77,9 +78,9 @@
       <section class="supply-map" id="supply-map" aria-labelledby="supply-title">
         <div class="supply-heading">
           <div><p class="map-kicker">Inputs</p><h2 id="supply-title" tabindex="-1">Torso enclosure</h2></div>
+          <p id="supply-summary"></p>
           <div id="atlas-parts" class="atlas-parts" role="group" aria-label="Robot parts"></div>
         </div>
-        <p id="supply-summary" hidden></p>
         <p id="atlas-load" role="status" hidden></p>
         <div class="atlas-body" hidden>
           <div class="atlas-spread">
@@ -92,7 +93,7 @@
                 <div class="globe-controls" role="group" aria-label="Globe controls">
                   <button data-map-command="out" type="button" aria-label="Zoom globe out">−</button>
                   <button data-map-command="in" type="button" aria-label="Zoom globe in">+</button>
-                  <button data-map-command="reset" type="button" aria-label="Recenter globe">↺</button>
+                  <button data-map-command="reset" type="button" aria-label="Recenter globe">Reset</button>
                 </div>
               </div>
               <canvas id="supply-globe" tabindex="0" aria-label="World map of component inputs" aria-describedby="map-use"></canvas>
@@ -115,7 +116,7 @@
               </div>
             </div>
             <div class="sequence-window" tabindex="0" aria-label="Manufacturing sequence">
-              <div class="stage-index" id="stage-index"></div>
+              <ol class="stage-index" id="stage-index"></ol>
             </div>
           </div>
           <details class="atlas-notes">

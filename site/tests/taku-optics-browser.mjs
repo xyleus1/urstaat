@@ -10,7 +10,48 @@ const spinRequested = (page) =>
   page.$eval('.cutaway-spin', (el) => el.getAttribute('aria-pressed') === 'true');
 const afterDraw = (page) =>
   page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-const routes = ['camera', 'imager', 'camera', 'camera', 'glass', 'window'];
+// Each point lies on a different visible surface in the default exploded projection.
+// Coordinates are in viewport heights relative to the center of the image.
+const studies = [
+  {
+    id: 'claw',
+    assembly: 'gripper',
+    routes: ['gripper', 'motor', 'rack', 'steel', 'gripper', 'pad'],
+    samples: [[-0.48, 0.1], [-0.23, 0.06], [-0.09, 0], [0.02, -0.14], [0.21, -0.03], [0.49, -0.31]],
+  },
+  {
+    id: 'face',
+    assembly: 'window',
+    routes: ['camera', 'imager', 'camera', 'camera', 'glass', 'window'],
+    samples: [[-0.55, 0.2], [-0.34, 0.12], [-0.17, 0.02], [0.06, -0.07], [0.26, -0.14], [0.47, -0.21]],
+  },
+];
+
+async function checkSurfaces(page, { id, assembly, routes, samples }, renderer) {
+  assert.equal(await page.evaluate((part) => window.mount(part), id), true);
+  assert.equal(await page.$eval('[data-cutaway-renderer]', (e) => e.dataset.cutawayRenderer), renderer);
+  assert.equal(await spinning(page), false, 'reduced motion starts paused');
+  assert.equal(await page.$('.cutaway-slider, .cutaway-explode'), null);
+  await page.click('.cutaway-trace');
+  assert.equal(await page.evaluate(() => window.lastRoute), assembly);
+  assert.equal(await page.$$eval('.study-piece', (items) => items.length), routes.length);
+  assert.equal(samples.length, routes.length);
+  for (const [index, [dx, dy]] of samples.entries()) {
+    const bounds = await (await page.$('.cutaway-canvas')).boundingBox();
+    const x = bounds.x + bounds.width / 2 + bounds.height * dx;
+    const y = bounds.y + bounds.height / 2 + bounds.height * dy;
+    await page.mouse.click(x, y);
+    await page.waitForFunction(
+      (i) => document.querySelector('.cutaway-study').dataset.selected === String(i),
+      { timeout: 2200 },
+      index,
+    );
+    await page.click('.cutaway-trace');
+    assert.equal(await page.evaluate(() => window.lastRoute), routes[index]);
+    await page.click('.study-piece[aria-pressed="true"]');
+    assert.equal(await page.$eval('.cutaway-study', (e) => e.dataset.selected), '-1');
+  }
+}
 
 async function run(canvas2D) {
   const browser = await puppeteer.launch({
@@ -35,6 +76,7 @@ async function run(canvas2D) {
       const { mountInlineStudy } = await import('/research/part-2/part-inspector.js');
       window.mount = async (id) => {
         window.study?.destroy();
+        window.lastRoute = undefined;
         window.study = mountInlineStudy(host, id, 'left', {
           onTrace: (node) => {
             window.lastRoute = node;
@@ -42,42 +84,9 @@ async function run(canvas2D) {
         });
         return window.study.ready;
       };
-      await window.mount('face');
     });
-    assert.equal(
-      await page.$eval('[data-cutaway-renderer]', (e) => e.dataset.cutawayRenderer),
-      canvas2D ? 'canvas2d' : 'webgl',
-    );
-    assert.equal(await spinning(page), false, 'reduced motion starts paused');
-    assert.equal(await page.$('.cutaway-slider, .cutaway-explode'), null);
-    await page.click('.cutaway-trace');
-    assert.equal(await page.evaluate(() => window.lastRoute), 'window');
-    assert.equal(await page.$$eval('.study-piece', (items) => items.length), routes.length);
-    // Each point is inside a different visible surface in the default exploded projection.
-    // Coordinates are expressed in viewport heights relative to the image center.
-    const samples = [
-      [-0.55, 0.2],
-      [-0.34, 0.12],
-      [-0.17, 0.02],
-      [0.06, -0.07],
-      [0.26, -0.14],
-      [0.47, -0.21],
-    ];
+    for (const study of studies) await checkSurfaces(page, study, canvas2D ? 'canvas2d' : 'webgl');
     const bounds = await (await page.$('.cutaway-canvas')).boundingBox();
-    for (const [index, [dx, dy]] of samples.entries()) {
-      const x = bounds.x + bounds.width / 2 + bounds.height * dx;
-      const y = bounds.y + bounds.height / 2 + bounds.height * dy;
-      await page.mouse.click(x, y);
-      await page.waitForFunction(
-        (i) => document.querySelector('.cutaway-study').dataset.selected === String(i),
-        { timeout: 2200 },
-        index,
-      );
-      await page.click('.cutaway-trace');
-      assert.equal(await page.evaluate(() => window.lastRoute), routes[index]);
-      await page.click('.study-piece[aria-pressed="true"]');
-      assert.equal(await page.$eval('.cutaway-study', (e) => e.dataset.selected), '-1');
-    }
 
     await reduce(page, false);
     await page.waitForFunction(() => document.querySelector('.cutaway-study').dataset.spinning === 'true');
@@ -109,7 +118,7 @@ async function run(canvas2D) {
     assert.notDeepEqual(await canvas.screenshot(), a, 'resumed rotation actually changes the picture');
 
     await page.click('.cutaway-spin');
-    for (const id of ['elbow', 'wrist', 'overview', 'face']) {
+    for (const id of ['shoulder', 'claw', 'wrist', 'overview', 'face']) {
       assert.equal(await page.evaluate((part) => window.mount(part), id), true);
       await page.click('.study-piece[data-piece="1"]');
       await page.focus('.cutaway-canvas');
@@ -143,22 +152,25 @@ async function run(canvas2D) {
     // Verify that a failed geometry request still exposes the published still and routes.
     await page.setRequestInterception(true);
     page.on('request', (request) =>
-      request.url().endsWith('/cutaways/optics.bin.gz') ? request.abort() : request.continue(),
+      /\/cutaways\/(optics|gripper)\.bin\.gz$/.test(new URL(request.url()).pathname)
+        ? request.abort() : request.continue(),
     );
     await page.setCacheEnabled(false);
-    assert.equal(await page.evaluate(() => window.mount('face')), false);
-    await page.waitForFunction(() => {
-      const image = document.querySelector('.cutaway-poster');
-      return !image.hidden && image.naturalWidth === 1080;
-    });
-    await page.click('.study-piece[data-piece="5"]');
-    await page.click('.cutaway-trace');
-    assert.equal(await page.evaluate(() => window.lastRoute), 'window');
+    for (const { id, routes } of studies) {
+      assert.equal(await page.evaluate((part) => window.mount(part), id), false);
+      await page.waitForFunction(() => {
+        const image = document.querySelector('.cutaway-poster');
+        return !image.hidden && image.naturalWidth === 1080;
+      });
+      await page.click('.study-piece[data-piece="5"]');
+      await page.click('.cutaway-trace');
+      assert.equal(await page.evaluate(() => window.lastRoute), routes[5]);
+    }
     await afterDraw(page);
     assert.deepEqual(errors, []);
     console.log(
       (canvas2D ? 'Canvas 2D' : 'WebGL') +
-        ': six optical surfaces, six routes, rotation and fallback passed.',
+        ': all gripper and optical surfaces, routes, rotation and fallback passed.',
     );
   } finally {
     await browser.close();

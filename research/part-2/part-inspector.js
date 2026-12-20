@@ -1,4 +1,4 @@
-import { robotParts, studyCatalog } from './robot-parts.js?v=inline-1';
+import { robotParts, studyCatalog } from './robot-parts.js?v=gripper-1';
 
 function element(tag, className, label) {
   const node = document.createElement(tag);
@@ -99,7 +99,7 @@ export function mountInlineStudy(host, id, side, { onTrace, onClose, allow3D = t
   const ready = (async () => {
     if (!study) return false;
     try {
-      const { mountTakuCutaway } = await import('../../hero/taku-cutaways.js?v=touch-1');
+      const { mountTakuCutaway } = await import('../../hero/taku-cutaways.js?v=gripper-1');
       if (dead) return false;
       renderer = mountTakuCutaway(viewport, {
         part: part.study,
@@ -145,6 +145,7 @@ export function createInspector({ onAtlasSelect, onCloseStudy } = {}) {
   let atlasSide = 'left';
   const buttons = new Map();
   for (const [id, part] of Object.entries(robotParts)) {
+    if (!part.tab) continue;
     const tab = button('atlas-part', part.tab);
     tab.dataset.atlasPart = id;
     tab.setAttribute('aria-pressed', 'false');
@@ -168,7 +169,7 @@ export function createInspector({ onAtlasSelect, onCloseStudy } = {}) {
       map.querySelector('#supply-title').textContent = robotParts[id].label;
     }
     try {
-      loadingAtlas ||= import('./supply-map.js?v=touch-1')
+      loadingAtlas ||= import('./supply-map.js?v=gripper-1')
         .then(({ createAtlas }) => createAtlas(map))
         .catch((error) => {
           loadingAtlas = undefined;

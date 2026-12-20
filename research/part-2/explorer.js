@@ -1,7 +1,7 @@
-import { createInspector } from './part-inspector.js?v=touch-1';
+import { createInspector } from './part-inspector.js?v=gripper-1';
 import { installTouchCamera } from './taku-gestures.js?v=touch-1';
-import { robotParts } from './robot-parts.js?v=inline-1';
-import { mountCallouts } from './robot-callouts.js?v=startup-1';
+import { robotParts } from './robot-parts.js?v=gripper-1';
+import { mountCallouts } from './robot-callouts.js?v=gripper-1';
 import { mountTakuAtmosphere } from './taku-atmosphere.js?v=drift-1';
 
 const stage = document.querySelector('.taku-stage');
@@ -147,7 +147,7 @@ still.addEventListener('pointermove', event => {
 });
 still.addEventListener('click', event => {
   if (stage.dataset.mode !== 'stills') return;
-  const hit = posterHit(event);
+  const hit = callouts.hitPin(event) || posterHit(event);
   if (hit) openStudy(...hit, still);
 });
 
@@ -176,7 +176,8 @@ surface.addEventListener('pointerdown', event => {
   }
   if (event.target !== canvas && !still.contains(event.target)) return;
   if (event.button !== 0) return;
-  loadingDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, hit: posterHit(event), moved: false, bridged: !controller };
+  const hit = callouts.hitPin(event) || posterHit(event);
+  loadingDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, hit, moved: false, bridged: !controller };
   if (controller) return;
   if (event.pointerType !== 'touch' && still.contains(event.target)) still.focus({ preventScroll: true });
   surface.setPointerCapture(event.pointerId);
@@ -185,6 +186,8 @@ surface.addEventListener('pointermove', event => {
   if (loadingDrag?.id !== event.pointerId) return;
   if (!loadingDrag.bridged) {
     // The live renderer applies this move. Keep its endpoint in case it is replaced.
+    if (loadingDrag.hit && Math.hypot(event.clientX - loadingDrag.x, event.clientY - loadingDrag.y) < 4) return;
+    loadingDrag.moved = true;
     loadingDrag.x = event.clientX;
     loadingDrag.y = event.clientY;
     return;
@@ -198,11 +201,14 @@ surface.addEventListener('pointermove', event => {
 });
 surface.addEventListener('pointerup', event => {
   if (loadingDrag?.id !== event.pointerId) return;
-  const { bridged, moved, hit, x, y } = loadingDrag;
+  const { moved, hit, x, y } = loadingDrag;
   loadingDrag = undefined;
-  if (bridged && !moved && hit && Math.hypot(event.clientX - x, event.clientY - y) < 5)
-    openStudy(...hit, controller ? canvas : still);
-});
+  if (moved || !hit || Math.hypot(event.clientX - x, event.clientY - y) >= 5) return;
+  // A pin can span a gap between the fingers. Resolve its tap before the
+  // renderer picks a different surface through the gap.
+  controller?.cancelPick();
+  openStudy(...hit, controller ? canvas : still);
+}, { capture: true });
 surface.addEventListener('lostpointercapture', event => {
   if (loadingDrag?.id === event.pointerId && (!loadingDrag.bridged || event.target === surface)) loadingDrag = undefined;
 });

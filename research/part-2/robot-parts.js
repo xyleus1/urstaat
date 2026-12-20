@@ -25,12 +25,13 @@ export const robotParts = {
     node: 'sealed-joint',
     bilateral: true,
   },
+  // The cap remains traceable from either arm and from existing deep links.
+  // Shoulder already shows the rotary actuator shared by these joints.
   elbow: {
     label: 'Elbow actuator cap',
-    tab: 'Elbow',
-    study: 'actuator',
     node: 'cap',
     bilateral: true,
+    info: 'The round cap closes the actuator housing at the elbow hinge. Follow the cap from aluminium bar to the finished joint.',
   },
   wrist: {
     label: 'Wrist bearing cartridge',
@@ -40,11 +41,11 @@ export const robotParts = {
     bilateral: true,
   },
   claw: {
-    label: 'DynaClaw fingers',
-    tab: 'DynaClaw',
+    label: 'DynaClaw end effector',
+    tab: 'End effector',
+    study: 'gripper',
     node: 'gripper',
     bilateral: true,
-    info: 'Two guided fingers close around the object. Follow the inputs for the jaw guides, contact pads and electric drive.',
   },
   waist: {
     label: 'Folding waist linkage',
@@ -223,6 +224,60 @@ export const studyCatalog = {
       'Illustrative wrist assembly. The crossed-roller arrangement follows a published bearing principle. Dyna has not identified Taku’s wrist-bearing design.',
     links: [
       ['Crossed-roller principle', 'https://www.thk.com/us/en/products/cross_roller_ring/cross_roller_ring/'],
+    ],
+  },
+  gripper: {
+    title: 'DynaClaw end effector',
+    summary:
+      'Two guided fingers close around the object. Follow the inputs for the jaw guides, contact pads and electric drive.',
+    parts: [
+      {
+        name: 'Gripper housing',
+        detail: 'The housing sits at the end of the wrist and supports the moving jaws.',
+        node: 'gripper',
+        trace: 'Trace the gripper assembly',
+      },
+      {
+        name: 'Brushless motor',
+        detail: 'Current in the copper windings creates a rotating magnetic field that turns the rotor and its shaft.',
+        node: 'motor',
+        trace: 'Trace the brushless motor',
+      },
+      {
+        name: 'Racks & pinion',
+        detail: 'A gear between two toothed racks moves them in opposite directions, opening or closing both jaws together.',
+        node: 'rack',
+        trace: 'Trace the rack and pinion',
+      },
+      {
+        name: 'Linear guides',
+        detail: 'The carriages slide along the rails to keep the fingers parallel as the gap changes.',
+        node: 'steel',
+        trace: 'Trace steel for the guides',
+      },
+      {
+        name: 'Gripper fingers',
+        detail: 'In Dyna’s model the two fingers move 40 mm each in opposite directions. The gap changes by 80 mm over the full stroke.',
+        node: 'gripper',
+        trace: 'Trace the guided jaws',
+      },
+      {
+        name: 'Contact pads',
+        detail: 'The green pads face inward. Friction between the pads and the object keeps it from slipping as the arm lifts.',
+        node: 'pad',
+        trace: 'Trace the gripping surface',
+      },
+    ],
+    caption:
+      'The housing and finger mounts come from Dyna’s public Taku model. The fingers and ribbed pads follow its profiles. The motor, racks, pinion and guides illustrate one way to produce the motion. The model leaves the internal mechanism and pad material unspecified.',
+    links: [
+      [
+        'DynaClaw geometry and joints',
+        'https://github.com/dyna-robotics/dyna_robot_description/blob/afa61685f434a9a2a61e255711788bcfe2f42f92/dyna_taku/taku.xml',
+      ],
+      ['Electric gripper example', 'https://press.festo.com/en-gb/node/3320'],
+      ['Rack and pinion motion', 'https://khkgears.net/new/gear_rack.html'],
+      ['Friction pad example', 'https://schunk.com/gb/en/gripping-systems/accessories/hki/hki-1e/p/000000000000324160'],
     ],
   },
   panel: {

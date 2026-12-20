@@ -224,7 +224,6 @@
 
 /* Two original swell phases share a fixed glyph grid. Only opacity animates. */
 .hero-waves[data-swell] {
-  container-type: size;
   --swell-a: url("./exports/swell-wide-0.webp");
   --swell-b: url("./exports/swell-wide-1.webp");
 }
@@ -246,14 +245,10 @@
     --swell-b: url("./exports/swell-small-1.webp");
   }
 }
-.swell-phase, .swell-refraction { position: absolute; inset: 0; background: var(--swell-a) center / cover no-repeat; }
-.swell-phase { animation: hero-swell 10s ease-in-out infinite alternate both; animation-play-state: paused; }
+.swell-phase {
+  position: absolute; inset: 0; background: var(--swell-a) center / cover no-repeat;
+  animation: hero-swell 10s ease-in-out infinite alternate both; animation-play-state: paused;
+}
 .swell-next { background-image: var(--swell-b); animation-direction: alternate-reverse; }
 .hero-waves[data-swell="playing"] .swell-phase { animation-play-state: running; }
 @keyframes hero-swell { from { opacity: 1; } to { opacity: 0; } }
-.swell-wake {
-  position: absolute; top: 0; left: 0; width: 160px; height: 160px;
-  overflow: hidden; opacity: 0; transition: opacity .3s ease-out;
-  mask-image: radial-gradient(closest-side, rgb(0 0 0 / .65), transparent);
-}
-.swell-refraction { width: 100cqw; height: 100cqh; }

@@ -1,5 +1,5 @@
-import { parts, nodes, edges } from './supply-data.js?v=orbit-2';
-import { companyIdentity } from './supply-identity.js?v=orbit-2';
+import { parts, nodes, edges } from './supply-data.js?v=gripper-1';
+import { companyIdentity } from './supply-identity.js?v=gripper-1';
 
 const stages = {
   raw: 'Raw inputs',
@@ -62,12 +62,11 @@ export function createAtlas(root) {
     network = [],
     sites = [],
     selected;
-  let diagramFrame = 0;
   let disposed = false;
   let selectionFocus = 'opening';
   async function mountGlobe() {
     try {
-      const { createGlobe } = await import('./supply-globe.min.js?v=touch-1');
+      const { createGlobe } = await import('./supply-globe.min.js?v=gripper-1');
       if (disposed) return;
       globe = createGlobe(canvas, (item) => pick(item, false));
       if (sites.length) globe.setData(sites, network);
@@ -132,15 +131,8 @@ export function createAtlas(root) {
       detail.append(
         roleLabel(stages[node.stage], node.stage),
         element('h3', null, node.label),
-        companyIdentity(node),
-        element(
-          'p',
-          'step-location',
-          [node.site, node.place]
-            .filter(Boolean)
-            .filter((s, i, a) => a.indexOf(s) === i)
-            .join(' · '),
-        ),
+        companyIdentity(node, { showSite: true }),
+        element('p', 'step-location', node.place),
         element('p', 'step-prose', node.detail),
       );
       detail.append(
@@ -196,9 +188,9 @@ export function createAtlas(root) {
       } else b.removeAttribute('aria-current');
       b.classList.toggle('is-endpoint', !!e && (b.dataset.site === e.from || b.dataset.site === e.to));
     }
-    for (const line of index.querySelectorAll('[data-wire]')) {
-      const edge = edges[line.dataset.wire];
-      line.classList.toggle(
+    for (const route of index.querySelectorAll('[data-wire]')) {
+      const edge = edges[route.dataset.wire];
+      route.classList.toggle(
         'is-selected',
         item.kind === 'edge' ? edge.id === item.id : edge.from === item.id || edge.to === item.id,
       );
@@ -210,165 +202,65 @@ export function createAtlas(root) {
       root.querySelector('#site-file').scrollIntoView({ block: 'nearest', behavior: 'instant' });
     }
   }
-  function drawWires() {
-    diagramFrame = 0;
-    const svg = index.querySelector('svg');
-    if (!svg || !index.clientWidth) return;
-    const ns = 'http://www.w3.org/2000/svg';
-    const ref = index.getBoundingClientRect();
-    sequence.closest('.chain-index').dataset.scrolls = String(
-      sequence.scrollWidth > sequence.clientWidth + 2,
-    );
-    const boxes = new Map(
-      [...index.querySelectorAll('[data-site]')].map((button) => {
-        const rect = button.getBoundingClientRect();
-        return [button.dataset.site, { x: rect.x - ref.x, y: rect.y - ref.y, w: rect.width, h: rect.height }];
-      }),
-    );
-    svg.setAttribute('viewBox', '0 0 ' + ref.width + ' ' + ref.height);
-    const fragment = document.createDocumentFragment();
-    const defs = document.createElementNS(ns, 'defs'),
-      arrow = document.createElementNS(ns, 'marker');
-    arrow.id = 'sequence-arrow';
-    arrow.setAttribute('viewBox', '0 0 6 6');
-    arrow.setAttribute('refX', '6');
-    arrow.setAttribute('refY', '3');
-    arrow.setAttribute('markerWidth', '5');
-    arrow.setAttribute('markerHeight', '5');
-    arrow.setAttribute('orient', 'auto');
-    const head = document.createElementNS(ns, 'polygon');
-    head.setAttribute('points', '0,0 6,3 0,6');
-    head.setAttribute('fill', '#b3b3b3');
-    arrow.append(head);
-    defs.append(arrow);
-    fragment.append(defs);
-    for (const e of network) {
-      const a = boxes.get(e.from),
-        b = boxes.get(e.to);
-      if (!a || !b) continue;
-      const x1 = a.x + a.w,
-        y1 = a.y + a.h / 2,
-        x2 = b.x,
-        y2 = b.y + b.h / 2;
-      const gap = x2 - x1;
-      const path = document.createElementNS(ns, 'path');
-      path.dataset.wire = e.id;
-      path.classList.toggle('is-recorded', e.scope === 'verified-relationship');
-      path.classList.toggle(
-        'is-selected',
-        selected?.kind === 'edge' ? e.id === selected.id : e.from === selected?.id || e.to === selected?.id,
-      );
-      // Long connections travel along the top margin, clear of intermediate boxes.
-      if (gap > a.w) {
-        const lane = 11 + (network.indexOf(e) % 5) * 3.5;
-        path.setAttribute(
-          'd',
-          'M' +
-            x1 +
-            ' ' +
-            y1 +
-            ' C' +
-            (x1 + 12) +
-            ' ' +
-            y1 +
-            ' ' +
-            (x1 + 12) +
-            ' ' +
-            lane +
-            ' ' +
-            (x1 + 24) +
-            ' ' +
-            lane +
-            ' H' +
-            (x2 - 22) +
-            ' C' +
-            (x2 - 10) +
-            ' ' +
-            lane +
-            ' ' +
-            (x2 - 13) +
-            ' ' +
-            y2 +
-            ' ' +
-            x2 +
-            ' ' +
-            y2,
-        );
-      } else {
-        const mid = (x1 + x2) / 2;
-        path.setAttribute(
-          'd',
-          'M' + x1 + ' ' + y1 + ' C' + mid + ' ' + y1 + ' ' + mid + ' ' + y2 + ' ' + x2 + ' ' + y2,
-        );
-      }
-      path.setAttribute('marker-end', 'url(#sequence-arrow)');
-      const hit = document.createElementNS(ns, 'path');
-      hit.setAttribute('class', 'wire-hit');
-      hit.setAttribute('d', path.getAttribute('d'));
-      const name = document.createElementNS(ns, 'title');
-      name.textContent = e.label;
-      hit.append(name);
-      hit.addEventListener('click', () => pick({ kind: 'edge', id: e.id }, true, true));
-      fragment.append(path, hit);
-    }
-    svg.replaceChildren(fragment);
+  const chain = root.querySelector('.chain-index');
+  const back = chain.querySelector('[data-sequence-scroll="-1"]');
+  const next = chain.querySelector('[data-sequence-scroll="1"]');
+  function updatePaging() {
+    const end = sequence.scrollWidth - sequence.clientWidth;
+    chain.dataset.scrolls = String(end > 2);
+    back.disabled = sequence.scrollLeft < 1;
+    next.disabled = sequence.scrollLeft >= end - 1;
   }
-  function queueWires() {
-    if (!diagramFrame) diagramFrame = requestAnimationFrame(drawWires);
-  }
-  const observer = new ResizeObserver(queueWires);
-  observer.observe(index);
-  for (const b of root.querySelectorAll('[data-sequence-scroll]'))
-    b.onclick = () => {
+  const observer = new ResizeObserver(updatePaging);
+  observer.observe(sequence);
+  sequence.addEventListener('scroll', updatePaging, { passive: true });
+  for (const control of [back, next]) {
+    control.onclick = () => {
+      const first = index.firstElementChild;
+      if (!first) return;
+      const stride = first.getBoundingClientRect().width + parseFloat(getComputedStyle(index).columnGap);
+      const page = Number(getComputedStyle(index).getPropertyValue('--page-size'));
       sequence.scrollBy({
-        left: Number(b.dataset.sequenceScroll) * Math.max(220, sequence.clientWidth * 0.75),
+        left: Number(control.dataset.sequenceScroll) * page * stride,
         behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth',
       });
     };
+  }
   function renderIndex() {
     index.replaceChildren();
-    const depth = new Map();
-    function rank(id) {
-      if (depth.has(id)) return depth.get(id);
-      const inputs = network.filter((e) => e.to === id);
-      const n = inputs.length ? 1 + Math.max(...inputs.map((e) => rank(e.from))) : 0;
-      depth.set(id, n);
-      return n;
-    }
-    sites.forEach((n) => rank(n.id));
-    const levels = 1 + Math.max(...depth.values());
-    index.style.setProperty('--columns', levels);
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('aria-hidden', 'true');
-    index.append(svg);
-    const rankOrder = new Map(sites.map((n, i) => [n.id, i]));
-    for (let i = 0; i < levels; i++) {
-      const group = sites.filter((n) => depth.get(n.id) === i);
-      const upstream = (n) => {
-        const positions = network.filter((e) => e.to === n.id).map((e) => rankOrder.get(e.from));
-        return positions.length
-          ? positions.reduce((a, b) => a + b, 0) / positions.length
-          : rankOrder.get(n.id);
-      };
-      group.sort((a, b) => upstream(a) - upstream(b));
-      const section = element('div', 'stage-column');
-      for (const n of group) {
-        const b = button('', () => pick({ kind: 'node', id: n.id }, true, true), 'index-step');
-        b.dataset.site = n.id;
-        b.dataset.stage = n.stage;
-        rankOrder.set(n.id, group.indexOf(n));
-        b.append(
-          element('small', 'sequence-stage', stages[n.stage]),
-          element('span', 'step-name', n.label),
-          companyIdentity(n),
-          element('small', 'sequence-location', n.place),
-        );
-        section.append(b);
+    // List each input before its outputs. Branches stay legible on small screens
+    // because every link names its destination, even when it's offscreen.
+    const seen = new Set();
+    function addStep(n) {
+      if (seen.has(n.id)) return;
+      seen.add(n.id);
+      for (const e of network) if (e.to === n.id) addStep(nodes[e.from]);
+      const step = element('li');
+      const b = button('', () => pick({ kind: 'node', id: n.id }, true, true), 'index-step');
+      b.dataset.site = n.id;
+      b.dataset.stage = n.stage;
+      b.append(
+        element('small', 'sequence-stage', stages[n.stage]),
+        element('span', 'step-name', n.label),
+        companyIdentity(n),
+        element('small', 'sequence-location', n.place),
+      );
+      step.append(b);
+      for (const e of network) {
+        if (e.from !== n.id) continue;
+        const target = nodes[e.to].label;
+        const route = button(target, () => pick({ kind: 'edge', id: e.id }, true, true), 'step-route');
+        route.dataset.wire = e.id;
+        route.classList.toggle('is-recorded', e.scope === 'verified-relationship');
+        route.title = e.label;
+        route.setAttribute('aria-label', n.label + ' to ' + target + ' · ' + e.label);
+        step.append(route);
       }
-      index.append(section);
+      index.append(step);
     }
+    sites.forEach(addStep);
     sequence.scrollLeft = 0;
-    queueWires();
+    updatePaging();
   }
   return {
     setPart(id, focusNode) {
@@ -391,15 +283,13 @@ export function createAtlas(root) {
       pick({ kind: 'node', id: fromStudy ? focusNode : part.focusNode }, fromStudy ? true : 'opening');
       root.dataset.part = id;
     },
-    resize() {
-      queueWires();
-    },
+    resize: updatePaging,
     destroy() {
       disposed = true;
       visibility.disconnect();
       globe?.destroy();
       observer.disconnect();
-      cancelAnimationFrame(diagramFrame);
+      sequence.removeEventListener('scroll', updatePaging);
     },
   };
 }
