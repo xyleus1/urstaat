@@ -1,10 +1,9 @@
-import { geoDistance, geoEqualEarth, geoGraticule, geoInterpolate, geoOrthographic, geoPath } from 'd3-geo';
+import { geoDistance, geoEqualEarth, geoInterpolate, geoOrthographic, geoPath } from 'd3-geo';
 import land from './taku-land.json';
 import { installTouchCamera } from '../research/part-2/taku-gestures.js';
 
 // Natural Earth 1:110m physical land, v5.1.2, rounded to hundredths of a degree.
 // https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_110m_land.geojson
-const grid = geoGraticule().step([20, 20])();
 const sphere = { type: 'Sphere' };
 const stageTones = {
   raw: '#a6a6a6',
@@ -54,21 +53,17 @@ export function createGlobe(canvas, onPick) {
   // An alpha-capable surface keeps Windows from adding colored subpixel fringes to the labels.
   const ctx = canvas.getContext('2d', { alpha: true, willReadFrequently: true });
   if (!ctx) throw new Error('Canvas drawing unavailable');
-  function stipple(size, color, points) {
-    const tile = document.createElement('canvas');
-    tile.width = tile.height = size;
-    const brush = tile.getContext('2d');
-    brush.fillStyle = color;
-    for (const [x, y] of points) brush.fillRect(x, y, 1, 1);
-    return ctx.createPattern(tile, 'repeat');
-  }
-  const field = stipple(16, '#292929', [[12, 12]]);
-  const grain = stipple(10, 'rgba(220,220,220,.16)', [
-    [1, 1],
-    [6, 1],
-    [2, 6],
-    [7, 6],
-  ]);
+  // Carry the fine dots from the Taku backdrop onto the land. A single tile
+  // keeps the coastline clip cheap while rotating or switching projections.
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 8;
+  const brush = tile.getContext('2d');
+  brush.fillStyle = '#929292';
+  brush.arc(4, 4, 1.55, 0, Math.PI * 2);
+  brush.fill();
+  const grain = ctx.createPattern(tile, 'repeat');
+  grain.setTransform(new DOMMatrix().scale(0.5));
+  const font = getComputedStyle(canvas).fontFamily;
   const ortho = geoOrthographic().clipAngle(90).precision(0.45);
   const flat = geoEqualEarth().precision(0.45);
   let width = 0,
@@ -83,6 +78,7 @@ export function createGlobe(canvas, onPick) {
     origin = center,
     selected,
     pins = [],
+    labels = [],
     strokes = [],
     moved = false,
     tween;
@@ -97,6 +93,7 @@ export function createGlobe(canvas, onPick) {
     if (!frame) frame = requestAnimationFrame(draw);
   };
   const events = new AbortController();
+  document.fonts.ready.then(() => { if (!events.signal.aborted) paint(); });
   const listen = (type, handler) => canvas.addEventListener(type, handler, { signal: events.signal });
 
   function prepare(nodes, edges) {
@@ -138,7 +135,7 @@ export function createGlobe(canvas, onPick) {
     }
     const cx = width / 2,
       cy = height / 2,
-      radius = Math.min(width * 0.441, height * 0.445) * zoom;
+      radius = Math.min(width * 0.46, height * 0.456) * zoom;
     if (flatMode)
       flat.rotate([0, 0]).fitExtent(
         [
@@ -151,51 +148,23 @@ export function createGlobe(canvas, onPick) {
     const projection = project(),
       path = geoPath(projection, ctx);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.fillStyle = '#0f0f0f';
-    ctx.fillRect(0, 0, width, height);
+    ctx.clearRect(0, 0, width, height);
     ctx.setLineDash([]);
-    // A fine registration field continues behind the globe at the scale of the printed study.
-    ctx.fillStyle = field;
-    ctx.fillRect(0, 0, width, height);
-    ctx.beginPath();
-    path(sphere);
-    const ocean = ctx.createRadialGradient(
-      cx - radius * 0.31,
-      cy - radius * 0.42,
-      radius * 0.04,
-      cx,
-      cy,
-      radius * 1.14,
-    );
-    ocean.addColorStop(0, '#323232');
-    ocean.addColorStop(0.73, '#202020');
-    ocean.addColorStop(1, '#151515');
-    ctx.fillStyle = flatMode ? '#202020' : ocean;
-    ctx.fill();
-    ctx.strokeStyle = '#686868';
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
+    if (!flatMode) {
+      const ocean = ctx.createRadialGradient(cx, cy, radius * 0.45, cx, cy, radius);
+      ocean.addColorStop(0, 'rgba(22,22,22,.62)');
+      ocean.addColorStop(1, 'rgba(40,40,40,.78)');
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fillStyle = ocean;
+      ctx.fill();
+    }
     ctx.beginPath();
     path(land);
-    ctx.fillStyle = '#595959';
+    ctx.fillStyle = '#282828';
     ctx.fill();
-    ctx.strokeStyle = '#858585';
-    ctx.lineWidth = 0.65;
-    ctx.stroke();
     ctx.fillStyle = grain;
     ctx.fill();
-    ctx.beginPath();
-    path(grid);
-    ctx.strokeStyle = 'rgba(210,210,210,.17)';
-    ctx.lineWidth = 0.62;
-    ctx.stroke();
-    if (!flatMode) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius + 5, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(170,170,170,.17)';
-      ctx.lineWidth = 0.65;
-      ctx.stroke();
-    }
     const projected = new Map();
     pins = [];
     for (const node of model.nodes) {
@@ -244,8 +213,8 @@ export function createGlobe(canvas, onPick) {
       }
       if (run.length) runs.push(run);
       ctx.strokeStyle = emphasized ? '#fff' : documented(edge) ? '#d4d4d4' : '#adadad';
-      ctx.globalAlpha = emphasized ? 1 : selected?.kind === 'edge' ? 0.5 : 0.91;
-      ctx.lineWidth = emphasized ? 2.2 : documented(edge) ? 1.55 : 1.15;
+      ctx.globalAlpha = emphasized ? 1 : selected?.kind === 'edge' ? 0.44 : 0.74;
+      ctx.lineWidth = emphasized ? 1.9 : documented(edge) ? 1.35 : 1.1;
       ctx.setLineDash(documented(edge) ? [] : [3, 3.5]);
       for (const points of runs) {
         if (points.length < 2) continue;
@@ -256,7 +225,7 @@ export function createGlobe(canvas, onPick) {
           // The dark casing separates a selected white route from crossing routes and coastlines.
           ctx.save();
           ctx.strokeStyle = '#171717';
-          ctx.lineWidth = 4.4;
+          ctx.lineWidth = 3.5;
           ctx.stroke();
           ctx.restore();
         }
@@ -314,47 +283,45 @@ export function createGlobe(canvas, onPick) {
         ctx.stroke();
       }
     }
-    const placed = [];
-    ctx.font = '11px Geist, Arial, sans-serif';
-    const nick = (n) => n.site || n.place;
-    const labels = [...sorted]
-      .reverse()
-      .sort(
-        (a, b) =>
-          Number(b.node.id === selected?.id) * 10 +
-          Number(near.has(b.node.id)) -
-          Number(a.node.id === selected?.id) * 10 -
-          Number(near.has(a.node.id)),
-      );
-    for (const pin of labels) {
-      if (placed.length >= (width < 430 ? 3 : 6)) break;
-      const label = nick(pin.node),
-        tw = ctx.measureText(label).width,
-        h = 19;
-      if (tw > width * 0.64) continue;
-      const right = pin.x + 12 + tw < width - 8,
-        x = right ? pin.x + 11 : pin.x - tw - 13,
-        y = pin.y - 9;
-      const rect = [x - 3, y, tw + 6, h];
-      if (
-        x < 3 ||
-        y < 5 ||
-        y + h > height - 5 ||
-        placed.some(
-          (r) =>
-            r[0] < rect[0] + rect[2] + 14 &&
-            r[0] + r[2] + 14 > rect[0] &&
-            r[1] < rect[1] + h + 8 &&
-            r[1] + r[3] + 8 > rect[1],
-        )
-      )
-        continue;
-      placed.push(rect);
+    // Reserve the selected site first. Try both sides of each pin so labels
+    // can clear other sites and stay inside the map on narrow screens.
+    labels = [];
+    const priority = (pin) => pin.node.id === selected?.id ? 2 : Number(near.has(pin.node.id));
+    const size = width < 480 ? 12 : 14;
+    ctx.font = '400 ' + size + 'px ' + font;
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(8,8,8,.85)';
+    for (const pin of [...pins].sort((a, b) => priority(b) - priority(a))) {
+      if (labels.length >= (width < 430 ? 3 : 5)) break;
+      if (pin.x < 0 || pin.x > width || pin.y < 0 || pin.y > height) continue;
+      // A locality may host several steps. Name it once here, with each
+      // operation and its full facility name in the selectable record.
+      const text = pin.node.place.split(',')[0];
+      if (labels.some((label) => label.text === text)) continue;
+      const w = ctx.measureText(text).width;
       const hot = pin.node.id === selected?.id;
-      ctx.fillStyle = hot ? '#e8e8e8' : 'rgba(12,12,12,.91)';
-      ctx.fillRect(...rect);
-      ctx.fillStyle = hot ? '#121212' : '#dfdfdf';
-      ctx.fillText(label, x, y + 13);
+      const left = pin.x - w - 13;
+      const right = pin.x + 13;
+      const sides = pin.x < cx ? [left, right] : [right, left];
+      const candidates = sides.map((x) => [x, pin.y]);
+      if (hot) {
+        const x = clamp(pin.x - w / 2, 6, width - w - 6);
+        candidates.push([x, pin.y - 23], [x, pin.y + 23]);
+      }
+      const withinMap = ([x, y]) => x >= 5 && x + w <= width - 5 && y >= 12 && y <= height - 12;
+      const clear = ([x, y]) =>
+        !labels.some((b) => x < b.x + b.w + 16 && x + w + 16 > b.x && Math.abs(y - b.y) < size + 14) &&
+        !pins.some((p) => p !== pin && p.x > x - 10 && p.x < x + w + 10 && Math.abs(p.y - y) < size + 1);
+      const options = candidates.filter(withinMap);
+      const position = options.find(clear) || (hot && options[0]);
+      if (!position) continue;
+      const [x, y] = position;
+      labels.push({ x, y, w, text, id: pin.node.id });
+      ctx.fillStyle = hot ? '#f5f5f5' : '#cecece';
+      ctx.strokeText(text, x, y);
+      ctx.fillText(text, x, y);
     }
   }
 
@@ -363,7 +330,7 @@ export function createGlobe(canvas, onPick) {
     if (!rect.width || !rect.height) return;
     width = rect.width;
     height = rect.height;
-    ratio = Math.min(2, window.devicePixelRatio || 1);
+    ratio = clamp(window.devicePixelRatio || 1, 1.5, 2);
     const w = Math.round(width * ratio),
       h = Math.round(height * ratio);
     if (canvas.width !== w || canvas.height !== h) {
@@ -394,6 +361,8 @@ export function createGlobe(canvas, onPick) {
       }
     }
     if (best) return { kind: 'node', id: best.node.id };
+    const label = labels.find((b) => x >= b.x && x <= b.x + b.w && Math.abs(y - b.y) <= 9);
+    if (label) return { kind: 'node', id: label.id };
     let edge;
     dist = 5;
     for (const s of strokes)
@@ -423,11 +392,17 @@ export function createGlobe(canvas, onPick) {
       return;
     }
     if (e.pointerType !== 'touch') tween = null;
+    canvas.style.cursor = '';
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, center: [...center] };
     moved = false;
     canvas.setPointerCapture(e.pointerId);
   });
   listen('pointermove', (e) => {
+    if (!drag && e.pointerType === 'mouse') {
+      const item = hit(e.offsetX, e.offsetY);
+      canvas.style.cursor = item ? 'pointer' : '';
+      return;
+    }
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y;

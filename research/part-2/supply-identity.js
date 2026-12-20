@@ -89,7 +89,7 @@ function siteFlag(country, code) {
   return box;
 }
 
-export function companyIdentity(node) {
+export function companyIdentity(node, { showSite = false } = {}) {
   const { name, tile } = byNode.get(node.id) ?? { name: node.site };
   const country = node.place?.split(',').at(-1).trim();
   const row = document.createElement('span');
@@ -97,6 +97,9 @@ export function companyIdentity(node) {
   const text = document.createElement('span');
   text.className = 'identity-name';
   text.textContent = name;
+  if (showSite && node.site) {
+    text.textContent = node.site.includes(name) ? node.site : name + ' · ' + node.site;
+  }
   if (tile != null) row.append(companyMark(tile));
   row.append(text);
   if (countryCodes[country]) row.append(siteFlag(country, countryCodes[country]));
