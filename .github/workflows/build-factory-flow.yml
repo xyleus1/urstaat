@@ -1,0 +1,101 @@
+name: Build continuous factory animation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/continuous-factory-flow-20261220]
+    paths:
+      - tools/lineage/continuous-flow.mjs
+      - tools/lineage/factory-source.mjs
+      - tools/ascii/encode-motion.mjs
+      - site/tests/factory-flow.test.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-flow-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [wide, portrait, compact, square, landscape, panorama]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            site/package-lock.json
+            hero/package-lock.json
+      - name: Install locked render dependencies
+        run: |
+          npm --prefix site ci
+          npm --prefix hero ci
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg libnss3 libatk-bridge2.0-0 libxkbcommon0 libgbm1 libasound2t64
+      - name: Test pipeline scheduling
+        run: node --test site/tests/factory-flow.test.mjs
+      - name: Capture continuous source sequence
+        run: node tools/lineage/factory-source.mjs ${{ matrix.layout }}
+      - name: Rebuild matching ASCII still and film
+        run: node tools/ascii/capture-actuator.mjs lineage ${{ matrix.layout }} --motion
+      - name: Verify encoded film
+        run: |
+          ffmpeg -v error -i site/media/lineage/actuator/${{ matrix.layout }}.mp4 -f null -
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 site/media/lineage/actuator/${{ matrix.layout }}.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: factory-${{ matrix.layout }}
+          path: |
+            site/media/lineage/source/${{ matrix.layout }}.mp4
+            site/media/lineage/source/${{ matrix.layout }}.webp
+            site/media/lineage/actuator/${{ matrix.layout }}.mp4
+            site/media/lineage/actuator/${{ matrix.layout }}.png
+          if-no-files-found: error
+          retention-days: 7
+
+  save-assets:
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: factory-*
+          path: site/media/lineage
+          merge-multiple: true
+      - name: Save verified factory assets on the working branch
+        env:
+          EXPECTED_HEAD: ${{ github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          python3 - <<'PY'
+          from pathlib import Path
+          layouts = ['wide', 'portrait', 'compact', 'square', 'landscape', 'panorama']
+          for layout in layouts:
+              for folder, ext in [('source', 'mp4'), ('source', 'webp'), ('actuator', 'mp4'), ('actuator', 'png')]:
+                  path = Path(f'site/media/lineage/{folder}/{layout}.{ext}')
+                  assert path.is_file() and path.stat().st_size > 0, path
+          page = Path('index.html')
+          text = page.read_text()
+          for layout in layouts:
+              text = text.replace(f'site/media/lineage/actuator/{layout}.png?v=native-editions-1', f'site/media/lineage/actuator/{layout}.png?v=continuous-flow-1')
+          page.write_text(text)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html site/media/lineage/source site/media/lineage/actuator
+          git diff --cached --quiet && exit 0
+          git commit -m 'Rebuild all six factory animations with continuous material flow'
+          git push origin HEAD
