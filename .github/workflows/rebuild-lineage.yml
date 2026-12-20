@@ -3,7 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [fix/continuous-factory-flow]
-    paths: [tools/lineage/continuous-flow.mjs]
+    paths:
+      - tools/lineage/continuous-flow.mjs
+      - .github/workflows/rebuild-lineage.yml
 permissions:
   contents: write
 concurrency:
@@ -28,17 +30,19 @@ jobs:
           npm --prefix site ci
           npm --prefix hero ci
           sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -qq -y ffmpeg
+      - name: Preflight the ASCII renderer
+        run: node tools/ascii/capture-actuator.mjs lineage wide
       - name: Verify steady-state sequence
         run: node site/tests/factory-flow-browser.mjs
-      - name: Render all six source films and ASCII editions
-        run: |
-          node tools/lineage/factory-source.mjs
-          node tools/ascii/capture-actuator.mjs lineage --motion
+      - name: Render all six source films
+        run: node tools/lineage/factory-source.mjs
+      - name: Render all six ASCII editions
+        run: node tools/ascii/capture-actuator.mjs lineage --motion
       - name: Verify generated films and update factory cache keys
         run: |
           python - <<'PY'
-          import json, subprocess
+          import json, re, shutil, subprocess
           from pathlib import Path
           layouts = ['wide', 'portrait', 'compact', 'square', 'landscape', 'panorama']
           for folder in ['source', 'actuator']:
@@ -50,9 +54,15 @@ jobs:
                   assert info['streams'][0]['codec_name'] == 'h264', (path, info)
                   assert path.stat().st_size > 10000, path
                   print(path, info['format']['duration'], path.stat().st_size)
+          checks = Path('artifacts/factory-flow/ascii')
+          checks.mkdir(parents=True, exist_ok=True)
+          for layout in layouts:
+              shutil.copy2(Path('site/media/lineage/actuator') / (layout + '.png'), checks / (layout + '-poster.png'))
+          for layout in ['wide', 'portrait']:
+              movie = Path('site/media/lineage/actuator') / (layout + '.mp4')
+              subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', '1', '-i', str(movie), '-frames:v', '1', str(checks / (layout + '-moving.png'))], check=True)
           path = Path('index.html')
           text = path.read_text()
-          import re
           text, count = re.subn(r'(site/media/lineage/actuator/[^"?]+\.png)\?v=[^" ]+', r'\1?v=continuous-flow-1', text)
           assert count == 6, count
           path.write_text(text)
@@ -64,6 +74,7 @@ jobs:
           name: factory-flow-checks
           path: artifacts/factory-flow/
           if-no-files-found: ignore
+          overwrite: true
       - name: Commit verified exports
         run: |
           git config user.name 'github-actions[bot]'
