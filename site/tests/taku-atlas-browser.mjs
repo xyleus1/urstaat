@@ -10,6 +10,82 @@ let browser;
 const frame = (p) =>
   p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
+async function checkSequence(page, id, mobile) {
+  const routes = await page.$eval('#stage-index', (diagram) => {
+    const steps = [...diagram.querySelectorAll('[data-site]')].map(el =>
+      [el.dataset.site, el.getBoundingClientRect()],
+    );
+    const at = (point, side) => steps.find(([, rect]) =>
+      Math.abs(rect[side] - point.x) <= 2 && point.y >= rect.top && point.y <= rect.bottom,
+    )?.[0];
+    return [...diagram.querySelectorAll('path[data-wire]')].map(line => {
+      const key = line.dataset.wire;
+      const hit = diagram.querySelector('path.wire-hit[role="button"][data-edge="' + key + '"]');
+      const length = line.getTotalLength(), style = getComputedStyle(line);
+      const point = distance => line.getPointAtLength(distance).matrixTransform(line.getScreenCTM());
+      const start = point(0), end = point(length);
+      return {
+        key, length, from: at(start, 'right'), to: at(end, 'left'), forward: end.x > start.x,
+        selected: line.classList.contains('is-selected'),
+        solid: style.strokeDasharray === 'none',
+        visible: style.stroke !== 'none' && Number(style.opacity) > 0 && style.markerEnd !== 'none',
+        name: hit?.tabIndex === 0 && !hit.closest('[aria-hidden="true"]') &&
+          hit.getAttribute('d') === line.getAttribute('d') && hit.getAttribute('aria-label'),
+      };
+    });
+  });
+  assert.deepEqual(routes.map(r => r.key).sort(), [...parts[id].edgeIds].sort(), 'Every connection has a line');
+  for (const route of routes) {
+    const edge = edges[route.key];
+    assert.deepEqual([route.from, route.to], [edge.from, edge.to], 'Arrow joins the right stages for ' + route.key);
+    assert.ok(route.visible && route.forward && route.length > 0, route.key);
+    assert.equal(route.solid, edge.scope === 'verified-relationship', route.key);
+    assert.ok(route.name && route.name.includes(nodes[edge.from].label) && route.name.includes(nodes[edge.to].label));
+  }
+
+  // A curved line rarely passes through the center of its bounding box. Hit its actual stroke.
+  const [choice] = routes.filter(route => !route.selected).sort((a, b) => a.length - b.length);
+  const target = await page.$('path[data-edge="' + choice.key + '"]');
+  await target.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
+  await frame(page);
+  const point = await target.evaluate(el => {
+    for (const t of [0.5, 0.25, 0.75, 0.1, 0.9]) {
+      const p = el.getPointAtLength(t * el.getTotalLength()).matrixTransform(el.getScreenCTM());
+      const x = Math.round(p.x), y = Math.round(p.y);
+      if (document.elementFromPoint(x, y) === el) return { x, y };
+    }
+  });
+  assert.ok(point, 'Pointer can reach the connection ' + choice.key);
+  if (mobile) await page.touchscreen.tap(point.x, point.y);
+  else await page.mouse.click(point.x, point.y);
+  await checkEvidence(choice.key);
+  if (id === 'claw') {
+    const lastStep = (await page.$$('#stage-index [data-site]')).at(-1);
+    for (const [index, key] of ['Enter', 'Space'].entries()) {
+      await lastStep.focus();
+      for (let n = 0; n <= index; n++) await page.keyboard.press('Tab');
+      const route = await page.evaluate(() => document.activeElement.dataset.edge);
+      assert.equal(route, routes[index].key);
+      await page.keyboard.press(key);
+      await checkEvidence(route);
+    }
+  }
+  async function checkEvidence(key) {
+    const edge = edges[key];
+    assert.equal(await page.$eval('#step-detail h3:focus', el => el.textContent), edge.label);
+    assert.equal(await page.$eval('[data-wire].is-selected', el => el.dataset.wire), key);
+    assert.deepEqual(
+      await page.$$eval('[data-site].is-endpoint', steps => steps.map(el => el.dataset.site).sort()),
+      [edge.from, edge.to].sort(),
+    );
+    assert.deepEqual(
+      await page.$$eval('#step-detail .supply-sources a', links => links.map(a => a.getAttribute('href'))),
+      [...new Set(edge.sources.map(source => source.url))],
+      'The selected connection opens its own evidence',
+    );
+  }
+}
+
 try {
   for (const [width, noWebGL] of [
     [390, true],
@@ -68,20 +144,31 @@ try {
       console.log('  ' + id + ' · ' + p.edgeIds.length + ' connections');
       if (id !== 'elbow') await activateInView('[data-atlas-part="' + id + '"]');
       await page.waitForSelector('#supply-map[data-part="' + id + '"]');
+      assert.doesNotMatch(await page.$eval('.supply-heading', el => el.innerText), /^\s*Inputs\s*$/im);
       assert.ok(
         await page.$$eval('.index-step', (steps) =>
           steps.every(
             (step) =>
               step.querySelector('.identity-name')?.textContent.trim() &&
               step.querySelector('.identity-flag[aria-label]') &&
-              getComputedStyle(step).backgroundColor === getComputedStyle(document.body).backgroundColor &&
+              getComputedStyle(step).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+              getComputedStyle(step).borderTopStyle === 'solid' &&
               !getComputedStyle(step.querySelector('.sequence-stage'))
                 .fontFamily.toLowerCase()
                 .includes('mono'),
           ),
         ),
-        'Each stage shows a company and site flag on paper with a sans-serif category',
+        'Each stage has a visible boundary, company, site flag and sans-serif category',
       );
+      if (width > 500) {
+        await page.hover('.index-step');
+        const site = await page.$eval('.index-step', el => el.dataset.site);
+        assert.deepEqual(
+          await page.$$eval('[data-wire].is-traced', lines => lines.map(el => el.dataset.wire).sort()),
+          p.edgeIds.filter(key => edges[key].from === site || edges[key].to === site).sort(),
+          'Hover traces precisely the connections for this operation',
+        );
+      }
       await activateInView('.index-step');
       assert.ok(await page.$eval('#step-detail .identity-name', (e) => e.textContent.trim()));
       assert.ok(await page.$$eval('#step-detail .identity-name, #step-detail .step-location', (items) =>
@@ -93,26 +180,7 @@ try {
       await page.waitForSelector('.edge-ends .connection-link');
       assert.equal(await page.$$('.edge-ends button').then((a) => a.length), 2);
       await frame(page);
-      const routes = await page.$$eval('button[data-wire]', (buttons) => buttons.map((b) => ({
-        key: b.dataset.wire,
-        label: b.textContent.trim(),
-        name: b.getAttribute('aria-label'),
-        selected: b.classList.contains('is-selected'),
-      })));
-      assert.deepEqual(routes.map(r => r.key).sort(), [...p.edgeIds].sort(), 'Every route remains accessible');
-      for (const route of routes) {
-        const edge = edges[route.key];
-        assert.equal(route.label, nodes[edge.to].label);
-        assert.ok(route.name.includes(nodes[edge.from].label) && route.name.includes(route.label));
-      }
-      const { key } = routes.find(route => !route.selected);
-      await activateInView('[data-wire="' + key + '"]');
-      assert.equal(await page.$eval('#step-detail h3', el => el.textContent), edges[key].label);
-      assert.deepEqual(
-        await page.$$eval('#step-detail .supply-sources a', links => links.map(a => a.getAttribute('href'))),
-        [...new Set(edges[key].sources.map(source => source.url))],
-        'The named route opens its own evidence',
-      );
+      await checkSequence(page, id, width < 500);
       const ids = new Set(p.edgeIds.flatMap((k) => [edges[k].from, edges[k].to]));
       assert.equal(await page.$$('.index-step').then((x) => x.length), ids.size);
       if (id === 'shoulder') {

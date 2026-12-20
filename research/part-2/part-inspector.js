@@ -128,7 +128,7 @@ export function mountInlineStudy(host, id, side, { onTrace, onClose, allow3D = t
   };
 }
 
-export function createInspector({ onAtlasSelect, onCloseStudy } = {}) {
+export function createInspector({ onAtlasSelect, onAtlasPreview, onCloseStudy } = {}) {
   const panel = document.querySelector('#part-study');
   const host = document.querySelector('#part-study-host');
   const map = document.querySelector('#supply-map');
@@ -144,12 +144,25 @@ export function createInspector({ onAtlasSelect, onCloseStudy } = {}) {
     version = 0;
   let atlasSide = 'left';
   const buttons = new Map();
+  const options = { signal: listeners.signal };
   for (const [id, part] of Object.entries(robotParts)) {
     if (!part.tab) continue;
     const tab = button('atlas-part', part.tab);
     tab.dataset.atlasPart = id;
     tab.setAttribute('aria-pressed', 'false');
-    tab.addEventListener('click', () => selectAtlas(id, atlasSide), { signal: listeners.signal });
+    const preview = () => onAtlasPreview?.(id, true);
+    const restore = () => onAtlasPreview?.(id, false);
+    tab.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') preview();
+    }, options);
+    tab.addEventListener('pointerleave', (event) => {
+      if (event.pointerType === 'mouse') restore();
+    }, options);
+    tab.addEventListener('focus', () => {
+      if (tab.matches(':focus-visible')) preview();
+    }, options);
+    tab.addEventListener('blur', restore, options);
+    tab.addEventListener('click', () => selectAtlas(id, atlasSide), options);
     buttons.set(id, tab);
   }
   tabs.replaceChildren(...buttons.values());
@@ -169,7 +182,7 @@ export function createInspector({ onAtlasSelect, onCloseStudy } = {}) {
       map.querySelector('#supply-title').textContent = robotParts[id].label;
     }
     try {
-      loadingAtlas ||= import('./supply-map.js?v=gripper-1')
+      loadingAtlas ||= import('./supply-map.js?v=flow-2')
         .then(({ createAtlas }) => createAtlas(map))
         .catch((error) => {
           loadingAtlas = undefined;

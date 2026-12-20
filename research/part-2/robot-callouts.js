@@ -50,6 +50,7 @@ export function mountCallouts(layer, card, open) {
       entry.button.setAttribute('aria-expanded', String(part === openPart));
     }
     place();
+    return entries.get(id)?.side;
   }
   function hitPin(event) {
     if (layer.hidden) return;

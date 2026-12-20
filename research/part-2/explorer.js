@@ -1,7 +1,7 @@
-import { createInspector } from './part-inspector.js?v=gripper-1';
+import { createInspector } from './part-inspector.js?v=flow-2';
 import { installTouchCamera } from './taku-gestures.js?v=touch-1';
 import { robotParts } from './robot-parts.js?v=gripper-1';
-import { mountCallouts } from './robot-callouts.js?v=gripper-1';
+import { mountCallouts } from './robot-callouts.js?v=flow-2';
 import { mountTakuAtmosphere } from './taku-atmosphere.js?v=drift-1';
 
 const stage = document.querySelector('.taku-stage');
@@ -30,24 +30,37 @@ const surfaceIds = ['overview', 'side', 'face', 'shoulder', 'elbow', 'wrist', 'c
 const atmosphere = mountTakuAtmosphere(stage);
 const callouts = mountCallouts(stage.querySelector('.robot-callouts'), document.querySelector('#part-study'), openStudy);
 const inspector = createInspector({
+  onAtlasPreview(id, active) {
+    if (active) stage.dataset.preview = id;
+    else if (stage.dataset.preview === id) delete stage.dataset.preview;
+    else return;
+    highlight();
+  },
   onAtlasSelect(id, side) {
     mark(id, side);
     if (stage.dataset.mode !== 'live') showStill(id, normalizeSide(id, side));
   },
   onCloseStudy() {
     openKey = undefined;
-    callouts.select(selectedPart, selectedSide, openKey);
+    highlight();
   },
 });
 
+function highlight() {
+  // A preview follows the visible pin, leaving the chosen arm and camera intact.
+  const preview = stage.dataset.preview;
+  const part = preview || selectedPart;
+  const pinSide = callouts.select(part, preview ? undefined : selectedSide, openKey);
+  controller?.selectPart(part, preview ? pinSide : selectedSide);
+}
 function mark(id, side) {
   if (!Object.hasOwn(robotParts, id)) return;
+  delete stage.dataset.preview;
   selectedPart = id;
   selectedSide = normalizeSide(id, side);
   stage.dataset.part = selectedPart;
   stage.dataset.side = selectedSide;
-  controller?.selectPart(selectedPart, selectedSide);
-  callouts.select(selectedPart, selectedSide, openKey);
+  highlight();
 }
 function openStudy(id, side, opener) {
   if (!Object.hasOwn(robotParts, id)) return;
@@ -255,7 +268,7 @@ function applyCameraButton(button) {
     pendingZoom.length = 0;
     pendingReset = !controller;
     controller?.reset();
-    controller?.selectPart(selectedPart, selectedSide);
+    highlight();
   } else {
     const factor = Number(button.dataset.zoom);
     if (controller) controller.zoom(factor);
@@ -369,7 +382,9 @@ async function openRenderer(graphics) {
       if (!stale()) openStudy(id, side, canvas);
     },
     onInspect(id, side) {
-      if (!stale()) openStudy(id, side, canvas);
+      if (stale()) return;
+      if (stage.dataset.preview) openStudy(selectedPart, selectedSide, canvas);
+      else openStudy(id, side, canvas);
     },
     onAnchors(anchors, pose) {
       if (stale()) return;
@@ -447,7 +462,7 @@ async function openRenderer(graphics) {
     pendingReset = false;
     for (const factor of pendingZoom) controller.zoom(factor);
     pendingZoom.length = 0;
-    controller.selectPart(selectedPart, selectedSide);
+    highlight();
     canvas.removeAttribute('aria-hidden');
     canvas.tabIndex = 0;
     if (pendingYaw || pendingPitch) {
