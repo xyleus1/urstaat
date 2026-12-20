@@ -1,17 +1,13 @@
-import { mountAmbient } from './ambient.js?v=full-width-1';
-
 const stage = document.getElementById('hero-motor');
 if (stage) {
-  const region = stage.closest('.hero-study');
   const video = document.getElementById('hero-startup');
-  const ambient = mountAmbient(document.getElementById('hero-waves'), region);
+  const waves = document.getElementById('hero-waves');
   const compact = matchMedia('(width < 640px)');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const fine = matchMedia('(hover: hover) and (pointer: fine)');
   const connection = navigator.connection;
   const startup = window.__heroStartup = { state: 'poster', started: performance.now(), firstMotionAt: null };
   let visible = false, away = false, manualPause = false, requestedMotion = false;
-  let playing = false, profile = '', failed = false, frame = 0, pointerFrame = 0, pointerBox, tilt = '';
+  let playing = false, profile = '', failed = false, frame = 0;
   const extension = video.canPlayType('video/mp4; codecs="avc1.42E01E"') ? 'mp4' : 'webm';
 
   function showFrame() {
@@ -40,7 +36,7 @@ if (stage) {
     failed = true;
     video.pause();
     showPoster();
-    ambient.setPlaying(false);
+    if (waves) waves.dataset.swell = 'paused';
     window.dispatchEvent(new Event('hero-startup-unavailable'));
   }
   function sync() {
@@ -50,7 +46,7 @@ if (stage) {
     if (!active) {
       playing = false;
       video.pause();
-      ambient.setPlaying(false);
+      if (waves) waves.dataset.swell = 'paused';
       if (quiet) showPoster();
       return;
     }
@@ -68,7 +64,7 @@ if (stage) {
   video.addEventListener('playing', () => {
     if (!playing) return;
     presented();
-    ambient.setPlaying(true);
+    if (waves) waves.dataset.swell = 'playing';
   });
   video.addEventListener('error', unavailable);
   const observer = new IntersectionObserver(entries => {
@@ -84,19 +80,6 @@ if (stage) {
   window.addEventListener('pagehide', () => { away = true; sync(); });
   window.addEventListener('pageshow', () => { away = false; sync(); });
 
-  // The captured CAD already supplies the turn. Only its display transform follows
-  // the pointer, so scrolling or moving the mouse never needs a mesh or shader.
-  region.addEventListener('pointerenter', () => { pointerBox = region.getBoundingClientRect(); });
-  region.addEventListener('pointermove', event => {
-    if (!playing || !fine.matches || reduced.matches || !pointerBox) return;
-    const x = (event.clientX - pointerBox.left) / pointerBox.width - .5;
-    const y = (event.clientY - pointerBox.top) / pointerBox.height - .5;
-    tilt = `translateX(-50%) perspective(1100px) rotateY(${2*x}deg) rotateX(${-2*y}deg)`;
-    if (!pointerFrame) pointerFrame = requestAnimationFrame(() => { pointerFrame = 0; stage.style.transform = tilt; });
-  }, { passive: true });
-  region.addEventListener('pointerleave', () => {
-    cancelAnimationFrame(pointerFrame); pointerFrame = 0; stage.style.removeProperty('transform');
-  });
   window.__robotHero = {
     get status() { return { active: playing && !video.paused, paused: manualPause || video.paused, time: video.currentTime }; },
     pause() { manualPause = true; sync(); },
