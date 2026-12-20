@@ -22,7 +22,7 @@ const layouts = {
 const { server, origin } = await startPreviewServer();
 let browser;
 try {
-  browser = await puppeteer.launch({ headless: true });
+  browser = await puppeteer.launch({ headless: true, args: process.env.CI ? ['--no-sandbox'] : [] });
   const page = await browser.newPage();
   page.setDefaultTimeout(120000);
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
