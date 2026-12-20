@@ -22,7 +22,11 @@ const layouts = {
 const { server, origin } = await startPreviewServer();
 let browser;
 try {
-  browser = await puppeteer.launch({ headless: true, args: process.env.CI ? ['--no-sandbox'] : [] });
+  // CI captures only the trusted local site. Its headless runner has no GPU;
+  // explicitly opt into Chromium's software WebGL implementation for exports.
+  browser = await puppeteer.launch({ headless: true, args: process.env.CI ? [
+    '--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+  ] : [] });
   const page = await browser.newPage();
   page.setDefaultTimeout(120000);
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
