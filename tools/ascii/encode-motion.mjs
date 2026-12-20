@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { rename, rm } from 'node:fs/promises';
+import { FACTORY_LOOP_SECONDS } from '../lineage/continuous-flow.mjs';
 
 function ffmpegPath() {
   if (process.env.FFMPEG) return process.env.FFMPEG;
@@ -35,7 +36,7 @@ async function* pngFrames(stream) {
 export async function encodeMotion(page, origin, output, field, cssWidth, cssHeight, phone, sourceFilm) {
   const fps = 24;
   const transmission = field === 'transmission';
-  const frames = Math.round((transmission ? 32 : 520 / 30) * fps);
+  const frames = Math.round((transmission ? 32 : FACTORY_LOOP_SECONDS) * fps);
   const density = transmission ? (phone ? 1.25 : 1) : (phone ? 1.5 : 1.25);
   const scale = Math.min(density, 1920 / cssWidth);
   const width = 2 * Math.round(cssWidth * scale / 2);
