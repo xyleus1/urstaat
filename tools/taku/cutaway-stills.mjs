@@ -30,7 +30,7 @@ try {
     content:
       '.cutaway-scene {height:550px!important;} .cutaway-camera-tools,.cutaway-hint {visibility:hidden;}',
   });
-  const studies = ['actuator', 'wrist', 'panel', 'optics'];
+  const studies = ['actuator', 'wrist', 'panel', 'optics', 'gripper'];
   const requested = process.argv[2];
   if (requested && !studies.includes(requested)) throw Error('Unknown study ' + requested);
   for (const id of requested ? [requested] : studies) {

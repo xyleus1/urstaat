@@ -1,7 +1,7 @@
-import { robotParts } from './robot-parts.js?v=inline-1';
+import { robotParts } from './robot-parts.js?v=gripper-1';
 
 const svgNS = 'http://www.w3.org/2000/svg';
-const captions = { overview: 'Enclosure', face: 'Head optics', shoulder: 'Shoulder', elbow: 'Elbow', wrist: 'Wrist' };
+const captions = { overview: 'Enclosure', face: 'Head optics' };
 
 export function mountCallouts(layer, card, open) {
   const surface = layer.parentElement;
@@ -31,7 +31,7 @@ export function mountCallouts(layer, card, open) {
     button.setAttribute('aria-expanded', 'false');
     button.setAttribute('aria-label', 'Inspect ' + part.label.toLowerCase());
     const label = document.createElement('span');
-    label.textContent = captions[id];
+    label.textContent = captions[id] || part.tab;
     button.append(label);
     button.addEventListener('click', () => open(id, button.dataset.side, button));
     layer.append(button);
@@ -50,6 +50,21 @@ export function mountCallouts(layer, card, open) {
       entry.button.setAttribute('aria-expanded', String(part === openPart));
     }
     place();
+  }
+  function hitPin(event) {
+    if (layer.hidden) return;
+    const rect = layer.getBoundingClientRect();
+    const x = event.clientX - rect.left, y = event.clientY - rect.top;
+    let closest = 4, hit;
+    for (const [id, { pin, button, side }] of entries) {
+      if (button.hidden) continue;
+      const distance = Math.hypot(x - pin.cx.baseVal.value, y - pin.cy.baseVal.value);
+      if (distance < closest) {
+        closest = distance;
+        hit = [id, side];
+      }
+    }
+    return hit;
   }
   function measure() {
     const r = surface.getBoundingClientRect();
@@ -94,7 +109,10 @@ export function mountCallouts(layer, card, open) {
       if (!entry.width) entry.width = entry.button.offsetWidth;
     }
     items.sort((a,b) => a.x - b.x);
-    const middle = Math.ceil(items.length / 2);
+    // Place the odd label on its nearer edge so the leader to the front
+    // gripper can clear the other hand on narrow screens.
+    let middle = Math.floor(items.length / 2);
+    if (items.length % 2 && items[middle].x < width / 2) middle++;
     const halves = [items.slice(0, middle), items.slice(middle)];
     const mobile = width < 680, gutter = mobile ? 8 : Math.max(18, width * .035);
     const gap = mobile ? 39 : 44;
@@ -139,6 +157,7 @@ export function mountCallouts(layer, card, open) {
   measure();
   return {
     update(anchors) { latest = anchors; place(); },
+    hitPin,
     select,
     measure,
     dispose() { sizes.disconnect(); change.disconnect(); layer.replaceChildren(); },

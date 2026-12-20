@@ -7,9 +7,26 @@ const shots = ['overview', 'side', 'face', 'shoulder', 'elbow', 'wrist', 'claw',
 const stages = new Set(['raw', 'refining', 'material', 'component', 'assembly']);
 const scopes = new Set(['representative', 'documented-process', 'verified-relationship']);
 
-test('every assembly and all 23 exploded pieces lead to a sourced step in their own network', () => {
+test('each exploded assembly has a distinct study with a complete parts list', () => {
+  const studies = Object.entries(robotParts).filter(([, part]) => part.study);
+  assert.deepEqual(Object.fromEntries(studies.map(([id, part]) => [id, part.study])), {
+    overview: 'panel', face: 'optics', shoulder: 'actuator', wrist: 'wrist', claw: 'gripper',
+  });
+  const counts = Object.entries(studyCatalog).map(([id, study]) => [id, study.parts.length]);
+  assert.deepEqual(Object.fromEntries(counts), {
+    panel: 5, optics: 6, actuator: 6, wrist: 6, gripper: 6,
+  });
+  assert.ok(studyCatalog.gripper.links.length, 'The gripper study includes its design references');
+  for (const study of Object.values(studyCatalog)) {
+    assert.ok(study.title && study.summary && study.caption);
+    for (const [label, url] of study.links) {
+      assert.ok(label && ['https:', 'file:'].includes(new URL(url).protocol), url);
+    }
+  }
+});
+
+test('every assembly and exploded piece leads to a sourced step in its own network', () => {
   assert.deepEqual(Object.keys(robotParts), Object.keys(parts));
-  assert.equal(Object.values(studyCatalog).reduce((count, study) => count + study.parts.length, 0), 23);
   for (const [id, entry] of Object.entries(robotParts)) {
     const network = parts[id].edgeIds.map((key) => edges[key]);
     const sites = new Set(network.flatMap((edge) => [edge.from, edge.to]));

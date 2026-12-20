@@ -1,7 +1,8 @@
 // WebGL and Canvas 2D share the same camera, assemblies and interactive controls.
 const assetBase = new URL('../research/part-2/cutaways/', import.meta.url);
-import { studyCatalog } from '../research/part-2/robot-parts.js?v=inline-1';
+import { studyCatalog } from '../research/part-2/robot-parts.js?v=gripper-1';
 import { installTouchCamera } from '../research/part-2/taku-gestures.js?v=touch-1';
+const defaultView = { yaw: -0.98, pitch: 0.56, roll: 1.14, zoom: 1 };
 const studyLayouts = {
   optics: {
     radii: [
@@ -36,6 +37,18 @@ const studyLayouts = {
     ],
     offsets: [-54.16, -31.82, -9.46, 12.04, 34.38, 56.3],
   },
+  gripper: {
+    view: { yaw: -1.35, pitch: 0.56, roll: 1.2, zoom: 0.9 },
+    radii: [
+      [43, 24, 24],
+      [17, 17, 11],
+      [26, 14, 5],
+      [41, 17, 7],
+      [29, 12, 30],
+      [24, 11, 23],
+    ],
+    offsets: [-120, -60, -27, 8, 63, 130],
+  },
   panel: {
     radii: [
       [42, 28, 2],
@@ -62,6 +75,7 @@ const finishes = [
   [0.026, 0.112, 0.075, 0.26, 0.46], // Solder mask
   [0.125, 0.067, 0.15, 0.58, 0.19], // Active silicon
   [0.024, 0.035, 0.045, 0.38, 0.15, 1], // Smoked protective window
+  [0.071, 0.31, 0.115, 0.02, 0.58], // DynaClaw contact pads, as in tools/taku/build.py
 ];
 const vertex = `#version 300 es
 precision highp float;
@@ -258,10 +272,10 @@ export function mountTakuCutaway(
     spinning = false,
     lastTime = 0,
     onscreen = true;
-  let yaw = -0.98,
-    pitch = 0.56,
-    zoom = 1,
-    roll = 1.14,
+  let yaw,
+    pitch,
+    zoom,
+    roll,
     moved = false,
     start = null;
   const pointers = new Map();
@@ -392,7 +406,7 @@ export function mountTakuCutaway(
       const [rx, ry, rz] = radii[i],
         z = offsets[i];
       const support = (d) =>
-        (id === 'panel' || (id === 'optics' && i < 3)
+        (id === 'panel' || (id === 'optics' && i < 3) || (id === 'gripper' && i !== 1)
           ? Math.abs(rx * d[0]) + Math.abs(ry * d[1])
           : Math.hypot(rx * d[0], ry * d[1])) + Math.abs(rz * d[2]);
       const dx = support(right),
@@ -487,10 +501,7 @@ export function mountTakuCutaway(
     invalidate();
   }
   function resetView() {
-    yaw = -0.98;
-    pitch = 0.56;
-    roll = 1.14;
-    zoom = 1;
+    ({ yaw, pitch, roll, zoom } = studyLayouts[id].view ?? defaultView);
     choose(-1);
   }
   async function setPart(next) {

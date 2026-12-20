@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { gunzipSync } from 'node:zlib';
+import { studyCatalog } from '../../research/part-2/robot-parts.js';
 
 const base = new URL('../../research/part-2/assets/', import.meta.url);
 
@@ -26,6 +28,29 @@ test('the three fixed Taku exports are self-contained GLBs within their transfer
     sizes.push(bytes.length);
   }
   assert.ok(sizes[0] < sizes[1] && sizes[1] < sizes[2], 'The three fixed exports have distinct budgets');
+});
+
+test('each exploded piece has a matching group of triangles in the published model', async () => {
+  for (const [id, study] of Object.entries(studyCatalog)) {
+    const data = gunzipSync(await readFile(new URL('../cutaways/' + id + '.bin.gz', base)));
+    const end = 4 + data.readUInt32LE();
+    const { draws, vertices, indices } = JSON.parse(data.toString('utf8', 4, end));
+    const indexStart = Math.ceil(end / 4) * 4 + vertices * 8;
+    assert.equal(data.length, indexStart + indices * 4, id);
+    const groups = new Set();
+    let cursor = 0;
+    for (const [group, , first, count] of draws) {
+      assert.equal(first, cursor, id);
+      assert.ok(count > 0 && count % 3 === 0, id);
+      cursor += count;
+      groups.add(group);
+    }
+    assert.equal(cursor, indices, id);
+    assert.deepEqual(groups, new Set(study.parts.keys()), id);
+    for (let i = indexStart; i < data.length; i += 4) {
+      assert.ok(data.readUInt32LE(i) < vertices, id + ' references a missing vertex');
+    }
+  }
 });
 
 test('desktop and portrait poster anchors land on their own visible CAD surfaces', async () => {
