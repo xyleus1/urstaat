@@ -1,3 +1,5 @@
+import { FACTORY_LOOP_SECONDS } from '../tools/lineage/continuous-flow.mjs';
+
 // Unlettered frames from the original two-route SVG animation.
 // The hero field reads RGB luminance. Its first glyph is blank at RGB zero,
 // so the black surround survives a native H.264 decoder as empty paper.
@@ -69,7 +71,7 @@ export async function createFactoryGlyphSource(stem, { signal } = {}) {
   video.loop = true;
   video.disablePictureInPicture = true;
   const lifetime = new AbortController();
-  const duration = 520 / 30;
+  const duration = FACTORY_LOOP_SECONDS;
   let loaded, disposed = false, playing = false, painted = -1;
 
   function loadFilm() {

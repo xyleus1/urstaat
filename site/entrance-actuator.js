@@ -1,7 +1,7 @@
 import { loadActuatorRenderer } from '../hero/load-renderer.js';
 
 // The poster, live animation and design exports all go through this controller.
-export function mountAsciiScene(stage) {
+export function mountAsciiScene(stage, { allowSoftware = false } = {}) {
   const factory = stage.dataset.field === 'lineage';
   const surface = document.createElement('div');
   surface.className = 'actuator-surface';
@@ -74,7 +74,7 @@ export function mountAsciiScene(stage) {
 
   async function configure() {
     const renderer = engine || await loadActuatorRenderer();
-    if (!engine && !renderer.isGlyphFieldSupported()) throw new Error('WebGL2 unavailable');
+    if (!engine && !renderer.isGlyphFieldSupported({ allowSoftware })) throw new Error('WebGL2 unavailable');
     await renderer.loadActuatorTypeface(fontURL);
     engine = renderer;
     if (disposed) return;
