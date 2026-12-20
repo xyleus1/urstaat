@@ -1,0 +1,75 @@
+name: Rebuild continuous factory
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/continuous-factory-flow]
+    paths: [tools/lineage/continuous-flow.mjs]
+permissions:
+  contents: write
+concurrency:
+  group: factory-render-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Install capture dependencies
+        run: |
+          npm --prefix site ci
+          npm --prefix hero ci
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+      - name: Verify steady-state sequence
+        run: node site/tests/factory-flow-browser.mjs
+      - name: Render all six source films and ASCII editions
+        run: |
+          node tools/lineage/factory-source.mjs
+          node tools/ascii/capture-actuator.mjs lineage --motion
+      - name: Verify generated films and update factory cache keys
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          layouts = ['wide', 'portrait', 'compact', 'square', 'landscape', 'panorama']
+          for folder in ['source', 'actuator']:
+              for layout in layouts:
+                  path = Path('site/media/lineage') / folder / (layout + '.mp4')
+                  raw = subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration:stream=width,height,codec_name', '-of', 'json', str(path)])
+                  info = json.loads(raw)
+                  assert abs(float(info['format']['duration']) - 12) < 0.05, (path, info)
+                  assert info['streams'][0]['codec_name'] == 'h264', (path, info)
+                  assert path.stat().st_size > 10000, path
+                  print(path, info['format']['duration'], path.stat().st_size)
+          path = Path('index.html')
+          text = path.read_text()
+          import re
+          text, count = re.subn(r'(site/media/lineage/actuator/[^"?]+\.png)\?v=[^" ]+', r'\1?v=continuous-flow-1', text)
+          assert count == 6, count
+          path.write_text(text)
+          PY
+      - name: Save visual checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-flow-checks
+          path: artifacts/factory-flow/
+          if-no-files-found: ignore
+      - name: Commit verified exports
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html site/media/lineage/source site/media/lineage/actuator
+          if ! git diff --cached --quiet; then
+            git commit -m 'Render continuous factory flow for all six responsive layouts'
+            git push origin HEAD:${{ github.ref_name }}
+          fi
