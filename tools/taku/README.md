@@ -50,7 +50,9 @@ The detailed exterior keeps Dyna’s elbow cap and smooths its rim from the sour
 
 The five callouts open the enclosure, optics, shoulder, wrist and DynaClaw studies. The shoulder shows the actuator design shared with the elbow. Selecting an elbow cap directly or following an existing elbow link still opens its evidence.
 
-The supply atlas stores each site, operation and evidence link in `research/part-2/supply-data.js`. The world map and manufacturing sequence use the same directed edges. The map names each locality once. Select a pin for the full facility record or a route for the evidence behind it. In the sequence, each step links to its destinations by name. Solid arrows represent published relationships and dashed arrows connect compatible processes.
+The supply atlas stores each site, operation and evidence link in `research/part-2/supply-data.js`. Hover over a part name above the map or focus it with the keyboard to highlight it on the interactive model. Select the part to change the network.
+
+The world map and manufacturing sequence use the same directed edges. The map names each locality once. Select a pin or manufacturing step for the full facility record. Select a route or arrow for the evidence behind it. Solid arrows represent published relationships and dashed arrows connect compatible processes.
 
 To rebuild the local map renderer, run `npm --prefix site run build:taku-globe`. The bundled [Natural Earth land polygons](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_110m_land.geojson) are public-domain, 1:110m geometry rounded to hundredths of a degree.
 

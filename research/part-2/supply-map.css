@@ -42,7 +42,6 @@
   gap: 24px 6%;
   margin-bottom: 32px;
 }
-.map-kicker,
 .step-kicker,
 .scope-type,
 .connection-list h5 {
@@ -55,7 +54,7 @@
   letter-spacing: -.045em;
   font-weight: 400;
   line-height: 1.11;
-  margin: 6px 0 0;
+  margin: 0;
   color: var(--bright);
 }
 .supply-heading h2:focus,
@@ -203,8 +202,8 @@
 .connection-list,
 .edge-ends { margin-top: 24px; }
 .edge-ends { margin-bottom: 22px; }
-.supply-map .connection-link,
-.supply-map .index-step {
+.supply-map .connection-link {
+  padding: 5px 0 6px;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -212,7 +211,6 @@
   gap: 5px;
   min-height: 44px;
 }
-.supply-map .connection-link { padding: 5px 0 6px; }
 .connection-link + .connection-link { margin-top: 10px; }
 .connection-link .step-name::after {
   content: '  →';
@@ -230,79 +228,120 @@
   line-height: 1.4;
   color: var(--muted);
 }
-.connection-link:is(:hover,:focus-visible) .step-name,
-.index-step:is(:hover, :focus-visible, [aria-current='true'], .is-endpoint) .step-name {
+.connection-link:is(:hover,:focus-visible) .step-name {
   color: white;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
-/* Manufacturing sequence. Each step and each of its outgoing routes is a separate link. */
+/* Only the steps are boxed. The space between them carries the dependencies. */
 .chain-index { margin-top: clamp(52px, 6vw, 94px); }
-.index-header { margin-bottom: 30px; }
+.index-header { margin-bottom: 22px; }
 .index-tools, .sequence-nav { display: flex; align-items: center; gap: 20px; }
 #step-count { color: var(--muted); font-size: 14px; }
-.sequence-nav { display: none; gap: 0; margin-right: -10px; }
+.sequence-nav { display: none; gap: 0; }
 .chain-index[data-scrolls='true'] .sequence-nav { display: flex; }
-.sequence-nav button { min-width: 44px; min-height: 44px; text-align: center; font-size: 18px; }
-.sequence-nav button:disabled { color: var(--muted); opacity: .45; cursor: default; }
+.sequence-nav button {
+  min-width: 44px;
+  min-height: 44px;
+  text-align: center;
+  font-size: 18px;
+  border: 1px solid var(--line);
+}
+.sequence-nav button + button { border-left: 0; }
+.sequence-nav button:disabled { color: var(--muted); cursor: default; }
+.sequence-nav button:enabled:hover { background: var(--surface); }
 .sequence-window {
   container-type: inline-size;
   overflow-x: auto;
   scrollbar-width: thin;
   scrollbar-color: #404749 transparent;
   overscroll-behavior-x: contain;
-  scroll-padding-inline: 3px;
+  scroll-padding-inline: 4px;
   scroll-snap-type: x proximity;
 }
 .stage-index {
-  --page-size: 1;
-  --column-gap: clamp(24px, 3vw, 56px);
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(3, auto);
-  grid-auto-columns: calc((100% + var(--column-gap)) / var(--page-size) - var(--column-gap));
-  gap: 32px var(--column-gap);
-  list-style: none;
-  margin: 0;
-  padding: 4px 3px 24px;
-}
-@container (min-width: 340px) { .stage-index { --page-size: 2; } }
-@container (min-width: 655px) { .stage-index { --page-size: 3; } }
-@container (min-width: 935px) { .stage-index { --page-size: 4; } }
-@container (min-width: 1240px) { .stage-index { --page-size: 5; } }
-.stage-index li { scroll-snap-align: start; min-width: 0; }
-.atlas-body .index-step { background: var(--paper); }
-.index-step .step-name { margin-bottom: 3px; }
-.supply-map .step-route {
+  --visible: 2;
+  --gap: clamp(44px, 4vw, 62px);
   position: relative;
   display: flex;
+  width: max-content;
+  gap: var(--gap);
+  padding: 4px 4px 18px;
+}
+@container (min-width: 625px) { .stage-index { --visible: 3; } }
+@container (min-width: 895px) { .stage-index { --visible: 4; } }
+@container (min-width: 1170px) { .stage-index { --visible: 5; } }
+@container (min-width: 1460px) { .stage-index { --visible: 6; } }
+.stage-column {
+  width: max(118px, calc((100cqw - 8px + var(--gap)) / var(--visible) - var(--gap)));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  scroll-snap-align: start;
+}
+.atlas-body .index-step {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 18px 1fr;
   align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.4;
+  padding: 13px 14px;
+  gap: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
   overflow-wrap: anywhere;
 }
-.step-route::before {
-  content: '';
-  flex: 0 0 16px;
-  border-top: 1px dashed currentColor;
+.index-step .step-name { margin-bottom: 3px; font-size: 15px; font-weight: 500; }
+.index-step .supply-identity { display: contents; }
+.index-step :is(.step-name, .sequence-stage, .identity-name:first-child) { grid-column: 1 / -1; }
+.index-step .identity-flag { width: 16px; justify-self: center; }
+.index-step .identity-name { font-size: 13px; }
+.index-step small { font-size: 12px; }
+.atlas-body .index-step:is(:hover, :focus-visible) { border-color: var(--muted); }
+.atlas-body .index-step:is([aria-current="true"], .is-endpoint) {
+  border-color: #ffc3a4;
 }
-.step-route::after {
-  content: '';
+.stage-index > svg {
   position: absolute;
-  width: 5px;
-  height: 5px;
-  margin-left: 10px;
-  border-top: 1px solid;
-  border-right: 1px solid;
-  transform: rotate(45deg);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-.step-route.is-recorded::before { border-top-style: solid; }
-.step-route.is-selected, .step-route:hover { color: var(--bright); }
-.step-route:hover { text-decoration: underline; text-underline-offset: 3px; }
+.wire-space { height: 24px; }
+.stage-index [data-wire] {
+  fill: none;
+  stroke: #969fa3;
+  stroke-width: 1.25;
+  stroke-dasharray: 4 3;
+  marker-end: url(#sequence-arrow);
+}
+.stage-index [data-wire].is-recorded { stroke-dasharray: none; }
+#sequence-arrow { fill: #b4bdc0; }
+.stage-index [data-wire].is-traced { stroke: white; stroke-width: 2; }
+.stage-index [data-wire].is-selected { stroke: #ffc3a4; stroke-width: 2; }
+.stage-index .wire-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 24;
+  pointer-events: stroke;
+  cursor: pointer;
+  outline: none;
+}
+.stage-index [data-wire]:has(+ .wire-hit:is(:hover, :focus-visible)) { stroke: white; stroke-width: 3; }
+@container (max-width: 440px) {
+  .atlas-body .index-step { padding: 10px 8px; column-gap: 5px; }
+  .index-step .step-name { font-size: 14px; }
+  .index-step .identity-name { font-size: 12px; }
+}
+@container (max-width: 340px) {
+  .stage-index { --gap: 34px; }
+  .atlas-body .index-step { padding: 9px 6px; column-gap: 4px; }
+  .index-step .identity-name { letter-spacing: -.02em; }
+}
 .atlas-notes { margin-top: 28px; }
 .atlas-notes summary { cursor: pointer; padding: 14px 0; font-size: 15px; }
 .atlas-notes p {
@@ -336,5 +375,5 @@
 }
 @media (any-pointer: coarse) {
   .supply-sources { row-gap: 0; }
-  .supply-sources a, .supply-map .step-route { min-height: 44px; }
+  .supply-sources a { min-height: 44px; }
 }

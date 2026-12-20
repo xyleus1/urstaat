@@ -188,9 +188,8 @@ export function createAtlas(root) {
       } else b.removeAttribute('aria-current');
       b.classList.toggle('is-endpoint', !!e && (b.dataset.site === e.from || b.dataset.site === e.to));
     }
-    for (const route of index.querySelectorAll('[data-wire]')) {
-      const edge = edges[route.dataset.wire];
-      route.classList.toggle(
+    for (const { edge, path } of routes) {
+      path.classList.toggle(
         'is-selected',
         item.kind === 'edge' ? edge.id === item.id : edge.from === item.id || edge.to === item.id,
       );
@@ -211,56 +210,194 @@ export function createAtlas(root) {
     back.disabled = sequence.scrollLeft < 1;
     next.disabled = sequence.scrollLeft >= end - 1;
   }
-  const observer = new ResizeObserver(updatePaging);
-  observer.observe(sequence);
   sequence.addEventListener('scroll', updatePaging, { passive: true });
   for (const control of [back, next]) {
     control.onclick = () => {
-      const first = index.firstElementChild;
-      if (!first) return;
-      const stride = first.getBoundingClientRect().width + parseFloat(getComputedStyle(index).columnGap);
-      const page = Number(getComputedStyle(index).getPropertyValue('--page-size'));
+      const column = index.querySelector('.stage-column');
+      if (!column) return;
+      const stride = column.getBoundingClientRect().width + parseFloat(getComputedStyle(index).columnGap);
+      // Keep one common column in view when paging through a long process.
+      const page = Math.max(1, Math.round(sequence.clientWidth / stride) - 1);
       sequence.scrollBy({
         left: Number(control.dataset.sequenceScroll) * page * stride,
         behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth',
       });
     };
   }
-  function renderIndex() {
-    index.replaceChildren();
-    // List each input before its outputs. Branches stay legible on small screens
-    // because every link names its destination, even when it's offscreen.
-    const seen = new Set();
-    function addStep(n) {
-      if (seen.has(n.id)) return;
-      seen.add(n.id);
-      for (const e of network) if (e.to === n.id) addStep(nodes[e.from]);
-      const step = element('li');
-      const b = button('', () => pick({ kind: 'node', id: n.id }, true, true), 'index-step');
-      b.dataset.site = n.id;
-      b.dataset.stage = n.stage;
-      b.append(
-        element('small', 'sequence-stage', stages[n.stage]),
-        element('span', 'step-name', n.label),
-        companyIdentity(n),
-        element('small', 'sequence-location', n.place),
-      );
-      step.append(b);
-      for (const e of network) {
-        if (e.from !== n.id) continue;
-        const target = nodes[e.to].label;
-        const route = button(target, () => pick({ kind: 'edge', id: e.id }, true, true), 'step-route');
-        route.dataset.wire = e.id;
-        route.classList.toggle('is-recorded', e.scope === 'verified-relationship');
-        route.title = e.label;
-        route.setAttribute('aria-label', n.label + ' to ' + target + ' · ' + e.label);
-        step.append(route);
+
+  function makeStep(n) {
+    const b = button('', () => pick({ kind: 'node', id: n.id }, true, true), 'index-step');
+    b.dataset.site = n.id;
+    b.dataset.stage = n.stage;
+    b.append(
+      element('small', 'sequence-stage', stages[n.stage]),
+      element('span', 'step-name', n.label),
+      companyIdentity(n),
+      element('small', 'sequence-location', n.place),
+    );
+    // Trace both ends of this operation without changing the open record.
+    function trace(active) {
+      for (const { edge, path } of routes) {
+        if (edge.from === n.id || edge.to === n.id) path.classList.toggle('is-traced', active);
       }
-      index.append(step);
     }
-    sites.forEach(addStep);
-    sequence.scrollLeft = 0;
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') trace(true); });
+    b.addEventListener('pointerleave', () => trace(false));
+    b.addEventListener('focus', () => trace(b.matches(':focus-visible')));
+    b.addEventListener('blur', () => trace(false));
+    return b;
+  }
+
+  const diagram = index.querySelector('svg');
+  const wires = diagram.querySelector('g');
+  let routes = [];
+  function makeWire(edge, stops) {
+    const ns = diagram.namespaceURI;
+    const path = document.createElementNS(ns, 'path');
+    path.dataset.wire = edge.id;
+    path.classList.toggle('is-recorded', edge.scope === 'verified-relationship');
+    const hit = document.createElementNS(ns, 'path');
+    hit.setAttribute('class', 'wire-hit');
+    hit.setAttribute('role', 'button');
+    hit.setAttribute('tabindex', '0');
+    hit.dataset.edge = edge.id;
+    const label = nodes[edge.from].label + ' to ' + nodes[edge.to].label + ' · ' + edge.label;
+    hit.setAttribute('aria-label', label);
+    const title = document.createElementNS(ns, 'title');
+    title.textContent = label;
+    hit.append(title);
+    const activate = () => pick({ kind: 'edge', id: edge.id }, true, true);
+    hit.addEventListener('click', activate);
+    hit.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      activate();
+    });
+    wires.append(path, hit);
+    return { edge, path, hit, stops };
+  }
+
+  // Fan connections out in the same vertical order as the adjacent column.
+  function port(box, neighbors, other) {
+    if (neighbors.length === 1) return box.y;
+    const i = neighbors.filter(n => n.order < other.order).length;
+    const gap = Math.min(26, (box.height - 22) / (neighbors.length - 1));
+    return box.y + (i - (neighbors.length - 1) / 2) * gap;
+  }
+
+  // Measure the rendered blocks so wrapped company names, late font loads
+  // and changes in screen width keep arrows attached to the same steps.
+  function drawWires() {
     updatePaging();
+    const ref = index.getBoundingClientRect();
+    if (!ref.width) return;
+    const boxes = new Map();
+    for (const el of index.querySelectorAll('.index-step, .wire-space')) {
+      const b = el.getBoundingClientRect();
+      boxes.set(el, {
+        left: b.left - ref.left, right: b.right - ref.left,
+        y: b.top - ref.top + b.height / 2, height: b.height,
+      });
+    }
+    for (const { path, hit, stops } of routes) {
+      let d = '';
+      for (let i = 1; i < stops.length; i++) {
+        const from = stops[i - 1], to = stops[i];
+        const a = boxes.get(from.el), b = boxes.get(to.el);
+        const y1 = port(a, from.outputs, to), y2 = port(b, to.inputs, from);
+        const mid = (a.right + b.left) / 2;
+        d += i === 1 ? `M${a.right},${y1}` : ` H${a.right}`;
+        d += ` C${mid},${y1} ${mid},${y2} ${b.left},${y2}`;
+      }
+      path.setAttribute('d', d);
+      hit.setAttribute('d', d);
+    }
+  }
+  const observer = new ResizeObserver(drawWires);
+
+  // A step and a clear passage for a long wire both occupy one row.
+  function row(el) {
+    return { el, inputs: [], outputs: [] };
+  }
+
+  // Work back from the finished parts so short branches can join the
+  // sequence near their consumers. Spread crowded columns into available
+  // space on the left, always keeping a step after its prerequisites.
+  function placeSteps(steps) {
+    const distance = new Map();
+    function remaining(id) {
+      if (!distance.has(id)) {
+        const outputs = network.filter(e => e.from === id);
+        distance.set(id, Math.max(0, ...outputs.map(e => 1 + remaining(e.to))));
+      }
+      return distance.get(id);
+    }
+    const last = Math.max(...sites.map(n => remaining(n.id)));
+    const sizes = Array(last + 1).fill(0);
+    for (const [id, step] of steps) {
+      step.column = last - distance.get(id);
+      step.order = step.column;
+      sizes[step.column]++;
+    }
+    for (const [id, step] of steps) {
+      const inputs = network.filter(e => e.to === id);
+      const first = Math.max(0, ...inputs.map(e => 1 + steps.get(e.from).column));
+      if (first === step.column) continue;
+      const smallest = Math.min(...sizes.slice(first, step.column));
+      if (sizes[step.column] > smallest + 1) {
+        sizes[step.column]--;
+        step.column = sizes.indexOf(smallest, first);
+        sizes[step.column]++;
+      }
+    }
+    const columns = sizes.map(() => []);
+    for (const step of steps.values()) columns[step.column].push(step);
+    return columns;
+  }
+
+  function renderIndex() {
+    observer.disconnect();
+    index.replaceChildren(diagram);
+    wires.replaceChildren();
+    const steps = new Map(sites.map(n => [n.id, row(makeStep(n))]));
+    const columns = placeSteps(steps);
+    routes = network.map((edge) => {
+      const from = steps.get(edge.from), to = steps.get(edge.to);
+      const stops = [from];
+      for (let i = from.column + 1; i < to.column; i++) {
+        const space = row(element('span', 'wire-space'));
+        columns[i].push(space);
+        stops.push(space);
+      }
+      stops.push(to);
+      for (let i = 1; i < stops.length; i++) {
+        stops[i - 1].outputs.push(stops[i]);
+        stops[i].inputs.push(stops[i - 1]);
+      }
+      return makeWire(edge, stops);
+    });
+
+    // Group branches by the average row of their destinations. Break ties
+    // by origin so that paths from the same source stay together.
+    const average = neighbors => neighbors.reduce((sum, n) => sum + n.order, 0) / neighbors.length;
+    for (const column of columns) {
+      for (const step of column) {
+        if (step.inputs.length) step.order = average(step.inputs);
+      }
+    }
+    const destination = step => step.outputs.length ? average(step.outputs) : 0;
+    for (const column of columns.reverse()) {
+      column.sort((a, b) => destination(a) - destination(b) || a.order - b.order);
+      const section = element('div', 'stage-column');
+      column.forEach((step, i) => {
+        step.order = i;
+        section.append(step.el);
+      });
+      index.prepend(section);
+    }
+    sequence.scrollLeft = 0;
+    observer.observe(index);
+    for (const step of steps.values()) observer.observe(step.el);
   }
   return {
     setPart(id, focusNode) {
@@ -283,7 +420,7 @@ export function createAtlas(root) {
       pick({ kind: 'node', id: fromStudy ? focusNode : part.focusNode }, fromStudy ? true : 'opening');
       root.dataset.part = id;
     },
-    resize: updatePaging,
+    resize: drawWires,
     destroy() {
       disposed = true;
       visibility.disconnect();

@@ -25,8 +25,7 @@ const pin = (page, id) =>
   ]);
 
 async function assertStationary(page, expected, originalTier, message) {
-  const actual = await pin(page, 'face');
-  const tier = await page.$eval('.taku-stage', (el) => el.dataset.tier);
+  const { normalFace: actual, tier } = await pose(page);
   if (tier === originalTier) assert.deepEqual(actual, expected, message);
   else {
     // WebGL locates the visible surface on a 220-sample label map. Canvas uses
@@ -38,6 +37,17 @@ async function assertStationary(page, expected, originalTier, message) {
       message,
     );
   }
+}
+// A slow GPU can hand off to Canvas 2D between browser round trips.
+// Compare each pin with the graphics tier that actually positioned it.
+function pose(page) {
+  return page.$eval('.taku-stage', stage => {
+    function position(part) {
+      const node = stage.querySelector('g[data-part="' + part + '"] circle');
+      return ['cx', 'cy'].map(key => Number(node.getAttribute(key)));
+    }
+    return { normal: position('claw'), normalFace: position('face'), tier: stage.dataset.tier };
+  });
 }
 async function press(page, selector, mobile) {
   await page.waitForSelector(selector + ':enabled', { visible: true });
@@ -105,6 +115,57 @@ async function pressSurface(page, id, mobile, dx = 0) {
   if (mobile) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
 }
+async function checkAtlasPreview(page, side) {
+  const tab = '[data-atlas-part="claw"]';
+  const selection = () => page.evaluate(() => [
+    document.querySelector('.taku-stage').dataset.part,
+    document.querySelector('.taku-stage').dataset.view,
+    document.querySelector('#supply-map').dataset.part,
+    document.querySelector('[data-atlas-part][aria-pressed="true"]').dataset.atlasPart,
+    document.querySelector('#part-study').hidden,
+    location.hash,
+  ]);
+  await page.mouse.move(4, 4);
+  await page.focus(canvas);
+  await page.$eval(tab, el => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+  await frame(page);
+  const initial = await selection();
+  const [x, y] = await pin(page, 'claw');
+  const box = await (await page.$(canvas)).boundingBox();
+  // Sample the gripper above its pin, excluding the leader and the button itself.
+  const top = await page.evaluate(() => scrollY);
+  const clip = {
+    x: Math.round(box.x + x) - 45,
+    y: Math.round(top + box.y + y) - 55,
+    width: 90, height: 45,
+  };
+  const picture = () => page.screenshot({ clip });
+  const before = Buffer.from(await picture());
+  async function assertPreview(active) {
+    await page.waitForSelector(active
+      ? '.taku-stage[data-preview="claw"] ' + callout('claw') + '[data-selected][data-side="' + side + '"]'
+      : '.taku-stage:not([data-preview])');
+    assert.deepEqual(await selection(), initial, 'Preview preserves the selected part, evidence and camera');
+    // A worker may still be painting the next frame.
+    for (let i = 0; i < 10; i++) {
+      await frame(page);
+      const changed = !before.equals(await picture());
+      if (changed === active) return;
+    }
+    assert.fail(side + ' gripper did not ' + (active ? 'highlight' : 'return to its original appearance'));
+  }
+  await page.hover(tab);
+  await assertPreview(true);
+  await page.mouse.move(4, 4);
+  await assertPreview(false);
+  await page.focus('[data-atlas-part="wrist"]');
+  await page.keyboard.press('Tab');
+  await assertPreview(true);
+  await page.focus('#supply-title');
+  await assertPreview(false);
+  await headerScroll(page);
+}
+
 async function surfaceTouch(client, x, y, dx, dy, fingers = 1) {
   const points = (step) => Array.from({ length: fingers }, (_, id) => ({
     id: id + 1, x: x + dx * step / 5 - id * 68, y: y + dy * step / 5,
@@ -127,7 +188,15 @@ async function checkSecondaryViewer(page, client, selector) {
   const top = await page.evaluate(() => scrollY);
   // Keep the viewport fixed. An offscreen capture can temporarily resize it to 1x1.
   const picture = () => element.screenshot({ captureBeyondViewport: false });
-  const before = Buffer.from(await picture());
+  // The canvas can be visible before its first live frame has been composited.
+  // Start the gesture from a settled image, even on software WebGL.
+  let before = Buffer.from(await picture());
+  for (let i = 0; i < 8; i++) {
+    await frame(page);
+    const sample = Buffer.from(await picture());
+    if (before.equals(sample)) break;
+    before = sample;
+  }
   await surfaceTouch(client, x, y, 0, -84);
   await page.waitForFunction(start => scrollY > start + 20, {}, top);
   await headerScroll(page);
@@ -190,6 +259,7 @@ try {
     );
     assert.deepEqual(labels.map(([id]) => id).sort(), ['claw', 'face', 'overview', 'shoulder', 'wrist']);
     assert.equal(labels.find(([id]) => id === 'claw')[1], 'End effector');
+    if (!mobile) await checkAtlasPreview(page, 'left');
     // Mimic new font metrics while the camera and viewport remain stationary.
     const caption = await page.$(callout('face'));
     await caption.evaluate(el => { el.style.letterSpacing = '1.25px'; });
@@ -211,19 +281,10 @@ try {
     assert.equal(await page.$('#engage-model'), null);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const size = () => page.$eval(canvas, (c) => [c.width, c.height]);
-    // Capture pin positions and their renderer together. A slow GPU can hand
-    // off to Canvas 2D between any two round trips to the browser.
-    const pose = () => page.$eval('.taku-stage', stage => {
-      function position(part) {
-        const node = stage.querySelector('g[data-part="' + part + '"] circle');
-        return ['cx', 'cy'].map(key => Number(node.getAttribute(key)));
-      }
-      return { normal: position('claw'), normalFace: position('face'), tier: stage.dataset.tier };
-    });
     const client = await page.createCDPSession();
     if (mobile) {
       await page.waitForSelector('.stage-tools .touch-hint', { visible: true });
-      const { normalFace, tier } = await pose();
+      const { normalFace, tier } = await pose(page);
       const [x, y] = await surfacePoint(page, 'claw');
       await surfaceTouch(client, x, y, 7, -120);
       await page.waitForFunction(() => scrollY > 50);
@@ -243,7 +304,7 @@ try {
     }
     // Rotate directly over a pickable joint without an activation tap.
     await page.waitForSelector('.taku-stage[data-settled="overview"]');
-    const { normal, normalFace, tier } = await pose();
+    const { normal, normalFace, tier } = await pose(page);
     const scrollBeforeDrag = await page.evaluate(() => scrollY);
     const originalSize = await size();
     await orbitDrag(page, client, mobile);
@@ -273,8 +334,7 @@ try {
       await resetPose(page, mobile, normalFace);
       assert.ok(await page.$eval('#part-study', el => el.hidden), 'A pinch across a label cannot select a joint');
     }
-    const resetFace = await pin(page, 'face');
-    const resetTier = await page.$eval('.taku-stage', (e) => e.dataset.tier);
+    const { normalFace: resetFace, tier: resetTier } = await pose(page);
     await press(page, callout('face'), mobile);
     await page.waitForSelector('#part-study-host[data-part="face"]');
     await page.waitForSelector('.study-piece');
@@ -363,6 +423,11 @@ try {
     await page.waitForSelector('#part-study-host[data-part="claw"][data-side="right"] .study-piece');
     assert.doesNotMatch(await page.$eval('.study-title', (e) => e.textContent), /\b(left|right)\b/i);
     await page.keyboard.press('Escape');
+    if (!mobile) {
+      await page.click('[data-atlas-part="base"]');
+      await page.waitForSelector('#supply-map[data-part="base"]');
+      await checkAtlasPreview(page, 'right');
+    }
     if (
       software &&
       width === 390 &&

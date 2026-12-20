@@ -20,11 +20,11 @@
   <link rel="stylesheet" href="../../site/site.css?v=read-part-2-20261122-1">
   <link rel="stylesheet" href="explorer.css?v=gripper-1">
   <link rel="stylesheet" href="taku-atmosphere.css?v=drift-1">
-  <link rel="stylesheet" href="supply-map.css?v=gripper-1">
+  <link rel="stylesheet" href="supply-map.css?v=flow-2">
   <link rel="stylesheet" href="supply-identity.css?v=gripper-1">
   <link rel="stylesheet" href="cutaways/cutaways.css?v=gripper-1">
   <link rel="stylesheet" href="../../site/chapters.css?v=chapters-1">
-  <script type="module" src="explorer.js?v=gripper-1"></script>
+  <script type="module" src="explorer.js?v=flow-2"></script>
   <script type="module" src="../../site/mobile-link-arrows.js?v=1"></script>
 </head>
 <body>
@@ -77,7 +77,7 @@
       </section>
       <section class="supply-map" id="supply-map" aria-labelledby="supply-title">
         <div class="supply-heading">
-          <div><p class="map-kicker">Inputs</p><h2 id="supply-title" tabindex="-1">Torso enclosure</h2></div>
+          <h2 id="supply-title" tabindex="-1">Torso enclosure</h2>
           <p id="supply-summary"></p>
           <div id="atlas-parts" class="atlas-parts" role="group" aria-label="Robot parts"></div>
         </div>
@@ -116,7 +116,16 @@
               </div>
             </div>
             <div class="sequence-window" tabindex="0" aria-label="Manufacturing sequence">
-              <ol class="stage-index" id="stage-index"></ol>
+              <div class="stage-index" id="stage-index">
+                <svg role="group" aria-label="Manufacturing connections">
+                  <defs>
+                    <marker id="sequence-arrow" refX="8" refY="4" markerWidth="8" markerHeight="8" orient="auto" markerUnits="userSpaceOnUse">
+                      <path d="M0 0 8 4 0 8Z"/>
+                    </marker>
+                  </defs>
+                  <g></g>
+                </svg>
+              </div>
             </div>
           </div>
           <details class="atlas-notes">
