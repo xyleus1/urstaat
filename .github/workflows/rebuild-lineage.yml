@@ -1,13 +1,18 @@
-name: Rebuild continuous factory
+name: Check continuous factory
 on:
   workflow_dispatch:
-  push:
-    branches: [fix/continuous-factory-flow]
+  pull_request:
     paths:
-      - tools/lineage/continuous-flow.mjs
+      - tools/lineage/**
+      - tools/ascii/capture-actuator.mjs
+      - tools/ascii/encode-motion.mjs
+      - site/entrance-actuator.js
+      - site/factory-glyph-source.js
+      - site/media/lineage/**
+      - site/tests/factory-flow-browser.mjs
       - .github/workflows/rebuild-lineage.yml
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: factory-render-${{ github.ref }}
   cancel-in-progress: true
@@ -17,9 +22,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
-          fetch-depth: 1
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -31,56 +33,39 @@ jobs:
           npm --prefix hero ci
           sudo apt-get update -qq
           sudo apt-get install -qq -y ffmpeg
-      - name: Preflight the ASCII renderer
-        run: node tools/ascii/capture-actuator.mjs lineage wide
       - name: Verify steady-state sequence
         run: node site/tests/factory-flow-browser.mjs
-      - name: Render all six source films
-        run: node tools/lineage/factory-source.mjs
-      - name: Render all six ASCII editions
-        run: node tools/ascii/capture-actuator.mjs lineage --motion
-      - name: Verify generated films and update factory cache keys
+      - name: Render source films and ASCII editions
+        if: github.event_name == 'workflow_dispatch'
         run: |
-          python - <<'PY'
-          import json, re, shutil, subprocess
+          node tools/lineage/factory-source.mjs
+          node tools/ascii/capture-actuator.mjs lineage --motion
+      - name: Verify all factory films and posters
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
           from pathlib import Path
-          layouts = ['wide', 'portrait', 'compact', 'square', 'landscape', 'panorama']
-          for folder in ['source', 'actuator']:
-              for layout in layouts:
-                  path = Path('site/media/lineage') / folder / (layout + '.mp4')
-                  raw = subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration:stream=width,height,codec_name', '-of', 'json', str(path)])
-                  info = json.loads(raw)
-                  assert abs(float(info['format']['duration']) - 12) < 0.05, (path, info)
-                  assert info['streams'][0]['codec_name'] == 'h264', (path, info)
-                  assert path.stat().st_size > 10000, path
-                  print(path, info['format']['duration'], path.stat().st_size)
-          checks = Path('artifacts/factory-flow/ascii')
-          checks.mkdir(parents=True, exist_ok=True)
-          for layout in layouts:
-              shutil.copy2(Path('site/media/lineage/actuator') / (layout + '.png'), checks / (layout + '-poster.png'))
-          for layout in ['wide', 'portrait']:
-              movie = Path('site/media/lineage/actuator') / (layout + '.mp4')
-              subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', '1', '-i', str(movie), '-frames:v', '1', str(checks / (layout + '-moving.png'))], check=True)
-          path = Path('index.html')
-          text = path.read_text()
-          text, count = re.subn(r'(site/media/lineage/actuator/[^"?]+\.png)\?v=[^" ]+', r'\1?v=continuous-flow-1', text)
-          assert count == 6, count
-          path.write_text(text)
+          for folder, still, fps in [('source', 'webp', 30), ('actuator', 'png', 24)]:
+              for layout in ['wide', 'portrait', 'compact', 'square', 'landscape', 'panorama']:
+                  movie = Path('site/media/lineage') / folder / (layout + '.mp4')
+                  info = json.loads(subprocess.check_output([
+                      'ffprobe', '-v', 'error', '-show_streams', '-of', 'json', str(movie)
+                  ]))
+                  stream, = info['streams']
+                  assert stream['codec_name'] == 'h264', movie
+                  assert int(stream['nb_frames']) == fps * 12, movie
+                  assert abs(float(stream['duration']) - 12) < 0.05, movie
+                  assert movie.with_suffix('.' + still).stat().st_size > 0, movie
+                  print(movie, stream['duration'], movie.stat().st_size)
           PY
-      - name: Save visual checks
-        if: always()
+      - name: Save rebuilt factory assets
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: factory-flow-checks
-          path: artifacts/factory-flow/
-          if-no-files-found: ignore
-          overwrite: true
-      - name: Commit verified exports
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add index.html site/media/lineage/source site/media/lineage/actuator
-          if ! git diff --cached --quiet; then
-            git commit -m 'Render continuous factory flow for all six responsive layouts'
-            git push origin HEAD:${{ github.ref_name }}
-          fi
+          name: factory-exports
+          path: |
+            site/media/lineage/source/
+            site/media/lineage/actuator/
+      - name: Verify software rendering
+        if: github.event_name == 'pull_request'
+        run: node tools/ascii/capture-actuator.mjs lineage wide

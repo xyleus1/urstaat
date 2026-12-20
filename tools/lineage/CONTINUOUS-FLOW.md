@@ -1,42 +1,38 @@
-# Continuous landing-page factory
+# Landing page factory
 
-`continuous-flow.mjs` supplies the steady-state clock for the landing animation.
-It reuses the engraved SVG machines without changing the interactive study's
-single-route demonstrations in `site/lineage.js`.
+Both rows of the production line run as soon as the factory comes into view.
+A new item enters each transfer path every two seconds. Each item takes six
+seconds to cross, so two or three are visible on each path throughout the loop.
+The sorter feeds alternating offcuts to the bins. The last transfer carries
+slabs from the caster to the rolling stand. The capped primary-metal line
+stays separate because there is no documented connection to that caster.
 
-Both routes operate simultaneously. Each documented transfer path has a fixed
-pool of three parcels, with six seconds of travel and a new parcel every two
-seconds. The sorter has interleaved offcuts, while the refinery, casting and
-rolling mechanisms keep working. The line is already occupied at frame zero.
-No parcel crosses the unsupported primary-metal connection between the two
-histories.
-
-The source films and ASCII exports share `FACTORY_LOOP_SECONDS` (12 seconds).
-All repeating machine clocks divide that duration. Exports omit the duplicate
-endpoint and contain no finished-batch pause. The existing reduced-motion,
-save-data, offscreen pause and static-poster behavior in `site/entrances.js`
-is unchanged.
+The animation uses the engraved SVGs and leaves the interactive study in
+`site/lineage.js` unchanged. `continuous-flow.mjs` sets a 12-second loop for
+both the source and the ASCII exports. The last frame leads straight into
+frame zero. The homepage still uses `site/entrances.js` to pause playback
+offscreen and show a still when the reader prefers less motion or data.
 
 ## Rebuild
 
-Install the site's and hero's locked dependencies, and make FFmpeg available:
+With FFmpeg on the path, run these commands from the repository root.
 
 ```sh
 npm --prefix site ci
-npm --prefix hero ci
 node site/tests/factory-flow-browser.mjs
 node tools/lineage/factory-source.mjs
 node tools/ascii/capture-actuator.mjs lineage --motion
 ```
 
-Commit all six `site/media/lineage/source/` movies and stills, all six
-`site/media/lineage/actuator/` movies and PNGs, and bump the lineage picture
-cache keys in `index.html`. Do not rebuild only the ASCII layer from stale
-source movies.
+Rebuild the source movies first. The ASCII renderer reads those movies and
+their WebP stills. Commit the six pairs in `site/media/lineage/source/` and
+the matching MP4 and PNG files in `site/media/lineage/actuator/`. Update
+the six lineage picture cache keys in `index.html` so visitors get both
+the new poster and the new movie.
 
-The browser test checks every responsive drawing, verifies continuously
-occupied transfer paths and a bounded specimen pool, rejects invalid geometry
-and duplicate SVG IDs, and compares the initial and loop-endpoint pixels.
-It writes visual checks to `artifacts/factory-flow/`. The scoped GitHub Actions
-workflow runs these checks before committing regenerated exports; it can also
-be started manually.
+The browser test checks every layout for moving items, stable element counts,
+valid geometry, unique IDs and matching pixels at both ends of the loop.
+It writes comparison frames to `artifacts/factory-flow/`. The **Check
+continuous factory** workflow checks the committed movies on pull requests.
+Running it manually also rebuilds the media and uploads the results as
+`factory-exports` for review.
