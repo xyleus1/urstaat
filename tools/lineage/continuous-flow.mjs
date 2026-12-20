@@ -61,7 +61,10 @@ export function prepareFactoryFlow(svg) {
   const web = JSON.parse(get('[data-web]').dataset.web);
   const basis = web.basis;
   const project = (x, y, z) => basis[0].map((a, k) => a * x + basis[1][k] * y + basis[2][k] * z);
-  const transferSpecs = [['sorted-cast', 'trim'], ['ore-refinery', 'slurry'], ['refinery-smelter', 'powder']];
+  const transferSpecs = [
+    ['ore-refinery', 'slurry'], ['refinery-smelter', 'powder'],
+    ['sorted-cast', 'trim'], ['cast-sheet', 'slab'],
+  ];
   const transfers = transferSpecs.map(([id, material]) => {
     const path = get(`[data-track="${id}"]`);
     const length = path.getTotalLength();
@@ -70,8 +73,21 @@ export function prepareFactoryFlow(svg) {
     const points = Array.from({ length: count + 1 }, (_, i) => {
       const p = path.getPointAtLength(length * i / count); return [p.x, p.y];
     });
-    const nodes = [0, 1, 2].map(() => {
-      const node = clone(pieces.signal, id); node.dataset.material = material; return node;
+    const nodes = transferPhases(0).map(() => {
+      const node = clone(pieces.signal, id);
+      node.dataset.material = material;
+      // Keep the silhouettes legible after the ASCII conversion. The final
+      // transfer uses the casting machine's own slab, centered on its track.
+      if (material === 'slab') {
+        const slab = pieces.slab.cloneNode(true);
+        slab.removeAttribute('data-motion');
+        set(slab, 'transform', 'scale(.82 .6) translate(-25.45 1.35)');
+        node.classList.remove('sample');
+        node.replaceChildren(slab);
+      } else if (material !== 'trim') {
+        set(node.querySelector('.sample-' + material), 'transform', 'scale(1.3 2.1)');
+      }
+      return node;
     });
     return { points, nodes };
   });
@@ -126,8 +142,9 @@ export function prepareFactoryFlow(svg) {
     draw(seconds) {
       if (!Number.isFinite(seconds)) throw new TypeError('Factory time must be finite');
       const t = modulo(seconds, FACTORY_LOOP_SECONDS);
+      const phases = transferPhases(t);
       transfers.forEach(({ points, nodes }) => {
-        transferPhases(t).forEach((u, n) => {
+        phases.forEach((u, n) => {
           const sample = u * (points.length - 1), i = Math.min(points.length - 2, Math.floor(sample));
           const a = points[i], b = points[i + 1], p = mix(a, b, sample - i);
           const angle = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;

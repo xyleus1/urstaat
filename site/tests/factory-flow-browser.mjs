@@ -35,30 +35,41 @@ try {
       await page.goto(origin + '/factory-flow-test');
       const dimensions = await page.evaluate(async name => {
         const { mountLineage } = await import('/site/lineage.js');
-        const { prepareFactoryFlow } = await import('/tools/lineage/continuous-flow.mjs');
         const suffix = name === 'wide' ? '' : '-' + name;
         await mountLineage(document.getElementById('press'), { source: `/site/media/lineage/landing-engraving${suffix}.svg` });
         const svg = document.querySelector('svg');
-        const style = document.createElementNS(svg.namespaceURI, 'style');
-        style.textContent = '.ll-plate *{transition:none!important;animation:none!important}';
-        svg.append(style);
-        window.flow = prepareFactoryFlow(svg);
-        window.flow.draw(0);
         return { width: Number(svg.getAttribute('width')), height: Number(svg.getAttribute('height')) };
       }, name);
       await page.setViewport(dimensions);
-      await page.evaluate(() => window.flow.draw(0));
-      const first = await page.screenshot({ path: new URL(name + '-start.png', output).pathname });
+      await page.evaluate(async native => {
+        const { createFactoryCapture } = await import('/tools/lineage/capture-frame.mjs');
+        window.flow = createFactoryCapture(document.querySelector('svg'), native);
+      }, dimensions);
+      async function capture(seconds, label) {
+        const encoded = await page.evaluate(t => window.flow.readFrame(t), seconds);
+        const png = Buffer.from(encoded, 'base64');
+        await writeFile(new URL(name + '-' + label + '.png', output), png);
+        return sharp(png).raw().toBuffer();
+      }
+      const first = await capture(0, 'start');
       const stats = await page.evaluate(duration => {
         const svg = document.querySelector('svg');
         const count = svg.querySelectorAll('*').length;
-        let minimum = 9;
+        const routes = ['sorted-cast', 'cast-sheet', 'ore-refinery', 'refinery-smelter'];
+        const pools = routes.map(route => {
+          const nodes = [...svg.querySelectorAll(`[data-flow-piece^="${route}-"]`)];
+          if (nodes.length !== 3) throw new Error('Wrong transfer pool size: ' + route);
+          return { route, nodes };
+        });
+        let minimum = routes.length * 3;
         for (let frame = 0; frame < duration * 24; frame++) {
           window.flow.draw(frame / 24);
           let visible = 0;
-          for (const route of ['sorted-cast', 'ore-refinery', 'refinery-smelter']) {
-            const nodes = [...svg.querySelectorAll(`[data-flow-piece^="${route}-"]`)];
-            if (nodes.length !== 3) throw new Error('Wrong transfer pool size: ' + route);
+          for (const pool of pools) {
+            const { route, nodes } = pool;
+            const position = nodes[0].getAttribute('transform');
+            if (!position || position === pool.previous) throw new Error('Stalled transfer: ' + route);
+            pool.previous = position;
             const onTrack = nodes.filter(node => Number(node.style.opacity) > .9).length;
             if (onTrack < 2) throw new Error('Empty pipeline at frame ' + frame + ': ' + route);
             visible += onTrack;
@@ -69,16 +80,12 @@ try {
         }
         const ids = [...svg.querySelectorAll('[id]')].map(node => node.id);
         if (new Set(ids).size !== ids.length) throw new Error('Duplicate SVG IDs');
-        window.flow.draw(duration);
         return { minimum, elements: count, sampledFrames: duration * 24 };
       }, FACTORY_LOOP_SECONDS);
-      const wrapped = await page.screenshot({ path: new URL(name + '-wrapped.png', output).pathname });
-      const pixelsA = await sharp(first).raw().toBuffer();
-      const pixelsB = await sharp(wrapped).raw().toBuffer();
-      assert(pixelsA.equals(pixelsB), name + ': loop endpoint differs from initial frame');
-      await page.evaluate(() => window.flow.draw(1));
-      const later = await page.screenshot({ path: new URL(name + '-moving.png', output).pathname });
-      assert(!pixelsA.equals(await sharp(later).raw().toBuffer()), name + ': factory is not moving');
+      const wrapped = await capture(FACTORY_LOOP_SECONDS, 'wrapped');
+      assert(first.equals(wrapped), name + ': loop endpoint differs from initial frame');
+      const later = await capture(1, 'moving');
+      assert(!first.equals(later), name + ': factory is not moving');
       assert.deepEqual(errors, []);
       results.push({ name, ...dimensions, ...stats, loopEndpointMatches: true });
       console.log(name, stats, 'PASS');

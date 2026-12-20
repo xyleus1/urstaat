@@ -46,35 +46,12 @@ async function capture(name) {
     await page.setViewport(native);
     await page.evaluate(async ({ url, native }) => {
       const { mountLineage } = await import('/site/lineage.js');
-      const { prepareFactoryFlow } = await import('/tools/lineage/continuous-flow.mjs');
+      const { createFactoryCapture } = await import('/tools/lineage/capture-frame.mjs');
       const host = document.getElementById('press');
       // Reuse the unchanged drawing loader, not the study's one-batch clock.
       await mountLineage(host, { source: url });
       const svg = host.querySelector('svg');
-      const flow = prepareFactoryFlow(svg);
-      const style = document.createElementNS(svg.namespaceURI, 'style');
-      style.textContent = '.ll-plate *{transition:none!important;animation:none!important}';
-      svg.append(style);
-      const serializer = new XMLSerializer();
-      const surface = document.createElement('canvas');
-      surface.width = 2 * native.width;
-      surface.height = 2 * native.height;
-      svg.setAttribute('width', surface.width);
-      svg.setAttribute('height', surface.height);
-      const ctx = surface.getContext('2d', { alpha: false });
-      window.readFactoryFrame = async seconds => {
-        flow.draw(seconds);
-        const source = URL.createObjectURL(new Blob([serializer.serializeToString(svg)], { type: 'image/svg+xml' }));
-        try {
-          const frame = new Image();
-          frame.src = source;
-          await frame.decode();
-          ctx.fillStyle = 'black';
-          ctx.fillRect(0, 0, surface.width, surface.height);
-          ctx.drawImage(frame, 0, 0);
-          return surface.toDataURL('image/png').split(',')[1];
-        } finally { URL.revokeObjectURL(source); }
-      };
+      window.readFactoryFrame = createFactoryCapture(svg, native).readFrame;
     }, { url, native });
     const args = [
       '-hide_banner', '-loglevel', 'error', '-y',
