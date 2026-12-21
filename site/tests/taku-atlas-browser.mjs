@@ -253,7 +253,8 @@ try {
     });
     let pickedRoute = false;
     for (const [x, y] of points.slice(0, 30)) {
-      await page.mouse.click(x, y);
+      if (width < 500) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
       if (!(await page.$('#site-file[open]'))) continue;
       pickedRoute = !!(await page.$('#site-file .edge-ends'));
       await closeEvidence(page);

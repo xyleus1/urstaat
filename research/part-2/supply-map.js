@@ -66,7 +66,7 @@ export function createAtlas(root, plate) {
   let selectionFocus = 'opening';
   async function mountGlobe() {
     try {
-      const { createGlobe } = await import('./supply-globe.min.js?v=gripper-1');
+      const { createGlobe } = await import('./supply-globe.min.js?v=single-1');
       if (disposed) return;
       globe = createGlobe(canvas, (item) => pick(item, false, true));
       if (sites.length) globe.setData(sites, network);
