@@ -18,17 +18,17 @@
   <link rel="icon" href="../../site/media/cog.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../../revision/styles.css?v=local-font-1">
   <link rel="stylesheet" href="../../site/site.css?v=read-part-2-20261122-1">
-  <link rel="stylesheet" href="explorer.css?v=columns-1">
+  <link rel="stylesheet" href="explorer.css?v=single-1">
   <link rel="stylesheet" href="taku-atmosphere.css?v=drift-1">
-  <link rel="stylesheet" href="supply-map.css?v=columns-1">
+  <link rel="stylesheet" href="supply-map.css?v=single-1">
   <link rel="stylesheet" href="supply-identity.css?v=gripper-1">
-  <link rel="stylesheet" href="cutaways/cutaways.css?v=columns-1">
+  <link rel="stylesheet" href="cutaways/cutaways.css?v=single-1">
   <link rel="stylesheet" href="../../site/chapters.css?v=chapters-1">
-  <script type="module" src="explorer.js?v=columns-1"></script>
+  <script type="module" src="explorer.js?v=single-1"></script>
   <script type="module" src="../../site/mobile-link-arrows.js?v=1"></script>
 </head>
 <body>
-  <a class="skip" href="#supply-title">Skip to component sources</a>
+  <a class="skip" href="#supply-title">Skip to manufacturing sequence</a>
   <header class="chapter-ribbon">
     <div class="chapter-ribbon-inner">
       <a class="chapter-home" href="../../"><img src="../../site/media/arrow-left.svg" alt="" width="15" height="15">Home</a>
@@ -42,10 +42,7 @@
   <main class="page taku-page">
     <article>
       <section class="taku-explorer" aria-labelledby="model-title">
-        <div class="taku-heading">
-          <h1>Run before you walk — Part 2</h1>
-          <h2 id="model-title">Dyna Taku</h2>
-        </div>
+        <h1 id="model-title" class="screen-reader">Dyna Taku teardown</h1>
         <div class="taku-instrument">
           <div class="taku-stage" data-mode="stills" data-view="overview">
             <div class="taku-surface">
@@ -59,16 +56,17 @@
             </div>
             <span id="keyboard-hint" class="screen-reader">Use two fingers to rotate or pinch to zoom. With a mouse, drag to rotate. Use arrow keys to rotate, plus and minus to zoom, Home to reset, and Enter to inspect the selected part.</span>
             <fieldset class="stage-tools" aria-label="Robot controls" hidden disabled>
-              <span class="touch-hint" aria-hidden="true">Use two fingers to rotate or zoom.</span>
               <button type="button" data-zoom="0.8" aria-label="Zoom out">−</button>
               <button type="button" data-zoom="1.25" aria-label="Zoom in">+</button>
               <button type="button" id="reset">Reset</button>
             </fieldset>
           </div>
-          <div class="study-rail">
-            <div class="study-gallery" role="group" aria-label="Exploded views"></div>
-            <section id="part-study" class="part-study" aria-label="Selected robot part" hidden><div id="part-study-host"></div></section>
-          </div>
+          <section id="part-study" class="study-rail part-study" aria-label="Selected robot part">
+            <div class="study-head">
+              <select id="part-select" aria-label="Robot part" aria-controls="part-study-host supply-map"></select>
+            </div>
+            <div id="part-study-host"></div>
+          </section>
           <section class="atlas-plate" aria-label="Component supply map" hidden>
             <div class="map-toolbar">
               <div class="projection-switch" role="group" aria-label="Map projection">
@@ -81,12 +79,11 @@
                 <button data-map-command="reset" type="button" aria-label="Recenter globe">Reset</button>
               </div>
             </div>
-            <canvas id="supply-globe" tabindex="0" aria-label="World map of component inputs" aria-describedby="map-use"></canvas>
+            <canvas id="supply-globe" tabindex="0" aria-label="World map of component inputs"></canvas>
             <div class="atlas-legend">
               <span><i></i>Documented relationship</span><span><i></i>Process connection</span>
             </div>
-            <p id="map-use"><span class="globe-hint"><span class="mouse-hint">Drag to rotate.</span><span class="touch-hint">Use two fingers to rotate or zoom.</span> </span>Select a site or route.</p>
-            <a class="map-step" href="#site-file"></a>
+            <p class="map-error" hidden>Map unavailable. Each site and route is listed below.</p>
           </section>
         </div>
         <noscript><p class="static-studies">Exploded studies
@@ -98,17 +95,11 @@
         </p></noscript>
       </section>
       <section class="supply-map" id="supply-map" aria-labelledby="supply-title">
-        <div class="supply-heading">
-          <h2 id="supply-title" tabindex="-1">Torso enclosure</h2>
-          <p id="supply-summary"></p>
-          <div id="atlas-parts" class="atlas-parts" role="group" aria-label="Robot parts"></div>
-        </div>
         <p id="atlas-load" role="status" hidden></p>
         <div class="atlas-body" hidden>
-          <div class="site-file" id="site-file" tabindex="-1" aria-label="Selected supply step"><div id="step-detail" aria-live="polite"></div></div>
           <div class="chain-index">
             <div class="index-header">
-              <h3>Manufacturing sequence</h3>
+              <h2 id="supply-title" tabindex="-1">Manufacturing sequence</h2>
               <div class="index-tools">
                 <span id="step-count"></span>
                 <div class="sequence-nav" role="group" aria-label="Scroll manufacturing sequence">
@@ -130,6 +121,10 @@
               </div>
             </div>
           </div>
+          <dialog class="site-file" id="site-file" aria-labelledby="step-title" closedby="any">
+            <form method="dialog"><button class="step-close" aria-label="Close step details">×</button></form>
+            <div id="step-detail"></div>
+          </dialog>
           <details class="atlas-notes">
             <summary>Sources and coverage</summary>
             <div>

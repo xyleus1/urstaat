@@ -28,29 +28,28 @@ export function mountCallouts(layer, open) {
     button.dataset.callout = '';
     button.dataset.part = id;
     button.setAttribute('aria-controls', 'part-study');
-    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-label', 'Inspect ' + part.label.toLowerCase());
     const label = document.createElement('span');
     label.textContent = captions[id] || part.tab;
     button.append(label);
-    button.addEventListener('click', () => open(id, button.dataset.side, button));
+    button.addEventListener('click', () => open(id, button.dataset.side));
     layer.append(button);
     button.hidden = true;
     group.style.display = 'none';
     entries.set(id, { button, group, pin, path, width: 0, side: null });
   }
 
-  function select(id, side, openPart) {
+  function select(id, side) {
     selected = id;
     selectedSide = side;
     for (const [part, entry] of entries) {
       const active = part === id;
       entry.button.toggleAttribute('data-selected', active);
       entry.group.toggleAttribute('data-selected', active);
-      entry.button.setAttribute('aria-expanded', String(part === openPart));
+      entry.button.setAttribute('aria-pressed', String(active));
     }
     place();
-    return entries.get(id)?.side;
   }
   function hitPin(event) {
     if (layer.hidden) return;

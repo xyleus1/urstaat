@@ -13,10 +13,9 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.model-credit { flex-wrap: wrap; row-gap: 0; }
 
 .supply-map {
-  margin-block: clamp(40px, 5vw, 82px) 32px;
+  margin-block: clamp(28px, 2.8vw, 48px) 32px;
   scroll-margin-top: 20px;
 }
 :is(.supply-map, .atlas-plate) button {
@@ -38,13 +37,6 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.supply-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: end;
-  gap: 24px 6%;
-  margin-bottom: 32px;
-}
 .step-kicker,
 .scope-type,
 .connection-list h5 {
@@ -52,23 +44,7 @@
   font: 400 14px/1.45 var(--site-font);
   margin: 0;
 }
-.supply-heading h2 {
-  font-size: clamp(30px, 3.2vw, 46px);
-  letter-spacing: -.045em;
-  font-weight: 400;
-  line-height: 1.11;
-  margin: 0;
-  color: var(--bright);
-}
-.supply-heading h2:focus,
-.site-file h3:focus { outline: none; }
-#supply-summary {
-  max-width: 60ch;
-  font-size: clamp(15px, 1.2vw, 18px);
-  line-height: 1.55;
-  letter-spacing: -.015em;
-}
-.atlas-parts,
+#supply-title:focus, .site-file h3:focus { outline: none; }
 .projection-switch,
 .globe-controls {
   display: flex;
@@ -77,8 +53,6 @@
   color: var(--muted);
   font-size: 15px;
 }
-.atlas-parts { grid-column: 1 / -1; flex-wrap: wrap; }
-.atlas-parts button,
 .map-toolbar button {
   position: relative;
   min-height: 44px;
@@ -98,9 +72,9 @@
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: var(--panel-height);
-  padding-block: 10px;
+  padding-block: 10px 20px;
 }
 .atlas-plate:has(#supply-globe[hidden]) { grid-template-rows: auto; align-content: center; }
 .map-toolbar,
@@ -144,34 +118,23 @@
   border-top: 1px solid currentColor;
 }
 .atlas-legend span + span i { border-top-style: dashed; }
-#map-use {
-  font-size: 13px;
-  color: var(--muted);
-  text-align: center;
-  margin-top: 9px;
-  line-height: 1.5;
-}
-.map-step {
-  justify-self: center;
-  align-content: center;
-  min-height: 44px;
-  font-size: 14px;
-  color: var(--bright);
-  text-align: center;
-}
-.map-step::after { content: '  ↓'; }
-.map-step:hover { text-decoration: underline; text-underline-offset: 4px; }
-
-/* Site and route records */
+/* Steps and routes open on request without displacing the diagram. */
 .site-file {
-  min-width: 0;
-  border-top: 1px solid var(--line);
-  padding: 28px 0 4px;
+  width: min(960px, 94vw);
+  max-height: 84dvh;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
 }
+.site-file::backdrop { background: rgb(0 0 0 / .68); }
+.site-file form { position: sticky; top: 0; z-index: 1; text-align: right; background: inherit; }
+.site-file .step-close { width: 44px; height: 44px; font-size: 24px; text-align: center; }
 #step-detail {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px 6%;
+  gap: 24px 5%;
+  padding: 0 clamp(18px, 3vw, 36px) 32px;
 }
 .step-links {
   display: grid;
@@ -179,7 +142,7 @@
   gap: 24px;
 }
 .site-file h3,
-.index-header h3 {
+.index-header h2 {
   color: var(--bright);
   font-size: clamp(24px, 2.1vw, 32px);
   font-weight: 400;
@@ -255,7 +218,6 @@
 }
 
 /* Only the steps are boxed. The space between them carries the dependencies. */
-.chain-index { margin-top: clamp(52px, 6vw, 94px); }
 .index-header { margin-bottom: 22px; }
 .index-tools, .sequence-nav { display: flex; align-items: center; gap: 20px; }
 #step-count { color: var(--muted); font-size: 14px; }
@@ -372,9 +334,7 @@
 }
 
 @media (max-width: 900px) {
-  .supply-heading { grid-template-columns: 1fr; gap: 14px; margin-bottom: 22px; }
   #step-detail { grid-template-columns: 1fr; }
-  .site-file { padding: 22px 0 0; }
 }
 @media (max-width: 760px) {
   .atlas-plate { height: auto; grid-template-rows: auto; padding: 0; }
@@ -382,14 +342,11 @@
   #supply-globe[data-flat='true'] { height: clamp(220px, 56vw, 450px); }
 }
 @media (max-width: 600px) {
-  .atlas-parts { gap: 0 18px; font-size: 14px; }
-  #map-use { font-size: 12px; }
   .edge-ends { grid-template-columns: 1fr; gap: 0; }
   .index-header { flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
   .index-tools { justify-content: space-between; width: 100%; }
 }
 @media (max-width: 360px) {
-  .atlas-parts { font-size: 13px; column-gap: 12px; }
   .atlas-legend { column-gap: 12px; }
   .atlas-legend span { font-size: 11px; gap: 6px; }
   .atlas-legend i { width: 15px; }
