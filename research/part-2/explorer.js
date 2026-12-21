@@ -1,7 +1,7 @@
-import { createInspector } from './part-inspector.js?v=flow-2';
+import { createInspector } from './part-inspector.js?v=columns-1';
 import { installTouchCamera } from './taku-gestures.js?v=touch-1';
 import { robotParts } from './robot-parts.js?v=gripper-1';
-import { mountCallouts } from './robot-callouts.js?v=flow-2';
+import { mountCallouts } from './robot-callouts.js?v=columns-1';
 import { mountTakuAtmosphere } from './taku-atmosphere.js?v=drift-1';
 
 const stage = document.querySelector('.taku-stage');
@@ -28,9 +28,13 @@ let controller, disposed = false;
 let posterAnchors, posterSurfaces, decodedPlate;
 const surfaceIds = ['overview', 'side', 'face', 'shoulder', 'elbow', 'wrist', 'claw', 'waist', 'base'];
 const atmosphere = mountTakuAtmosphere(stage);
-const callouts = mountCallouts(stage.querySelector('.robot-callouts'), document.querySelector('#part-study'), openStudy);
+const callouts = mountCallouts(stage.querySelector('.robot-callouts'), openStudy);
 const inspector = createInspector({
-  onAtlasPreview(id, active) {
+  onStudySelect(id, trigger) {
+    const pin = stage.querySelector('[data-callout][data-part="' + id + '"]:not([hidden])');
+    openStudy(id, pin?.dataset.side || selectedSide, trigger);
+  },
+  onPreview(id, active) {
     if (active) stage.dataset.preview = id;
     else if (stage.dataset.preview === id) delete stage.dataset.preview;
     else return;
@@ -72,13 +76,13 @@ function openStudy(id, side, opener) {
   inspector.open(id, which, opener || canvas);
   openKey = id;
   mark(id, which);
-  if (matchMedia('(max-width: 1039px)').matches) {
-    const box = document.querySelector('#part-study').getBoundingClientRect();
-    const extra = box.top + Math.min(box.height, 210) + 12 - innerHeight;
-    if (extra > 0) window.scrollBy({
-      top: extra, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
-  }
+  // A lower thumbnail can be visible while the top of the gallery is behind the ribbon.
+  const panel = document.querySelector('#part-study');
+  const box = panel.getBoundingClientRect();
+  const extra = box.top + Math.min(box.height, 210) + 12 - innerHeight;
+  if (box.top < document.querySelector('.chapter-ribbon').getBoundingClientRect().bottom) {
+    panel.scrollIntoView({ block: 'start' });
+  } else if (extra > 0) window.scrollBy({ top: extra });
 }
 
 function showStill(id = cameraView, side = cameraSide) {

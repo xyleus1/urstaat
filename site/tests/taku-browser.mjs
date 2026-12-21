@@ -525,8 +525,16 @@ try {
   await page.evaluate(() => { location.hash = 'overview'; });
   await page.waitForSelector('#still[data-part="overview"]');
   await page.waitForSelector(callout('claw'), { visible: true });
-  const box = await (await page.$('#still')).boundingBox();
-  await page.mouse.click(box.x + box.width * 0.429, box.y + box.height * 0.642);
+  const finger = await page.$eval('#still img', async img => {
+    await img.decode();
+    // The contained portrait and landscape plates have different surface masks.
+    const box = img.getBoundingClientRect();
+    const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+    const x = img.naturalWidth < img.naturalHeight ? 0.326 : 0.429;
+    return [box.x + box.width / 2 + (x - 0.5) * img.naturalWidth * scale,
+      box.y + box.height / 2 + (0.642 - 0.5) * img.naturalHeight * scale];
+  });
+  await page.mouse.click(...finger);
   await page.waitForSelector('#part-study-host[data-part="claw"][data-side="right"] .study-piece');
   await page.click('.study-close');
   await page.click(callout('face'));

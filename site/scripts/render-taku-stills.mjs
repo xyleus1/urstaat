@@ -72,6 +72,11 @@ try {
       });
     });
     await page.goto(origin + '/research/part-2/', { waitUntil: 'domcontentloaded' });
+    // Export the landscape plate at its original size, independent of the three-column layout.
+    if (!mobile) await page.addStyleTag({ content: `
+      .taku-instrument { display: block; padding: 0; }
+      .taku-surface { height: 702px; }
+    ` });
     await page.waitForFunction(() => typeof window.plate === 'function', { timeout: 120000 });
     const surface = await page.$('.taku-surface');
     await surface.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));

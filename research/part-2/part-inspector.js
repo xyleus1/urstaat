@@ -128,9 +128,11 @@ export function mountInlineStudy(host, id, side, { onTrace, onClose, allow3D = t
   };
 }
 
-export function createInspector({ onAtlasSelect, onAtlasPreview, onCloseStudy } = {}) {
+export function createInspector({ onAtlasSelect, onStudySelect, onPreview, onCloseStudy } = {}) {
   const panel = document.querySelector('#part-study');
   const host = document.querySelector('#part-study-host');
+  const gallery = document.querySelector('.study-gallery');
+  const plate = document.querySelector('.atlas-plate');
   const map = document.querySelector('#supply-map');
   const status = map.querySelector('#atlas-load');
   const tabs = map.querySelector('#atlas-parts');
@@ -145,27 +147,46 @@ export function createInspector({ onAtlasSelect, onAtlasPreview, onCloseStudy } 
   let atlasSide = 'left';
   const buttons = new Map();
   const options = { signal: listeners.signal };
+  function bindPreview(control, id) {
+    const preview = () => onPreview?.(id, true);
+    const restore = () => onPreview?.(id, false);
+    control.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') preview();
+    }, options);
+    control.addEventListener('pointerleave', (event) => {
+      if (event.pointerType === 'mouse') restore();
+    }, options);
+    control.addEventListener('focus', () => {
+      if (control.matches(':focus-visible')) preview();
+    }, options);
+    control.addEventListener('blur', restore, options);
+  }
   for (const [id, part] of Object.entries(robotParts)) {
     if (!part.tab) continue;
     const tab = button('atlas-part', part.tab);
     tab.dataset.atlasPart = id;
     tab.setAttribute('aria-pressed', 'false');
-    const preview = () => onAtlasPreview?.(id, true);
-    const restore = () => onAtlasPreview?.(id, false);
-    tab.addEventListener('pointerenter', (event) => {
-      if (event.pointerType === 'mouse') preview();
-    }, options);
-    tab.addEventListener('pointerleave', (event) => {
-      if (event.pointerType === 'mouse') restore();
-    }, options);
-    tab.addEventListener('focus', () => {
-      if (tab.matches(':focus-visible')) preview();
-    }, options);
-    tab.addEventListener('blur', restore, options);
+    bindPreview(tab, id);
     tab.addEventListener('click', () => selectAtlas(id, atlasSide), options);
     buttons.set(id, tab);
   }
   tabs.replaceChildren(...buttons.values());
+
+  // Keep all five posters available without loading the 3D studies until requested.
+  for (const id of ['shoulder', 'wrist', 'claw', 'face', 'overview']) {
+    const part = robotParts[id];
+    const tile = button('study-preview', part.label);
+    tile.dataset.study = id;
+    tile.setAttribute('aria-controls', panel.id);
+    tile.setAttribute('aria-label', 'Inspect ' + part.label);
+    const image = element('img');
+    image.src = new URL('cutaways/' + part.study + '.webp', import.meta.url);
+    image.alt = '';
+    tile.prepend(image);
+    bindPreview(tile, id);
+    tile.addEventListener('click', () => onStudySelect(id, tile), options);
+    gallery.append(tile);
+  }
 
   async function selectAtlas(id = 'overview', side = 'left', node, scroll = false, notify = true) {
     if (!live || !Object.hasOwn(robotParts, id)) return;
@@ -182,8 +203,8 @@ export function createInspector({ onAtlasSelect, onAtlasPreview, onCloseStudy } 
       map.querySelector('#supply-title').textContent = robotParts[id].label;
     }
     try {
-      loadingAtlas ||= import('./supply-map.js?v=flow-2')
-        .then(({ createAtlas }) => createAtlas(map))
+      loadingAtlas ||= import('./supply-map.js?v=columns-1')
+        .then(({ createAtlas }) => createAtlas(map, plate))
         .catch((error) => {
           loadingAtlas = undefined;
           throw error;
@@ -192,6 +213,7 @@ export function createInspector({ onAtlasSelect, onAtlasPreview, onCloseStudy } 
       if (ticket !== version || !live) return;
       atlas = loaded;
       status.hidden = true;
+      plate.hidden = false;
       map.querySelector('.atlas-body').hidden = false;
       atlas.setPart(id, node);
       atlas.resize();
@@ -217,7 +239,11 @@ export function createInspector({ onAtlasSelect, onAtlasPreview, onCloseStudy } 
     assembly.destroy();
     assembly = undefined;
     panel.hidden = true;
-    if (restoreFocus && opener?.isConnected) opener.focus({ preventScroll: true });
+    gallery.hidden = false;
+    if (restoreFocus && opener?.isConnected) {
+      opener.focus({ preventScroll: true });
+      if (opener.matches('[data-study]')) opener.scrollIntoView({ block: 'nearest' });
+    }
     opener = undefined;
     onCloseStudy?.();
   }
@@ -226,6 +252,7 @@ export function createInspector({ onAtlasSelect, onAtlasPreview, onCloseStudy } 
     const which = sideOf(id, side);
     assembly?.destroy();
     opener = trigger;
+    gallery.hidden = true;
     panel.hidden = false;
     assembly = mountInlineStudy(host, id, which, {
       allow3D: document.querySelector('.taku-stage').dataset.graphics === 'hardware',

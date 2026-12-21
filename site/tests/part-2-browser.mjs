@@ -220,7 +220,10 @@ try {
     await page.waitForFunction(() => document.querySelector('#supply-title')?.textContent.trim() === 'Shoulder actuator');
     assert.equal(await label('article h1'), 'Run before you walk — Part 2');
     assert.equal(await label('#model-title'), 'Dyna Taku');
-    assert.ok(await page.$('#supply-map #supply-globe'), 'The robot page includes its original supply map');
+    assert.ok(await page.$('.taku-instrument .atlas-plate #supply-globe'));
+    const assumption = await label('.supply-assumption');
+    assert.equal(assumption, 'theoretical domestic supply, assume no China');
+    assert.ok(await page.$eval('article', (el, note) => el.innerText.trim().endsWith(note), assumption));
     await page.goBack({ waitUntil: 'domcontentloaded' });
     assert.equal(page.url(), home);
     await follow(aluminumLink, part3 + '?material=aluminum', activateFeature);

@@ -137,6 +137,23 @@ try {
     assert.equal(await page.$('.cutaway-slider, #cutaway-dialog'), null);
     assert.ok(!requests.some((u) => /cutaways\/[^/]+\.bin\.gz/.test(u)), 'Geometry loads on opening a study');
     assert.equal(await page.evaluate(() => scrollY), 0);
+    const gallery = '.study-rail .study-gallery button[data-study]';
+    assert.deepEqual(
+      await page.$$eval(gallery, buttons => buttons.filter(b => b.offsetWidth && b.offsetHeight).map(b => b.dataset.study).sort()),
+      ['claw', 'face', 'overview', 'shoulder', 'wrist'],
+    );
+    const layout = await page.$eval('.taku-instrument', instrument => {
+      const [globe, robot, studies] = ['.atlas-plate', '.taku-stage', '.study-rail']
+        .map(selector => instrument.querySelector(selector).getBoundingClientRect());
+      return {
+        columns: globe.right <= robot.left && robot.right <= studies.left &&
+          Math.max(globe.top, robot.top, studies.top) < Math.min(globe.bottom, robot.bottom, studies.bottom),
+        below: document.querySelector('.chain-index').getBoundingClientRect().top >=
+          Math.max(globe.bottom, robot.bottom, studies.bottom),
+      };
+    });
+    if (width >= 960) assert.ok(layout.columns, 'Globe, robot and studies share a row in that order');
+    assert.ok(layout.below, 'The manufacturing sequence follows all three views');
     const camera = await page.$eval('.taku-stage', (stage) => stage.dataset.view);
     // Legacy elbow links still expose all cap evidence without a second actuator tab.
     for (const id of ['elbow', ...tabs]) {
@@ -233,6 +250,7 @@ try {
       }
     }
     assert.ok(pickedRoute, 'Selecting a drawn route opens its manufacturing evidence');
+    assert.equal(await page.$eval('.map-step', el => el.textContent), await page.$eval('#step-detail h3', el => el.textContent));
     await frame(page);
     const flat = await page.$eval('#supply-globe', (c) => c.toDataURL());
     await page.click('[data-projection="globe"]');
@@ -266,8 +284,17 @@ try {
       if (width < 500) await control.tap();
       else await control.click();
     }
+    const shoulder = gallery + '[data-study="shoulder"]';
+    await activateInView(shoulder);
+    await page.waitForSelector('#part-study-host[data-part="shoulder"] .study-piece', { visible: true });
+    assert.ok(await page.$eval('.study-head', el => el.getBoundingClientRect().top >=
+      document.querySelector('.chapter-ribbon').getBoundingClientRect().bottom));
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(shoulder, { visible: true });
+    assert.equal(await page.evaluate(selector => document.activeElement.matches(selector), shoulder), true);
     // A camera deep link establishes a visible physical callout. Independently choose
     // another atlas network, then open the callout without submitting a Trace.
+    let firstScene;
     for (const [id, study, piece, expected] of [
       ['overview', 'panel', 3, 'al-sheet'],
       ['face', 'optics', 1, 'imager'],
@@ -284,6 +311,13 @@ try {
       const opener = '[data-callout][data-part="' + id + '"]:not([hidden])';
       await activateInView(opener);
       await page.waitForSelector('#part-study:not([hidden]) [data-cutaway-mode="live"]');
+      const scene = await page.$eval('.taku-instrument', instrument => {
+        const origin = instrument.getBoundingClientRect();
+        const box = instrument.querySelector('.study-rail .cutaway-scene').getBoundingClientRect();
+        return [box.x - origin.x, box.y - origin.y, box.width, box.height];
+      });
+      firstScene ??= scene;
+      assert.ok(scene.every((n, i) => Math.abs(n - firstScene[i]) <= 1), 'Consistent image placement for ' + study);
       assert.equal(await page.$eval('#supply-map', (el) => el.dataset.part), 'base');
       const controls = await page.$$('.study-piece');
       assert.equal(controls.length, studyCatalog[study].parts.length);
