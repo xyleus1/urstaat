@@ -115,55 +115,12 @@ async function pressSurface(page, id, mobile, dx = 0) {
   if (mobile) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
 }
-async function checkAtlasPreview(page, side) {
-  const tab = '[data-atlas-part="claw"]';
-  const selection = () => page.evaluate(() => [
-    document.querySelector('.taku-stage').dataset.part,
-    document.querySelector('.taku-stage').dataset.view,
-    document.querySelector('#supply-map').dataset.part,
-    document.querySelector('[data-atlas-part][aria-pressed="true"]').dataset.atlasPart,
-    document.querySelector('#part-study').hidden,
-    location.hash,
-  ]);
-  await page.mouse.move(4, 4);
-  await page.focus(canvas);
-  await page.$eval(tab, el => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
-  await frame(page);
-  const initial = await selection();
-  const [x, y] = await pin(page, 'claw');
-  const box = await (await page.$(canvas)).boundingBox();
-  // Sample the gripper above its pin, excluding the leader and the button itself.
-  const top = await page.evaluate(() => scrollY);
-  const clip = {
-    x: Math.round(box.x + x) - 45,
-    y: Math.round(top + box.y + y) - 55,
-    width: 90, height: 45,
-  };
-  const picture = () => page.screenshot({ clip });
-  const before = Buffer.from(await picture());
-  async function assertPreview(active) {
-    await page.waitForSelector(active
-      ? '.taku-stage[data-preview="claw"] ' + callout('claw') + '[data-selected][data-side="' + side + '"]'
-      : '.taku-stage:not([data-preview])');
-    assert.deepEqual(await selection(), initial, 'Preview preserves the selected part, evidence and camera');
-    // A worker may still be painting the next frame.
-    for (let i = 0; i < 10; i++) {
-      await frame(page);
-      const changed = !before.equals(await picture());
-      if (changed === active) return;
-    }
-    assert.fail(side + ' gripper did not ' + (active ? 'highlight' : 'return to its original appearance'));
-  }
-  await page.hover(tab);
-  await assertPreview(true);
-  await page.mouse.move(4, 4);
-  await assertPreview(false);
-  await page.focus('[data-atlas-part="wrist"]');
-  await page.keyboard.press('Tab');
-  await assertPreview(true);
-  await page.focus('#supply-title');
-  await assertPreview(false);
-  await headerScroll(page);
+async function checkStudy(page, id) {
+  await page.waitForSelector('#supply-map[data-part="' + id + '"]');
+  assert.equal(await page.$eval('#part-select', select => select.value), id);
+  assert.equal(await page.$eval('#part-study-host', el => el.dataset.part), id);
+  assert.equal(await page.$$eval('#part-study-host .study-viewport, #part-study-host > .study-poster',
+    views => views.filter(v => v.offsetWidth && v.offsetHeight).length), 1);
 }
 
 async function surfaceTouch(client, x, y, dx, dy, fingers = 1) {
@@ -250,16 +207,14 @@ try {
     }
     await page.waitForSelector(callout('face'), { visible: true });
     assert.equal(await page.$$('[data-shot]').then((a) => a.length), 0);
-    await page.waitForSelector('#supply-map[data-part="overview"]');
-    assert.equal(await page.$$eval('[data-atlas-part]', (parts) => parts.length), 8);
-    assert.equal(await page.$('[data-atlas-part="elbow"]'), null);
-    assert.equal(await page.$eval('[data-atlas-part="claw"]', (tab) => tab.textContent), 'End effector');
+    await checkStudy(page, 'shoulder');
+    assert.equal(await page.$eval('.taku-stage', stage => stage.dataset.view), 'overview');
+    assert.equal(await page.$eval('#part-select option[value="claw"]', el => el.textContent), 'DynaClaw end effector');
     const labels = await page.$$eval('[data-callout]', (buttons) =>
       buttons.map((b) => [b.dataset.part, b.textContent, b.getAttribute('aria-label')]),
     );
     assert.deepEqual(labels.map(([id]) => id).sort(), ['claw', 'face', 'overview', 'shoulder', 'wrist']);
     assert.equal(labels.find(([id]) => id === 'claw')[1], 'End effector');
-    if (!mobile) await checkAtlasPreview(page, 'left');
     // Mimic new font metrics while the camera and viewport remain stationary.
     const caption = await page.$(callout('face'));
     await caption.evaluate(el => { el.style.letterSpacing = '1.25px'; });
@@ -283,18 +238,18 @@ try {
     const size = () => page.$eval(canvas, (c) => [c.width, c.height]);
     const client = await page.createCDPSession();
     if (mobile) {
-      await page.waitForSelector('.stage-tools .touch-hint', { visible: true });
+      assert.equal(await page.$('.touch-hint, .mouse-hint'), null);
       const { normalFace, tier } = await pose(page);
       const [x, y] = await surfacePoint(page, 'claw');
       await surfaceTouch(client, x, y, 7, -120);
       await page.waitForFunction(() => scrollY > 50);
       await headerScroll(page);
       await assertStationary(page, normalFace, tier, 'One finger scrolls without moving the camera');
-      assert.ok(await page.$eval('#part-study', el => el.hidden), 'A swipe over a joint is not a tap');
+      await checkStudy(page, 'shoulder');
       await surfaceTouch(client, x, y, -60, 0);
       await frame(page);
       await assertStationary(page, normalFace, tier, 'A single sideways swipe cannot rotate the camera');
-      assert.ok(await page.$eval('#part-study', el => el.hidden));
+      await checkStudy(page, 'shoulder');
     } else {
       const box = await (await page.$(canvas)).boundingBox();
       await page.mouse.move(box.x + 22, box.y + 65);
@@ -311,7 +266,7 @@ try {
     const sampleCell = Math.ceil(Math.max(...originalSize) / 220);
     await waitForMovedPin(page, 'claw', normal, sampleCell + 2);
     assert.equal(await page.evaluate(() => scrollY), scrollBeforeDrag, 'Dragging the robot rotates in place');
-    assert.equal(await page.$eval('#part-study', (el) => el.hidden), true, 'Dragging a joint does not open it');
+    await checkStudy(page, 'shoulder');
     const rotatedTier = await page.$eval('.taku-stage', (el) => el.dataset.tier);
     if (rotatedTier === tier) {
       assert.deepEqual(await size(), originalSize, 'Rotating preserves render resolution');
@@ -332,21 +287,20 @@ try {
       await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await waitForMovedPin(page, 'face', normalFace);
       await resetPose(page, mobile, normalFace);
-      assert.ok(await page.$eval('#part-study', el => el.hidden), 'A pinch across a label cannot select a joint');
+      await checkStudy(page, 'shoulder');
     }
     const { normalFace: resetFace, tier: resetTier } = await pose(page);
     await press(page, callout('face'), mobile);
     await page.waitForSelector('#part-study-host[data-part="face"]');
     await page.waitForSelector('.study-piece');
     assert.equal(await page.$$('.study-piece').then((a) => a.length), 6);
-    assert.equal(await page.$eval('#supply-map', (map) => map.dataset.part), 'overview');
+    await checkStudy(page, 'face');
     await assertStationary(page, resetFace, resetTier, 'Inspecting a component preserves the camera');
     if (mobile) await checkSecondaryViewer(page, client, '.cutaway-study[data-mode="live"] .cutaway-canvas');
-    await press(page, '.study-close', mobile);
-    await press(page, '[data-atlas-part="wrist"]', mobile);
+    await page.select('#part-select', 'wrist');
     await page.waitForSelector('#supply-map[data-part="wrist"]');
     assert.equal(await page.$eval('.taku-stage', (stage) => stage.dataset.part), 'wrist');
-    await assertStationary(page, resetFace, resetTier, 'Atlas tabs preserve the orbit');
+    await assertStationary(page, resetFace, resetTier, 'The part picker preserves the orbit');
     if (mobile) await checkSecondaryViewer(page, client, '#supply-globe');
     await headerScroll(page);
     const arm = await page.$eval(callout('claw'), (el) => el.dataset.side);
@@ -355,7 +309,7 @@ try {
       '#part-study-host[data-part="claw"][data-side="' + arm + '"] [data-cutaway-mode="live"]',
     );
     assert.match(await page.$eval('.cutaway-poster', img => new URL(img.src).pathname), /\/gripper\.webp$/);
-    await press(page, '.study-close', mobile);
+    await checkStudy(page, 'claw');
     await headerScroll(page);
     await press(page, '[data-zoom="1.25"]', mobile);
     await waitForMovedPin(page, 'face', normalFace);
@@ -406,7 +360,7 @@ try {
     }
     await page.waitForFunction(() => scrollY > 18);
     await headerScroll(page);
-    // Existing links and the cap evidence remain accessible without duplicating the shoulder study.
+    // Existing links still select the matching arm, study and manufacturing sequence.
     await page.evaluate(() => { location.hash = 'right-elbow'; });
     await page.waitForSelector('[data-settled="elbow"][data-part="elbow"][data-side="right"]');
     await page.focus(canvas);
@@ -421,12 +375,14 @@ try {
     // Hit the green pad off the pin to exercise the live renderer's own surface picking.
     await pressSurface(page, 'claw', mobile, -12);
     await page.waitForSelector('#part-study-host[data-part="claw"][data-side="right"] .study-piece');
-    assert.doesNotMatch(await page.$eval('.study-title', (e) => e.textContent), /\b(left|right)\b/i);
+    assert.doesNotMatch(await page.$eval('#part-select', el => el.selectedOptions[0].label), /\b(left|right)\b/i);
     await page.keyboard.press('Escape');
     if (!mobile) {
-      await page.click('[data-atlas-part="base"]');
-      await page.waitForSelector('#supply-map[data-part="base"]');
-      await checkAtlasPreview(page, 'right');
+      await page.select('#part-select', 'base');
+      await checkStudy(page, 'base');
+      await page.select('#part-select', 'claw');
+      await checkStudy(page, 'claw');
+      assert.equal(await page.$eval('#part-study-host', el => el.dataset.side), 'right');
     }
     if (
       software &&
@@ -482,7 +438,7 @@ try {
   await page.mouse.down();
   await page.mouse.move(posterBox.x + posterX + 145, posterBox.y + posterY - 52, { steps: 8 });
   await page.mouse.up();
-  assert.equal(await page.$eval('#part-study', (el) => el.hidden), true);
+  await checkStudy(page, 'shoulder');
   await (await blockedModel).continue();
   await page.waitForSelector(active);
   await frame(page);
@@ -501,7 +457,7 @@ try {
   await surfaceTouch(client, 195, y, 0, -120);
   await page.waitForFunction(() => scrollY > 50);
   await headerScroll(page);
-  assert.ok(await page.$eval('#part-study', el => el.hidden));
+  await checkStudy(page, 'shoulder');
   await surfaceTouch(client, 229, y, 46, -28, 2);
   assert.equal(await page.evaluate(() => scrollY), 0);
   await (await blockedModel).continue();
@@ -516,19 +472,24 @@ try {
   await page.waitForSelector(callout('face'));
   await page.click(callout('face'));
   await page.waitForSelector('#part-study-host[data-part="face"] .study-piece');
-  await page.click('.study-close');
   await (await blockedModel).abort();
   await page.waitForSelector('.taku-stage[data-mode="stills"]');
   assert.equal(await page.$eval('.stage-tools', (t) => t.hidden), true);
-  // Return from the selected optics plate and hit a finger of the unlabelled right
-  // gripper. This exercises the poster surface mask independently of the callout pin.
+  // Hit the unlabelled right gripper to test the poster surface mask independently of the pin.
   await page.evaluate(() => { location.hash = 'overview'; });
   await page.waitForSelector('#still[data-part="overview"]');
   await page.waitForSelector(callout('claw'), { visible: true });
-  const box = await (await page.$('#still')).boundingBox();
-  await page.mouse.click(box.x + box.width * 0.429, box.y + box.height * 0.642);
+  const finger = await page.$eval('#still img', async img => {
+    await img.decode();
+    // The contained portrait and landscape plates have different surface masks.
+    const box = img.getBoundingClientRect();
+    const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+    const x = img.naturalWidth < img.naturalHeight ? 0.326 : 0.429;
+    return [box.x + box.width / 2 + (x - 0.5) * img.naturalWidth * scale,
+      box.y + box.height / 2 + (0.642 - 0.5) * img.naturalHeight * scale];
+  });
+  await page.mouse.click(...finger);
   await page.waitForSelector('#part-study-host[data-part="claw"][data-side="right"] .study-piece');
-  await page.click('.study-close');
   await page.click(callout('face'));
   await page.waitForSelector('#part-study-host[data-part="face"] .study-piece');
   await page.click('.study-piece[data-piece="1"]');
@@ -536,7 +497,8 @@ try {
   await page.click('.cutaway-trace');
   await page.waitForSelector('#supply-map[data-part="face"] [data-site="imager"][aria-current="true"]');
   assert.equal(page.url(), robotUrl);
-  assert.equal(await page.$eval('#part-study', (panel) => panel.hidden), true);
+  await checkStudy(page, 'face');
+  assert.equal(await page.$eval('[data-site]:focus', el => el.dataset.site), 'imager');
   await page.close();
   console.log('Poster-only inspection and Trace passed');
 } finally {

@@ -71,6 +71,7 @@ export function createGlobe(canvas, onPick) {
     ratio = 1,
     frame = 0,
     drag,
+    pendingPick,
     zoom = 1,
     flatMode = false;
   let model,
@@ -386,6 +387,7 @@ export function createGlobe(canvas, onPick) {
     if (factor !== 1) magnify(zoom * factor);
   }, { signal: events.signal, enabled: () => !flatMode });
   listen('pointerdown', (e) => {
+    pendingPick = null;
     if (e.button !== 0) return;
     if (!e.isPrimary) {
       drag = null;
@@ -413,10 +415,14 @@ export function createGlobe(canvas, onPick) {
     if (!drag || e.pointerId !== drag.id) return;
     drag = null;
     if (!moved) {
-      const b = canvas.getBoundingClientRect(),
-        found = hit(e.clientX - b.left, e.clientY - b.top);
-      if (found) onPick(found);
+      const b = canvas.getBoundingClientRect();
+      pendingPick = hit(e.clientX - b.left, e.clientY - b.top);
     }
+  });
+  // Opening a dialog on pointerup lets the following tap click a link inside it.
+  listen('click', () => {
+    if (pendingPick) onPick(pendingPick);
+    pendingPick = null;
   });
   const release = (e) => {
     if (drag?.id === e.pointerId) drag = null;

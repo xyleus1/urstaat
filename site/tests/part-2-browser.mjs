@@ -217,10 +217,14 @@ try {
     };
     await follow(shoulderLink, part2 + '#shoulder', activateFeature);
     await checkRibbon(home, 'Teardown');
-    await page.waitForFunction(() => document.querySelector('#supply-title')?.textContent.trim() === 'Shoulder actuator');
-    assert.equal(await label('article h1'), 'Run before you walk — Part 2');
-    assert.equal(await label('#model-title'), 'Dyna Taku');
-    assert.ok(await page.$('#supply-map #supply-globe'), 'The robot page includes its original supply map');
+    await page.waitForSelector('#supply-map[data-part="shoulder"] .index-step');
+    assert.ok(await page.$('article h1.screen-reader'));
+    assert.equal(await label('h2#supply-title'), 'Manufacturing sequence');
+    assert.equal(await page.$('.taku-heading, .supply-heading, .map-step, #map-use, [data-atlas-part]'), null);
+    assert.ok(await page.$('.taku-instrument .atlas-plate #supply-globe'));
+    const assumption = await label('.supply-assumption');
+    assert.equal(assumption, 'theoretical domestic supply, assume no China');
+    assert.ok(await page.$eval('article', (el, note) => el.innerText.trim().endsWith(note), assumption));
     await page.goBack({ waitUntil: 'domcontentloaded' });
     assert.equal(page.url(), home);
     await follow(aluminumLink, part3 + '?material=aluminum', activateFeature);
@@ -248,6 +252,9 @@ try {
     await checkReadingAnchor('#footage');
     await follow('.chapter-ribbon nav a[href$="research/"]', part1);
     await follow('.chapter-ribbon nav a[href$="part-2/"]', part2);
+    await page.waitForSelector('#supply-map[data-part="shoulder"] .index-step');
+    await page.waitForSelector('#part-study-host[data-part="shoulder"] .study-piece', { visible: true });
+    assert.equal(await page.$eval('#part-select', select => select.value), 'shoulder');
   }
 
   await page.goto(origin + '/');

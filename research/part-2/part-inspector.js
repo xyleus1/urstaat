@@ -11,26 +11,16 @@ function button(className, label) {
   control.type = 'button';
   return control;
 }
-function sideOf(id, side) {
-  return robotParts[id].bilateral && side === 'right' ? 'right' : 'left';
-}
 
 // The evidence controls remain available while geometry loads or when only the poster is supported.
-export function mountInlineStudy(host, id, side, { onTrace, onClose, allow3D = true } = {}) {
+export function mountInlineStudy(host, id, side, { onTrace, allow3D = true } = {}) {
   const part = robotParts[id];
   const study = studyCatalog[part.study];
-  const heading = element('h3', 'study-title', part.label);
-  heading.tabIndex = -1;
-  const header = element('div', 'study-head');
-  const close = button('study-close', '×');
-  close.setAttribute('aria-label', 'Close part study');
-  close.addEventListener('click', () => onClose?.());
-  header.append(heading, close);
   const trace = button('cutaway-trace', 'Trace →');
   const footer = element('div', 'study-foot');
   const info = element('p', 'study-detail');
   info.setAttribute('aria-live', 'polite');
-  const children = [header];
+  const children = [];
   const pieceButtons = [];
   let selected = -1,
     renderer,
@@ -90,7 +80,11 @@ export function mountInlineStudy(host, id, side, { onTrace, onClose, allow3D = t
     }
     children.push(viewport, pieces, info, footer, sources);
   } else {
-    children.push(info, footer);
+    // Use the existing close-up for parts without an exploded model.
+    const still = element('img', 'study-poster');
+    still.src = new URL('stills/' + (side === 'right' ? 'right-' : '') + id + '.webp?v=drift-1', import.meta.url);
+    still.alt = part.label;
+    children.push(still, info, footer);
   }
   host.replaceChildren(...children);
   host.dataset.part = id;
@@ -99,11 +93,13 @@ export function mountInlineStudy(host, id, side, { onTrace, onClose, allow3D = t
   const ready = (async () => {
     if (!study) return false;
     try {
-      const { mountTakuCutaway } = await import('../../hero/taku-cutaways.js?v=gripper-1');
+      const [{ mountTakuCutaway }, useWebGL] = await Promise.all([
+        import('../../hero/taku-cutaways.js?v=gripper-1'), allow3D,
+      ]);
       if (dead) return false;
       renderer = mountTakuCutaway(viewport, {
         part: part.study,
-        allow3D,
+        allow3D: useWebGL,
         preferenceHost: host,
         onSelect: choose,
       });
@@ -116,7 +112,6 @@ export function mountInlineStudy(host, id, side, { onTrace, onClose, allow3D = t
   })();
   return {
     ready,
-    heading,
     destroy() {
       dead = true;
       renderer?.destroy();
@@ -128,142 +123,63 @@ export function mountInlineStudy(host, id, side, { onTrace, onClose, allow3D = t
   };
 }
 
-export function createInspector({ onAtlasSelect, onAtlasPreview, onCloseStudy } = {}) {
-  const panel = document.querySelector('#part-study');
+export function createInspector(allow3D) {
   const host = document.querySelector('#part-study-host');
+  const plate = document.querySelector('.atlas-plate');
   const map = document.querySelector('#supply-map');
   const status = map.querySelector('#atlas-load');
-  const tabs = map.querySelector('#atlas-parts');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const listeners = new AbortController();
-  let live = true,
-    assembly,
-    opener,
-    atlas,
-    loadingAtlas,
-    version = 0;
-  let atlasSide = 'left';
-  const buttons = new Map();
-  const options = { signal: listeners.signal };
-  for (const [id, part] of Object.entries(robotParts)) {
-    if (!part.tab) continue;
-    const tab = button('atlas-part', part.tab);
-    tab.dataset.atlasPart = id;
-    tab.setAttribute('aria-pressed', 'false');
-    const preview = () => onAtlasPreview?.(id, true);
-    const restore = () => onAtlasPreview?.(id, false);
-    tab.addEventListener('pointerenter', (event) => {
-      if (event.pointerType === 'mouse') preview();
-    }, options);
-    tab.addEventListener('pointerleave', (event) => {
-      if (event.pointerType === 'mouse') restore();
-    }, options);
-    tab.addEventListener('focus', () => {
-      if (tab.matches(':focus-visible')) preview();
-    }, options);
-    tab.addEventListener('blur', restore, options);
-    tab.addEventListener('click', () => selectAtlas(id, atlasSide), options);
-    buttons.set(id, tab);
-  }
-  tabs.replaceChildren(...buttons.values());
+  let assembly, atlas, loadingAtlas, version = 0;
 
-  async function selectAtlas(id = 'overview', side = 'left', node, scroll = false, notify = true) {
-    if (!live || !Object.hasOwn(robotParts, id)) return;
+  async function selectAtlas(id, node) {
     const ticket = ++version;
-    const which = sideOf(id, side);
-    if (robotParts[id].bilateral) atlasSide = which;
-    map.hidden = false;
-    map.dataset.side = which;
-    buttons.forEach((tab, key) => tab.setAttribute('aria-pressed', String(key === id)));
-    if (notify) onAtlasSelect?.(id, which);
     if (!atlas) {
       status.hidden = false;
-      status.textContent = 'Loading inputs…';
-      map.querySelector('#supply-title').textContent = robotParts[id].label;
+      status.textContent = 'Loading manufacturing sequence…';
     }
     try {
-      loadingAtlas ||= import('./supply-map.js?v=flow-2')
-        .then(({ createAtlas }) => createAtlas(map))
+      loadingAtlas ||= import('./supply-map.js?v=single-1')
+        .then(({ createAtlas }) => createAtlas(map, plate))
         .catch((error) => {
           loadingAtlas = undefined;
           throw error;
         });
       const loaded = await loadingAtlas;
-      if (ticket !== version || !live) return;
+      if (ticket !== version) return;
       atlas = loaded;
       status.hidden = true;
+      plate.hidden = false;
       map.querySelector('.atlas-body').hidden = false;
       atlas.setPart(id, node);
       atlas.resize();
-      if (scroll) {
-        const title = map.querySelector('#step-detail h3');
-        title.tabIndex = -1;
-        title.focus({ preventScroll: true });
-        map
-          .querySelector('#site-file')
-          .scrollIntoView({ block: 'center', behavior: reduced.matches ? 'instant' : 'smooth' });
+      if (node) {
+        const step = map.querySelector('[data-site][aria-current="true"]');
+        step.focus({ preventScroll: true });
+        step.scrollIntoView({ block: 'center', inline: 'nearest' });
       }
     } catch {
-      if (!live || ticket !== version) return;
+      if (ticket !== version) return;
       status.hidden = false;
-      status.textContent = 'Inputs could not load. ';
+      status.textContent = 'Manufacturing sequence could not load. ';
       const retry = button('text-control', 'Try again');
-      retry.addEventListener('click', () => selectAtlas(id, which, node, scroll, false));
+      retry.addEventListener('click', () => selectAtlas(id, node));
       status.append(retry);
     }
   }
-  function close({ restoreFocus = true } = {}) {
-    if (!assembly) return;
-    assembly.destroy();
-    assembly = undefined;
-    panel.hidden = true;
-    if (restoreFocus && opener?.isConnected) opener.focus({ preventScroll: true });
-    opener = undefined;
-    onCloseStudy?.();
-  }
-  function open(id, side = 'left', trigger = document.activeElement) {
-    if (!live || !Object.hasOwn(robotParts, id)) return;
-    const which = sideOf(id, side);
-    assembly?.destroy();
-    opener = trigger;
-    panel.hidden = false;
-    assembly = mountInlineStudy(host, id, which, {
-      allow3D: document.querySelector('.taku-stage').dataset.graphics === 'hardware',
-      onTrace: (node) => {
-        close({ restoreFocus: false });
-        selectAtlas(id, which, node, true);
-      },
-      onClose: close,
-    });
-    assembly.heading.focus({ preventScroll: true });
-    return assembly.ready;
-  }
-  panel.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        close();
-      }
-    },
-    { signal: listeners.signal },
-  );
   return {
-    init: (id = 'overview', side = 'left') => selectAtlas(id, side, undefined, false, false),
-    open,
-    close,
-    selectAtlas,
-    dispose() {
-      live = false;
-      ++version;
-      listeners.abort();
+    open(id, side) {
+      if (host.dataset.part === id && host.dataset.side === side) return;
       assembly?.destroy();
-      if (atlas) atlas.destroy();
-      else
-        loadingAtlas?.then(
-          (pending) => pending.destroy(),
-          () => {},
-        );
+      assembly = mountInlineStudy(host, id, side, {
+        allow3D,
+        onTrace: node => selectAtlas(id, node),
+      });
+      map.dataset.side = side;
+      selectAtlas(id);
+    },
+    dispose() {
+      ++version;
+      assembly?.destroy();
+      loadingAtlas?.then(loaded => loaded.destroy(), () => {});
     },
   };
 }

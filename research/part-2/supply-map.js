@@ -48,14 +48,14 @@ function sourceLinks(sources) {
   return links;
 }
 
-export function createAtlas(root) {
-  const canvas = root.querySelector('#supply-globe'),
+export function createAtlas(root, plate) {
+  const canvas = plate.querySelector('#supply-globe'),
     detail = root.querySelector('#step-detail');
   const index = root.querySelector('#stage-index'),
-    mapButtons = root.querySelector('.globe-controls');
+    mapButtons = plate.querySelector('.globe-controls');
   const sequence = index.parentElement;
-  const mapHint = root.querySelector('#map-use'),
-    flatButtons = [...root.querySelectorAll('[data-projection]')];
+  const dialog = root.querySelector('#site-file');
+  const flatButtons = [...plate.querySelectorAll('[data-projection]')];
   let globe,
     flat = false,
     part,
@@ -66,26 +66,21 @@ export function createAtlas(root) {
   let selectionFocus = 'opening';
   async function mountGlobe() {
     try {
-      const { createGlobe } = await import('./supply-globe.min.js?v=gripper-1');
+      const { createGlobe } = await import('./supply-globe.min.js?v=single-1');
       if (disposed) return;
-      globe = createGlobe(canvas, (item) => pick(item, false));
+      globe = createGlobe(canvas, (item) => pick(item, false, true));
       if (sites.length) globe.setData(sites, network);
       globe.setFlat(flat);
       if (selected) globe.select(selected, selectionFocus);
     } catch {
       if (disposed) return;
       canvas.hidden = true;
-      root.querySelector('.map-toolbar').hidden = true;
-      root.querySelector('.atlas-legend').hidden = true;
-      mapHint.textContent = 'Map unavailable. Each site and route is listed below.';
+      plate.querySelector('.map-toolbar').hidden = true;
+      plate.querySelector('.atlas-legend').hidden = true;
+      plate.querySelector('.map-error').hidden = false;
     }
   }
-  const visibility = new IntersectionObserver((entries) => {
-    if (!entries.some((entry) => entry.isIntersecting)) return;
-    visibility.disconnect();
-    mountGlobe();
-  }, { rootMargin: '160px' });
-  visibility.observe(canvas);
+  mountGlobe();
   function projection(value) {
     flat = value;
     globe?.setFlat(value);
@@ -94,7 +89,6 @@ export function createAtlas(root) {
     flatButtons.forEach((b) =>
       b.setAttribute('aria-pressed', String((b.dataset.projection === 'flat') === value)),
     );
-    mapHint.querySelector('.globe-hint').hidden = value;
   }
   for (const b of flatButtons) b.onclick = () => projection(b.dataset.projection === 'flat');
   for (const b of mapButtons.querySelectorAll('button'))
@@ -107,7 +101,7 @@ export function createAtlas(root) {
     if (stage) el.dataset.stage = stage;
     return el;
   }
-  function linksGroup(label, paths, direction) {
+  function linksGroup(parent, label, paths, direction) {
     if (!paths.length) return;
     const wrap = element('div', 'connection-list');
     wrap.append(element('h5', null, label));
@@ -121,37 +115,42 @@ export function createAtlas(root) {
       );
       wrap.append(b);
     }
-    detail.append(wrap);
+    parent.append(wrap);
   }
   function renderDetail() {
     detail.replaceChildren();
     if (!selected) return;
+    const record = element('div', 'step-record');
+    const links = element('div', 'step-links');
+    detail.append(record, links);
     if (selected.kind === 'node') {
       const node = nodes[selected.id];
-      detail.append(
+      record.append(
         roleLabel(stages[node.stage], node.stage),
         element('h3', null, node.label),
         companyIdentity(node, { showSite: true }),
         element('p', 'step-location', node.place),
         element('p', 'step-prose', node.detail),
       );
-      detail.append(
+      record.append(
         element('p', 'scope-type', scopeNames[node.scope] || node.scope),
         sourceLinks(node.sources),
       );
       linksGroup(
+        links,
         'Inputs',
         network.filter((e) => e.to === node.id),
         'input',
       );
       linksGroup(
+        links,
         'Feeds into',
         network.filter((e) => e.from === node.id),
         'output',
       );
     } else {
       const edge = edges[selected.id];
-      detail.append(
+      record.append(
         roleLabel(scopeNames[edge.scope] || edge.scope),
         element('h3', null, edge.label),
         element('p', 'step-prose', edge.detail),
@@ -166,14 +165,19 @@ export function createAtlas(root) {
         b.append(element('small', null, word + ' · ' + n.place), element('span', 'step-name', n.label), companyIdentity(n));
         ends.append(b);
       }
-      detail.append(ends, sourceLinks(edge.sources));
+      links.append(ends);
+      record.append(sourceLinks(edge.sources));
     }
+    const title = record.querySelector('h3');
+    title.id = 'step-title';
+    title.tabIndex = -1;
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+    title.focus({ preventScroll: true });
   }
-  function pick(item, focus, moveFocus = false) {
+  function pick(item, focus, showDetails = false) {
     selected = item;
     selectionFocus = focus;
-    renderDetail();
-    root.querySelector('#site-file').scrollTop = 0;
     globe?.select(item, focus);
     const e = item.kind === 'edge' ? edges[item.id] : null;
     for (const b of index.querySelectorAll('[data-site]')) {
@@ -194,12 +198,7 @@ export function createAtlas(root) {
         item.kind === 'edge' ? edge.id === item.id : edge.from === item.id || edge.to === item.id,
       );
     }
-    if (moveFocus) {
-      const title = detail.querySelector('h3');
-      title.tabIndex = -1;
-      title.focus({ preventScroll: true });
-      root.querySelector('#site-file').scrollIntoView({ block: 'nearest', behavior: 'instant' });
-    }
+    if (showDetails) renderDetail();
   }
   const chain = root.querySelector('.chain-index');
   const back = chain.querySelector('[data-sequence-scroll="-1"]');
@@ -408,8 +407,7 @@ export function createAtlas(root) {
       part = parts[id];
       network = part.edgeIds.map((key) => edges[key]);
       sites = [...new Set(network.flatMap((e) => [e.from, e.to]))].map((key) => nodes[key]);
-      root.querySelector('#supply-title').textContent = part.label;
-      root.querySelector('#supply-summary').textContent = part.summary;
+      dialog.close();
       root.querySelector('#geometry-note').textContent = part.geometry;
       root.querySelector('#atlas-references').replaceChildren(sourceLinks([...part.sources, ...reading]));
       root.querySelector('#step-count').textContent =
@@ -423,7 +421,7 @@ export function createAtlas(root) {
     resize: drawWires,
     destroy() {
       disposed = true;
-      visibility.disconnect();
+      dialog.close();
       globe?.destroy();
       observer.disconnect();
       sequence.removeEventListener('scroll', updatePaging);

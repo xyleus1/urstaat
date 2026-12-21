@@ -10,6 +10,14 @@ let browser;
 const frame = (p) =>
   p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
+const evidenceHeading = 'dialog#site-file[open] #step-detail h3:focus';
+async function closeEvidence(page, useButton = false) {
+  assert.ok(await page.$(evidenceHeading), 'The selected step or route opens a focused dialog');
+  if (useButton) await page.click('#site-file .step-close');
+  else await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog#site-file:not([open])');
+}
+
 async function checkSequence(page, id, mobile) {
   const routes = await page.$eval('#stage-index', (diagram) => {
     const steps = [...diagram.querySelectorAll('[data-site]')].map(el =>
@@ -72,7 +80,7 @@ async function checkSequence(page, id, mobile) {
   }
   async function checkEvidence(key) {
     const edge = edges[key];
-    assert.equal(await page.$eval('#step-detail h3:focus', el => el.textContent), edge.label);
+    assert.equal(await page.$eval(evidenceHeading, el => el.textContent), edge.label);
     assert.equal(await page.$eval('[data-wire].is-selected', el => el.dataset.wire), key);
     assert.deepEqual(
       await page.$$eval('[data-site].is-endpoint', steps => steps.map(el => el.dataset.site).sort()),
@@ -83,6 +91,7 @@ async function checkSequence(page, id, mobile) {
       [...new Set(edge.sources.map(source => source.url))],
       'The selected connection opens its own evidence',
     );
+    await closeEvidence(page);
   }
 }
 
@@ -129,22 +138,37 @@ try {
     console.log('Checking ' + width + 'px at ' + url);
     await page.goto(url + '#right-elbow', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.taku-stage[data-mode="live"]', { timeout: 60000 });
-    await page.waitForSelector('#supply-map[data-part="elbow"] .index-step');
-    const tabs = await page.$$eval('[data-atlas-part]', (links) => links.map((el) => el.dataset.atlasPart));
-    assert.deepEqual(tabs, Object.keys(parts).filter((id) => id !== 'elbow'));
+    const picker = '.study-rail .study-head select#part-select';
+    async function checkPart(id) {
+      await page.waitForSelector('#supply-map[data-part="' + id + '"] .index-step');
+      await page.waitForSelector('#part-study #part-study-host[data-part="' + id + '"]', { visible: true });
+      assert.equal(await page.$eval(picker, el => el.value), id);
+      assert.equal(await page.$('#site-file[open]'), null);
+    }
+    await checkPart('elbow');
+    await page.waitForSelector(picker, { visible: true });
+    assert.deepEqual(await page.$$eval(picker + ' option', opts => opts.map(o => o.value).sort()), Object.keys(parts).sort());
     await page.waitForSelector('[data-site="cap"][aria-current="true"]');
-    assert.equal(await page.$eval('#part-study', (el) => el.hidden), true);
-    assert.equal(await page.$('.cutaway-slider, #cutaway-dialog'), null);
-    assert.ok(!requests.some((u) => /cutaways\/[^/]+\.bin\.gz/.test(u)), 'Geometry loads on opening a study');
+    assert.equal(await page.$('.study-gallery, .study-close, .cutaway-slider, #cutaway-dialog'), null);
+    assert.ok(!requests.some((u) => /cutaways\/[^/]+\.bin\.gz/.test(u)), 'The elbow close-up skips exploded models');
     assert.equal(await page.evaluate(() => scrollY), 0);
-    const camera = await page.$eval('.taku-stage', (stage) => stage.dataset.view);
-    // Legacy elbow links still expose all cap evidence without a second actuator tab.
-    for (const id of ['elbow', ...tabs]) {
-      const p = parts[id];
+    const layout = await page.$eval('.taku-instrument', instrument => {
+      const [globe, robot, studies] = ['.atlas-plate', '.taku-stage', '.study-rail']
+        .map(selector => instrument.querySelector(selector).getBoundingClientRect());
+      return {
+        columns: globe.right <= robot.left && robot.right <= studies.left &&
+          Math.max(globe.top, robot.top, studies.top) < Math.min(globe.bottom, robot.bottom, studies.bottom),
+        below: document.querySelector('.chain-index').getBoundingClientRect().top >=
+          Math.max(globe.bottom, robot.bottom, studies.bottom),
+      };
+    });
+    if (width >= 960) assert.ok(layout.columns, 'Globe, robot and studies share a row in that order');
+    assert.ok(layout.below, 'The manufacturing sequence follows all three views');
+    for (const [id, p] of Object.entries(parts)) {
       console.log('  ' + id + ' · ' + p.edgeIds.length + ' connections');
-      if (id !== 'elbow') await activateInView('[data-atlas-part="' + id + '"]');
-      await page.waitForSelector('#supply-map[data-part="' + id + '"]');
-      assert.doesNotMatch(await page.$eval('.supply-heading', el => el.innerText), /^\s*Inputs\s*$/im);
+      await page.select(picker, id);
+      await checkPart(id);
+      assert.equal(await page.$eval('.taku-stage', stage => stage.dataset.view), 'elbow', 'The picker preserves the camera');
       assert.ok(
         await page.$$eval('.index-step', (steps) =>
           steps.every(
@@ -160,9 +184,9 @@ try {
         ),
         'Each stage has a visible boundary, company, site flag and sans-serif category',
       );
+      const site = await page.$eval('.index-step', el => el.dataset.site);
       if (width > 500) {
         await page.hover('.index-step');
-        const site = await page.$eval('.index-step', el => el.dataset.site);
         assert.deepEqual(
           await page.$$eval('[data-wire].is-traced', lines => lines.map(el => el.dataset.wire).sort()),
           p.edgeIds.filter(key => edges[key].from === site || edges[key].to === site).sort(),
@@ -170,6 +194,7 @@ try {
         );
       }
       await activateInView('.index-step');
+      assert.equal(await page.$eval(evidenceHeading, el => el.textContent), nodes[site].label);
       assert.ok(await page.$eval('#step-detail .identity-name', (e) => e.textContent.trim()));
       assert.ok(await page.$$eval('#step-detail .identity-name, #step-detail .step-location', (items) =>
         items.every(el => getComputedStyle(el).fontFamily === getComputedStyle(document.body).fontFamily),
@@ -179,6 +204,7 @@ try {
       await activateInView('#step-detail .connection-link');
       await page.waitForSelector('.edge-ends .connection-link');
       assert.equal(await page.$$('.edge-ends button').then((a) => a.length), 2);
+      await closeEvidence(page, true);
       await frame(page);
       await checkSequence(page, id, width < 500);
       const ids = new Set(p.edgeIds.flatMap((k) => [edges[k].from, edges[k].to]));
@@ -198,9 +224,10 @@ try {
     await page.click('[data-projection="flat"]');
     await frame(page);
     // Hit the ink of a real transcontinental connection, independently of the HTML index.
-    await activateInView('[data-atlas-part="shoulder"]');
-    await page.waitForSelector('#supply-map[data-part="shoulder"] [data-site="motor"]');
-    await page.click('[data-site="motor"]');
+    await page.select(picker, 'shoulder');
+    await checkPart('shoulder');
+    await activateInView('[data-site="motor"]');
+    await closeEvidence(page);
     await page.$eval('#supply-globe', (c) => c.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await frame(page);
     const points = await page.$eval('#supply-globe', (c) => {
@@ -226,11 +253,12 @@ try {
     });
     let pickedRoute = false;
     for (const [x, y] of points.slice(0, 30)) {
-      await page.mouse.click(x, y);
-      if (await page.$('.edge-ends')) {
-        pickedRoute = true;
-        break;
-      }
+      if (width < 500) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+      if (!(await page.$('#site-file[open]'))) continue;
+      pickedRoute = !!(await page.$('#site-file .edge-ends'));
+      await closeEvidence(page);
+      if (pickedRoute) break;
     }
     assert.ok(pickedRoute, 'Selecting a drawn route opens its manufacturing evidence');
     await frame(page);
@@ -249,11 +277,6 @@ try {
     await page.focus('#supply-globe');
     await page.keyboard.press('ArrowRight');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-    assert.equal(
-      await page.$eval('.taku-stage', (stage) => stage.dataset.view),
-      camera,
-      'Atlas tabs keep the same camera',
-    );
     async function activateInView(selector) {
       const control = await page.waitForSelector(selector, { visible: true });
       // The sticky chapter ribbon can cover a control after a jump between the two sections.
@@ -266,8 +289,19 @@ try {
       if (width < 500) await control.tap();
       else await control.click();
     }
-    // A camera deep link establishes a visible physical callout. Independently choose
-    // another atlas network, then open the callout without submitting a Trace.
+    async function trace(id, expected) {
+      await activateInView('.cutaway-trace');
+      const card = await page.waitForSelector('[data-site="' + expected + '"][aria-current="true"]:focus');
+      await frame(page);
+      assert.ok(await card.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }), 'Trace brings the selected step into view');
+      await checkPart(id);
+      assert.equal(await page.$$eval('[data-wire]', lines => lines.length), parts[id].edgeIds.length);
+    }
+    // A deep link and the corresponding physical callout both synchronize the study and sequence.
+    let firstScene;
     for (const [id, study, piece, expected] of [
       ['overview', 'panel', 3, 'al-sheet'],
       ['face', 'optics', 1, 'imager'],
@@ -279,12 +313,21 @@ try {
         location.hash = part;
       }, id);
       await page.waitForSelector('.taku-stage[data-view="' + id + '"]');
-      await activateInView('[data-atlas-part="base"]');
-      await page.waitForSelector('#supply-map[data-part="base"]');
+      await checkPart(id);
+      await page.select(picker, 'base');
+      await checkPart('base');
       const opener = '[data-callout][data-part="' + id + '"]:not([hidden])';
       await activateInView(opener);
+      await checkPart(id);
       await page.waitForSelector('#part-study:not([hidden]) [data-cutaway-mode="live"]');
-      assert.equal(await page.$eval('#supply-map', (el) => el.dataset.part), 'base');
+      assert.equal(await page.$$eval('.cutaway-scene', scenes => scenes.length), 1);
+      const scene = await page.$eval('.taku-instrument', instrument => {
+        const origin = instrument.getBoundingClientRect();
+        const box = instrument.querySelector('.study-rail .cutaway-scene').getBoundingClientRect();
+        return [box.x - origin.x, box.y - origin.y, box.width, box.height];
+      });
+      firstScene ??= scene;
+      assert.ok(scene.every((n, i) => Math.abs(n - firstScene[i]) <= 1), 'Consistent image placement for ' + study);
       const controls = await page.$$('.study-piece');
       assert.equal(controls.length, studyCatalog[study].parts.length);
       assert.equal(
@@ -303,40 +346,16 @@ try {
       await controls[piece].focus();
       await page.keyboard.press('Enter');
       assert.equal(await controls[piece].evaluate((el) => el.getAttribute('aria-pressed')), 'true');
-      assert.equal(
-        await page.$eval('#supply-map', (el) => el.dataset.part),
-        'base',
-        'Picking a piece leaves the atlas alone',
-      );
-      await page.focus('.cutaway-trace');
-      await page.keyboard.press('Escape');
-      assert.equal(await page.$eval('#part-study', (el) => el.hidden), true);
-      assert.equal(await page.evaluate(() => document.activeElement.matches('[data-callout]')), true);
-      await page.keyboard.press('Enter');
-      await page.waitForSelector('.study-piece');
-      await page.click('.study-piece[data-piece="' + piece + '"]');
-      await page.click('.cutaway-trace');
-      await page.waitForSelector(
-        '#supply-map[data-part="' + id + '"] [data-site="' + expected + '"][aria-current="true"]',
-      );
-      assert.equal(await page.$eval('#part-study', (el) => el.hidden), true, 'Trace closes the study');
-      assert.equal(await page.evaluate(() => document.activeElement.matches('#step-detail h3')), true);
-      assert.equal(
-        await page.$$eval('[data-wire]', (items) => items.length),
-        parts[id].edgeIds.length,
-        'Trace preserves the complete network',
-      );
+      await checkPart(id);
+      await trace(id, expected);
     }
-    for (const id of ['side', 'waist', 'base']) {
-      await activateInView('[data-atlas-part="' + id + '"]');
-      await page.waitForSelector('#supply-map[data-part="' + id + '"]');
-      await page.focus('#taku-canvas');
-      await page.keyboard.press('Enter');
-      await page.waitForSelector('#part-study:not([hidden]) #part-study-host[data-part="' + id + '"]');
+    for (const id of ['side', 'elbow', 'waist', 'base']) {
+      await page.select(picker, id);
+      await checkPart(id);
       assert.equal(await page.$('.study-piece, .cutaway-canvas'), null);
-      await page.click('.cutaway-trace');
-      await page.waitForSelector('[data-site="' + parts[id].focusNode + '"][aria-current="true"]');
-      assert.equal(await page.$eval('#part-study', (el) => el.hidden), true);
+      const still = await page.waitForSelector('#part-study-host img', { visible: true });
+      await still.evaluate(img => img.decode());
+      await trace(id, parts[id].focusNode);
     }
     assert.deepEqual(errors, []);
     await page.close();

@@ -3,13 +3,13 @@ import { robotParts } from './robot-parts.js?v=gripper-1';
 const svgNS = 'http://www.w3.org/2000/svg';
 const captions = { overview: 'Enclosure', face: 'Head optics' };
 
-export function mountCallouts(layer, card, open) {
+export function mountCallouts(layer, open) {
   const surface = layer.parentElement;
   const diagram = document.createElementNS(svgNS, 'svg');
   diagram.setAttribute('aria-hidden', 'true');
   layer.append(diagram);
   const entries = new Map();
-  let latest = [], selected, selectedSide, width = 0, height = 0, rightEdge = 0;
+  let latest = [], selected, selectedSide, width = 0, height = 0;
 
   for (const [id, part] of Object.entries(robotParts)) {
     if (!part.study) continue;
@@ -28,29 +28,28 @@ export function mountCallouts(layer, card, open) {
     button.dataset.callout = '';
     button.dataset.part = id;
     button.setAttribute('aria-controls', 'part-study');
-    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-label', 'Inspect ' + part.label.toLowerCase());
     const label = document.createElement('span');
     label.textContent = captions[id] || part.tab;
     button.append(label);
-    button.addEventListener('click', () => open(id, button.dataset.side, button));
+    button.addEventListener('click', () => open(id, button.dataset.side));
     layer.append(button);
     button.hidden = true;
     group.style.display = 'none';
     entries.set(id, { button, group, pin, path, width: 0, side: null });
   }
 
-  function select(id, side, openPart) {
+  function select(id, side) {
     selected = id;
     selectedSide = side;
     for (const [part, entry] of entries) {
       const active = part === id;
       entry.button.toggleAttribute('data-selected', active);
       entry.group.toggleAttribute('data-selected', active);
-      entry.button.setAttribute('aria-expanded', String(part === openPart));
+      entry.button.setAttribute('aria-pressed', String(active));
     }
     place();
-    return entries.get(id)?.side;
   }
   function hitPin(event) {
     if (layer.hidden) return;
@@ -71,9 +70,6 @@ export function mountCallouts(layer, card, open) {
     const r = surface.getBoundingClientRect();
     width = r.width;
     height = r.height;
-    const box = card.getBoundingClientRect();
-    rightEdge = !card.hidden && box.top < r.bottom && box.left > r.left + r.width * .5
-      ? Math.min(width, box.left - r.left - 12) : width;
     for (const entry of entries.values()) entry.width = 0;
     place();
   }
@@ -119,7 +115,7 @@ export function mountCallouts(layer, card, open) {
     const gap = mobile ? 39 : 44;
     for (const [index, members] of halves.entries()) {
       members.sort((a,b) => a.y - b.y);
-      const bottom = height - (width > 760 ? 58 : 4);
+      const bottom = height - 4;
       const row = Math.min(gap, (bottom - 4) / Math.max(1,members.length));
       let prev = 4 - row / 2;
       for (const [i, { entry: e, x, y }] of members.entries()) {
@@ -127,9 +123,7 @@ export function mountCallouts(layer, card, open) {
         prev = cy;
         const left = index === 0;
         const idealEdge = left ? Math.min(x - 23, width * .34) : Math.max(x + 23, width * .66);
-        const bx = left
-          ? Math.max(gutter, Math.min(idealEdge - e.width, rightEdge - e.width - gutter))
-          : Math.max(gutter, Math.min(idealEdge, rightEdge - e.width - gutter));
+        const bx = Math.max(gutter, Math.min(left ? idealEdge - e.width : idealEdge, width - e.width - gutter));
         const tip = left ? bx + e.width : bx;
         const elbow = tip + (left ? 1 : -1) * Math.min(18, Math.abs(x - tip) * .45);
         const buttonHeight = width <= 760 ? 38 : 42;
@@ -150,17 +144,14 @@ export function mountCallouts(layer, card, open) {
   }
   const sizes = new ResizeObserver(measure);
   sizes.observe(surface);
-  sizes.observe(card);
   // A late font swap can change a caption without resizing the viewer.
   for (const { button } of entries.values()) sizes.observe(button);
-  const change = new MutationObserver(measure);
-  change.observe(card, { attributes: true, attributeFilter: ['hidden'] });
   measure();
   return {
     update(anchors) { latest = anchors; place(); },
     hitPin,
     select,
     measure,
-    dispose() { sizes.disconnect(); change.disconnect(); layer.replaceChildren(); },
+    dispose() { sizes.disconnect(); layer.replaceChildren(); },
   };
 }

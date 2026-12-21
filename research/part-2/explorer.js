@@ -1,7 +1,7 @@
-import { createInspector } from './part-inspector.js?v=flow-2';
+import { createInspector } from './part-inspector.js?v=single-1';
 import { installTouchCamera } from './taku-gestures.js?v=touch-1';
 import { robotParts } from './robot-parts.js?v=gripper-1';
-import { mountCallouts } from './robot-callouts.js?v=flow-2';
+import { mountCallouts } from './robot-callouts.js?v=single-1';
 import { mountTakuAtmosphere } from './taku-atmosphere.js?v=drift-1';
 
 const stage = document.querySelector('.taku-stage');
@@ -16,72 +16,57 @@ const mobile = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width:
 const normalizeSide = (id, side) => robotParts[id].bilateral && side === 'right' ? 'right' : 'left';
 
 function linkedView() {
-  const fragment = location.hash.slice(1) || 'overview';
+  const fragment = location.hash.slice(1);
   const right = fragment.startsWith('right-');
   const id = right ? fragment.slice(6) : fragment;
   if (!Object.hasOwn(robotParts, id) || (right && !robotParts[id].bilateral)) return null;
   return [id, right ? 'right' : 'left'];
 }
-let [cameraView, cameraSide] = linkedView() || ['overview', 'left'];
-let selectedPart = cameraView, selectedSide = cameraSide, openKey;
+// Start with the whole robot in view and the shoulder actuator selected.
+const initial = linkedView();
+let [cameraView, cameraSide] = initial || ['overview', 'left'];
+let [selectedPart, selectedSide] = initial || ['shoulder', 'left'];
 let controller, disposed = false;
 let posterAnchors, posterSurfaces, decodedPlate;
 const surfaceIds = ['overview', 'side', 'face', 'shoulder', 'elbow', 'wrist', 'claw', 'waist', 'base'];
 const atmosphere = mountTakuAtmosphere(stage);
-const callouts = mountCallouts(stage.querySelector('.robot-callouts'), document.querySelector('#part-study'), openStudy);
-const inspector = createInspector({
-  onAtlasPreview(id, active) {
-    if (active) stage.dataset.preview = id;
-    else if (stage.dataset.preview === id) delete stage.dataset.preview;
-    else return;
-    highlight();
-  },
-  onAtlasSelect(id, side) {
-    mark(id, side);
-    if (stage.dataset.mode !== 'live') showStill(id, normalizeSide(id, side));
-  },
-  onCloseStudy() {
-    openKey = undefined;
-    highlight();
-  },
+const callouts = mountCallouts(stage.querySelector('.robot-callouts'), openStudy);
+const graphicsProbe = graphicsReady();
+const inspector = createInspector(graphicsProbe.then(value => value === 'hardware'));
+const picker = document.querySelector('#part-select');
+for (const [id, part] of Object.entries(robotParts)) picker.add(new Option(part.label, id));
+picker.addEventListener('change', () => {
+  const pin = stage.querySelector('[data-callout][data-part="' + picker.value + '"]:not([hidden])');
+  selectPart(picker.value, pin?.dataset.side || selectedSide);
 });
 
 function highlight() {
-  // A preview follows the visible pin, leaving the chosen arm and camera intact.
-  const preview = stage.dataset.preview;
-  const part = preview || selectedPart;
-  const pinSide = callouts.select(part, preview ? undefined : selectedSide, openKey);
-  controller?.selectPart(part, preview ? pinSide : selectedSide);
+  callouts.select(selectedPart, selectedSide);
+  controller?.selectPart(selectedPart, selectedSide);
 }
-function mark(id, side) {
+function selectPart(id, side) {
   if (!Object.hasOwn(robotParts, id)) return;
-  delete stage.dataset.preview;
   selectedPart = id;
   selectedSide = normalizeSide(id, side);
   stage.dataset.part = selectedPart;
+  picker.value = selectedPart;
   stage.dataset.side = selectedSide;
   highlight();
+  inspector.open(selectedPart, selectedSide);
 }
-function openStudy(id, side, opener) {
-  if (!Object.hasOwn(robotParts, id)) return;
-  const which = normalizeSide(id, side);
-  if (openKey === id && opener?.matches('[data-callout]')) {
-    inspector.close();
-    return;
-  }
-  inspector.open(id, which, opener || canvas);
-  openKey = id;
-  mark(id, which);
-  if (matchMedia('(max-width: 1039px)').matches) {
-    const box = document.querySelector('#part-study').getBoundingClientRect();
-    const extra = box.top + Math.min(box.height, 210) + 12 - innerHeight;
-    if (extra > 0) window.scrollBy({
-      top: extra, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
+function openStudy(id, side) {
+  selectPart(id, side);
+  if (document.activeElement.matches(':focus-visible')) picker.focus({ preventScroll: true });
+  const panel = document.querySelector('#part-study');
+  const box = panel.getBoundingClientRect();
+  if (box.top < document.querySelector('.chapter-ribbon').getBoundingClientRect().bottom ||
+      box.top + Math.min(box.height, 240) > innerHeight) {
+    panel.scrollIntoView({ block: 'nearest' });
   }
 }
 
-function showStill(id = cameraView, side = cameraSide) {
+function showStill() {
+  const id = cameraView, side = cameraSide;
   const base = 'stills/' + (side === 'right' ? 'right-' : '') + id;
   still.dataset.part = id;
   still.dataset.side = side;
@@ -122,7 +107,7 @@ function useStills() {
   canvas.removeAttribute('tabindex');
   canvas.setAttribute('aria-hidden', 'true');
   status.textContent = '3D unavailable';
-  showStill(selectedPart, selectedSide);
+  showStill();
 }
 function loadPosterPicking() {
   // Let the printed plate work as soon as it appears, including during a slow first live frame.
@@ -161,7 +146,7 @@ still.addEventListener('pointermove', event => {
 still.addEventListener('click', event => {
   if (stage.dataset.mode !== 'stills') return;
   const hit = callouts.hitPin(event) || posterHit(event);
-  if (hit) openStudy(...hit, still);
+  if (hit) openStudy(...hit);
 });
 
 // The surface survives both initial loading and a slow GPU's handoff to Canvas 2D.
@@ -220,7 +205,7 @@ surface.addEventListener('pointerup', event => {
   // A pin can span a gap between the fingers. Resolve its tap before the
   // renderer picks a different surface through the gap.
   controller?.cancelPick();
-  openStudy(...hit, controller ? canvas : still);
+  openStudy(...hit);
 }, { capture: true });
 surface.addEventListener('lostpointercapture', event => {
   if (loadingDrag?.id === event.pointerId && (!loadingDrag.bridged || event.target === surface)) loadingDrag = undefined;
@@ -240,21 +225,13 @@ function setCamera(id, which) {
 }
 addEventListener('hashchange', () => {
   const target = linkedView();
-  if (!target) return;
-  inspector.close({ restoreFocus: false });
-  setCamera(...target);
-  mark(...target);
-  inspector.init(...target);
+  if (!target && location.hash) return;
+  setCamera(...(target || ['overview', 'left']));
+  selectPart(...(target || ['shoulder', 'left']));
 });
 
 document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape') return;
-  if (openKey) {
-    event.preventDefault();
-    inspector.close();
-  } else if (event.target === canvas) {
-    canvas.blur();
-  }
+  if (event.key === 'Escape' && event.target === canvas) canvas.blur();
 });
 let pendingReset = false;
 const pendingZoom = [];
@@ -354,7 +331,7 @@ async function openRenderer(graphics) {
     stage.dataset.mode = 'loading';
     stage.dataset.tier = tier;
   } else delete stage.dataset.settled;
-  if (!previous) showStill(selectedPart, selectedSide);
+  if (!previous) showStill();
   status.textContent = previous ? '' : 'Loading model';
   const fresh = canvas.cloneNode(false);
   fresh.removeAttribute('style');
@@ -379,12 +356,10 @@ async function openRenderer(graphics) {
       if (!stale()) stage.dataset.settled = id;
     },
     onPick(id, side) {
-      if (!stale()) openStudy(id, side, canvas);
+      if (!stale()) openStudy(id, side);
     },
     onInspect(id, side) {
-      if (stale()) return;
-      if (stage.dataset.preview) openStudy(selectedPart, selectedSide, canvas);
-      else openStudy(id, side, canvas);
+      if (!stale()) openStudy(id, side);
     },
     onAnchors(anchors, pose) {
       if (stale()) return;
@@ -494,7 +469,7 @@ async function start() {
   stage.dataset.mode = 'loading';
   tools.hidden = false;
   status.textContent = 'Loading model';
-  const graphics = await graphicsReady();
+  const graphics = await graphicsProbe;
   if (!disposed) await openRenderer(graphics);
 }
 
@@ -511,8 +486,7 @@ addEventListener('pagehide', (event) => {
 });
 
 stage.dataset.view = cameraView;
-mark(selectedPart, selectedSide);
-inspector.init(cameraView, cameraSide);
+selectPart(selectedPart, selectedSide);
 showStill();
 loadPosterPicking();
 start();
