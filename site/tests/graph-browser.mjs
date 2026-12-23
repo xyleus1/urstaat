@@ -210,12 +210,18 @@ try {
       };
     });
     assert.ok(content.images.every(item => item.width > 0 && item.height > 0 && item.alt && item.caption && item.declared && item.fits && item.expandable), 'Figures load, fit the reading column, retain captions, and can be enlarged');
-    const gearbox = content.images.find(item => item.src.includes('actuator-gearbox-'));
-    assert.ok(gearbox?.caption.includes('Du et al.'), 'The gearbox photograph has a source credit');
-    await page.$eval('img[src*="actuator-gearbox-"]', img => img.closest('button').click());
-    assert.equal(await page.$eval('.figure-viewer[open] img', img => img.src), gearbox.src);
+    const actuator = content.images.find(item => item.src.includes('figure-botq-actuator-'));
+    assert.ok(actuator?.caption.includes('Ramping Figure 03 Production'), 'The production still credits Figure');
+    await page.$eval('img[src*="figure-botq-actuator-"]', img => img.closest('button').click());
+    assert.equal(await page.$eval('.figure-viewer[open] img', img => img.src), actuator.src);
     await page.keyboard.press('Escape');
     await page.waitForSelector('.figure-viewer[open]', { hidden: true });
+    const hierarchy = await page.evaluate(() => {
+      const regular = Number(getComputedStyle(document.querySelector('#essay .essay-body')).fontWeight);
+      const emphasized = document.querySelectorAll('#essay :is(h1, h2, h3, strong, strong em)');
+      return emphasized.length > 10 && [...emphasized].every(node => Number(getComputedStyle(node).fontWeight) > regular);
+    });
+    assert.ok(hierarchy, 'Headings and lead-ins are visibly bolder than the paper text');
     assert.equal(content.quotes.length, 16, 'All sixteen current document quotations are present');
     assert.ok(content.quotes.every(item => item.style === 'italic' && item.text), 'Every quotation is visibly italic');
     assert.ok(content.anchorsValid && content.scalingPresent, 'Research contents retain working section anchors and the new Scaling section');

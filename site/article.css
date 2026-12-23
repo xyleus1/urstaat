@@ -37,6 +37,10 @@
 .essay-body a { color: var(--link); text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 4px; overflow-wrap: anywhere; transition: color 160ms ease, text-decoration-color 160ms ease; }
 .essay-body a:hover { color: var(--bright); text-decoration-color: currentColor; }
 .essay-body strong { font-weight: 550; color: var(--bright); }
+#essay h1 { font-weight: 650; }
+#essay .essay-body :is(h2, h3) { font-weight: 625; }
+#essay .essay-body :is(p, li) > strong { font-weight: 600; }
+#essay .reading-contents a[aria-current="location"] { font-weight: 600; }
 .essay-body blockquote { margin: 0 0 52px; padding-left: 24px; border-left: 1px solid var(--accent); color: var(--bright); font-size: 22px; line-height: 1.6; letter-spacing: -.25px; }
 .essay-body blockquote p { margin: 0; }
 .essay-body .essay-quote { font-style: italic; }
