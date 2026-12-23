@@ -151,6 +151,8 @@ try {
     report.checks.push(`Retimed 2030–2035 movement: ${JSON.stringify(laterMovement)}`);
   };
   const verifyHomeHeader = async () => {
+    const tileWeights = await page.$$eval('.contents-tile h3', nodes => nodes.map(node => getComputedStyle(node).fontWeight));
+    assert.ok(tileWeights.length && tileWeights.every(weight => weight === '400'), 'Homepage tile titles use regular weight');
     assert.equal(await page.$('.chapter-ribbon .subject'), null, 'The removed header brand does not return');
     assert.equal(await page.$('.research-door'), null, 'The extra hero research door stays removed');
     assert.doesNotMatch(await page.$eval('#contents .section-heading', node => node.innerText), /(?:hover|tap) to preview/i);
@@ -216,12 +218,15 @@ try {
     assert.equal(await page.$eval('.figure-viewer[open] img', img => img.src), actuator.src);
     await page.keyboard.press('Escape');
     await page.waitForSelector('.figure-viewer[open]', { hidden: true });
-    const hierarchy = await page.evaluate(() => {
-      const regular = Number(getComputedStyle(document.querySelector('#essay .essay-body')).fontWeight);
-      const emphasized = document.querySelectorAll('#essay :is(h1, h2, h3, strong, strong em)');
-      return emphasized.length > 10 && [...emphasized].every(node => Number(getComputedStyle(node).fontWeight) > regular);
+    const weights = await page.evaluate(() => {
+      const read = selector => [...document.querySelectorAll(selector)].map(node => Number(getComputedStyle(node).fontWeight));
+      return {
+        titles: read('#essay :is(h1, h2, h3), .reading-contents a, .chapter-ribbon a'),
+        labels: read('#essay .essay-body :is(p, li) > strong'),
+      };
     });
-    assert.ok(hierarchy, 'Headings and lead-ins are visibly bolder than the paper text');
+    assert.ok(weights.titles.length && weights.titles.every(weight => weight === 400), 'Paper titles and navigation use regular weight');
+    assert.ok(weights.labels.length && weights.labels.every(weight => weight > 400), 'Body labels retain their emphasis');
     assert.equal(content.quotes.length, 16, 'All sixteen current document quotations are present');
     assert.ok(content.quotes.every(item => item.style === 'italic' && item.text), 'Every quotation is visibly italic');
     assert.ok(content.anchorsValid && content.scalingPresent, 'Research contents retain working section anchors and the new Scaling section');
