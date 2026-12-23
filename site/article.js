@@ -9,7 +9,7 @@ const compact = matchMedia('(max-width: 800px)');
 let queued = false;
 
 // Keep the original figures readable in place, including on narrow screens.
-const figures = article?.querySelectorAll('.essay-body figure > img');
+const figures = article?.querySelectorAll('.essay-body figure');
 if (figures?.length && typeof HTMLDialogElement !== 'undefined') {
   const viewer = document.createElement('dialog');
   viewer.className = 'figure-viewer';
@@ -41,7 +41,9 @@ if (figures?.length && typeof HTMLDialogElement !== 'undefined') {
   viewer.addEventListener('click', event => {
     if (event.target === viewer) viewer.close();
   });
-  figures.forEach((image, index) => {
+  figures.forEach((figure, index) => {
+    const image = figure.querySelector(':scope > img');
+    if (!image) return;
     const expand = document.createElement('button');
     expand.type = 'button';
     expand.className = 'figure-expand';

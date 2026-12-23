@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="../hero/hero.css?v=hero-refinement-20261118-1">
   <link rel="stylesheet" href="../site/site.css?v=read-part-2-20261122-1">
   <link rel="stylesheet" href="../site/article.css?v=paper-20261223-3">
+  <link rel="stylesheet" href="../site/paper-figures.css?v=1">
   <link rel="stylesheet" href="../site/chapters.css?v=chapters-1">
   <script type="module" src="../site/mobile-link-arrows.js?v=1"></script>
 </head>
@@ -51,8 +52,16 @@
 <p><strong><em>Morphology should follow from function: </em></strong>The work should determine the body: Shape, materials, sensors and control determine behavior together, as Pfeifer and Bongard argue in How the Body Shapes the Way We Think. This can help why some of the ambitious human imitation projects seem so far down the pipe (ie. Clone Robotics) vs practical application like tendon-based joints.</p>
 <h2 id="the-fundamental-flywheel-of-robotics"><em>The fundamental flywheel of robotics</em></h2>
 <blockquote><p><em class="essay-quote">“A machine may be defined as a system of interruptions or breaks (coupures).”</em></p><cite>Gilles Deleuze and Félix Guattari — Anti-Oedipus</cite></blockquote>
-<figure>
-<img src="./media/figure-01-0f252e5707.png" alt="A robot senses its surroundings, selects a command and acts. The action changes what it senses next. Recorded experience feeds back into training." width="1950" height="658" loading="lazy" decoding="async">
+<figure class="paper-chart">
+  <div class="policy-loop" role="img" aria-label="The robot senses vision, touch and state. Its visuomotor policy uses the goal and observations to choose an action. Movement and contact change the next observation, and experience feeds back into training.">
+    <div class="loop-step">Sensing<span>Vision · touch · state</span></div>
+    <span class="loop-arrow"></span>
+    <div class="loop-step">Visuomotor policy<span>Goal + observations</span></div>
+    <span class="loop-arrow"></span>
+    <div class="loop-step">Robot action<span>Movement + contact</span></div>
+    <div class="loop-return"><span>Next observation</span></div>
+    <div class="loop-training"><span>Experience → training</span></div>
+  </div>
 <figcaption>The robot’s action changes the next observation. The dotted line shows how experience feeds back into training.</figcaption>
 </figure>
 <p><strong><em>Sensing: </em></strong>The goal with sensing has been to create the highest fidelity view of the world of the robot. There is an inherent tradeoff between the amount of data ingested and its usefulness to guiding next actions. For localization, the 2014 LiDAR Odometry and Mapping (LOAM) method split LiDAR processing into frequent motion estimates and slower map updates, so the robot could track its own movement without reconstructing the whole world at the same rate. Historically, this process involved cameras, rangefinders, and sensors with the primary concern being actually maximizing state data within compute limits, but the modern issue is increasingly representation (as it is with all things). Research today is abstracting sensing inputs to the world or scene level, as in V-JEPA 2-AC, which plans through predictions of learned scene features instead of reconstructing each future image. The necessary unlock here is to preserve the state an action depends on, from the contact at a fingertip to a movement that happened a moment ago, without treating every extra pixel as equally useful.</p>
@@ -94,8 +103,56 @@
 <p>Given the scale of the problem, it’s important to consider what this implies for truly general robotics foundation models. We likely aren’t gonna see the ChatGPT moment for robotics in the near future (no matter how much tweets would like you to believe this) with this approach. Other approaches like physics-based models might inflect, but the data collection effort to train a general purpose VLA needs infrastructure.</p>
 <p><strong><em>This makes robots investable: </em></strong>If robotics model pretraining sees power law reductions in prediction error as seen with LLMs, this makes them potentially one of the most compelling business models to invest behind. Inference can be an astoundingly great business, as after the initial cost of model training you have a capability that can be sold repeatedly across customers without retraining it for each one. Falling token prices put pressure on margins if costs don’t fall as quickly, although greater demand at lower prices can also expand the market. For robots, I’d expect more of the pricing power to sit in reliable physical execution, where integration and upkeep matter alongside the model. The <em class="essay-quote">‘end-state’</em> of a robotics business could mimic the unit economics of inference if generalization reduces the cost of teaching each deployment and the machine can earn back its manufacturing, maintenance, and supervision costs.</p>
 <p>Power law dynamics would give us a basis for estimating the training required for the next reduction in model error. At some point, better recovery could remove the need for a person to stand beside the robot, so the commercial return could be much larger than the change in its benchmark score.</p>
-<figure>
-<img src="./media/figure-06-53d8032059.png" alt="At 50% success the software agent horizon reaches 12 human-expert hours. The robot horizon reaches an estimated 1.76 minutes in simulation, followed by a dotted conditional projection." width="1950" height="1260" loading="lazy" decoding="async">
+<figure class="paper-chart">
+  <div class="horizons">
+    <svg viewBox="0 0 330 246" role="img" aria-label="LLM-based agents reach 12 human-expert hours in early 2026, doubling roughly every six months.">
+      <defs>
+        <marker id="horizon-dot" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="4" refY="4">
+          <circle cx="4" cy="4" r="3.1"/>
+        </marker>
+        <marker id="horizon-end" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="6" refY="6">
+          <circle cx="6" cy="6" r="5"/>
+        </marker>
+      </defs>
+      <circle cx="5" cy="13" r="4" fill="var(--accent)"/>
+      <text x="19" y="18">LLM-based agents</text>
+      <text class="rate" x="324" y="18" text-anchor="end">~6-month doubling</text>
+      <g class="axis">
+        <path d="M28 56H324 M28 96.5H324 M28 137H324 M28 177.5H324 M28 218H324"/>
+        <g text-anchor="end">
+          <text x="17" y="60">12</text><text x="17" y="100.5">9</text><text x="17" y="141">6</text>
+          <text x="17" y="181.5">3</text><text x="17" y="222">0</text>
+        </g>
+        <g text-anchor="middle">
+          <text x="28" y="241">2019</text><text x="144" y="241">2022</text>
+          <text x="221" y="241">2024</text><text x="298.5" y="241">2026</text>
+        </g>
+      </g>
+      <!-- METR v1.1, 17 frontier estimates through February 2026. -->
+      <polyline points="32.65,217.98 82.23,217.98 151.58,217.86 190.06,217.11 215.12,217.10 235.10,216.43 239.11,215.43 247.97,213.43 252.22,213.39 256.87,209.26 265.44,204.39 270.83,191.06 282.77,172.32 293.66,167.52 294.30,152.06 296.09,138.74 302.01,56.23"/>
+      <text class="end-value" x="289" y="61" text-anchor="end">12 hours</text>
+    </svg>
+    <svg viewBox="0 0 330 246" role="img" aria-label="Robot policies reach an estimated 1.76 minutes in simulation, doubling roughly every eight months. The estimates assume β = 0.6 for 18 tasks of 4–22 seconds. The dotted segment is a conditional projection.">
+      <circle cx="5" cy="13" r="4" fill="var(--accent)"/>
+      <text x="19" y="18">Robot policies</text>
+      <text class="rate" x="324" y="18" text-anchor="end">~8-month doubling</text>
+      <g class="axis">
+        <path d="M28 56H324 M28 96.5H324 M28 137H324 M28 177.5H324 M28 218H324"/>
+        <g text-anchor="end">
+          <text x="17" y="60">12</text><text x="17" y="100.5">9</text><text x="17" y="141">6</text>
+          <text x="17" y="181.5">3</text><text x="17" y="222">0</text>
+        </g>
+        <g text-anchor="middle">
+          <text x="28" y="241">2022</text><text x="132.5" y="241">2024</text>
+          <text x="237" y="241">2026</text><text x="289.3" y="241">2027</text>
+        </g>
+      </g>
+      <!-- Seven estimates and the fitted extension digitized from the paper's plot. -->
+      <path class="projection" d="M205.68 194.28 C217.19 189.09 228.70 182.28 240.21 172.27 S263.24 149.13 274.75 129.84 S297.77 85.22 309.28 48.03"/>
+      <polyline points="64.19,216.38 105.96,213.82 139.30,206.72 171.77,203.50 172.06,201.63 188.95,199.50 205.68,194.28"/>
+      <text class="end-value" x="188" y="181.5" text-anchor="middle">1.76 min</text>
+    </svg>
+  </div>
 <figcaption>Estimated task length at 50% success. METR reports software task lengths in human-expert hours. Robot policy estimates use 18 simulated tasks and are shown in minutes. The dotted line extends the fitted robot trend.</figcaption>
 </figure>
 <h2 id="failure-as-an-asset">Failure as an asset</h2>
@@ -136,8 +193,59 @@
 <blockquote><p><em class="essay-quote">“For it is far better to know something about everything than to know all about one thing.”</em></p><cite>Blaise Pascal — Pensées</cite></blockquote>
 <p>This is the holy grail of robotics, the field is singularly pointed at achieving generalized robot intelligence and so far, this looks like diffusion / flow matching for action generation and physics or semantics based state estimation. Even with these , learned robotics policies were often trained or fine-tuned for individual tasks, while the goal with general-purpose models is to perform unfamiliar tasks from an instruction or a small number of demonstrations. The clearest recent example is Generalist’s GEN-1.5, where the company reports 59% average success across ten short tasks from a single 3–12-second sensorimotor demonstration (without changing the model weights), rising to 83% with five minutes of demonstration data per task and ten gradient steps.</p>
 <p>We’re still talking about one-shotting short-horizon tasks here, while household autonomy also requires memory of what the robot has already done and recovery from mistakes over a longer sequence, even if each individual movement is familiar.</p>
-<figure>
-<img src="./media/figure-09-3fe99a86cd.png" alt="The positions of GEN-1.5 before and after adaptation to tasks such as folding paper and flipping a phone, shown as distances in model parameters." width="1950" height="1406" loading="lazy" decoding="async">
+<figure class="paper-chart">
+  <div class="weight-map">
+    <svg viewBox="0 0 700 500" role="img" aria-label="The paths start at the pretrained GEN-1.5 weights. Each orange endpoint shows the weights after ten gradient steps on a single task. The change is smallest for flipping a phone and largest for brushing a cube into a bowl.">
+      <defs>
+        <marker id="weight-step" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="4" refY="4">
+          <circle cx="4" cy="4" r="3"/>
+        </marker>
+        <marker id="weight-end" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" refX="8" refY="8">
+          <circle cx="8" cy="8" r="6.5"/>
+        </marker>
+      </defs>
+      <!-- Preserve the projected positions in Generalist Fig. 4, including the three logarithmic guides. -->
+      <g class="axis">
+        <circle cx="350" cy="250" r="46.04"/>
+        <circle cx="350" cy="250" r="127.57"/>
+        <circle cx="350" cy="250" r="222.21"/>
+        <text x="405" y="255">0.1</text><text x="489" y="255">1</text><text x="584" y="255">10</text>
+      </g>
+      <g class="weight-tracks">
+        <polyline points="350,250 346.9,176.9 308.7,163 301.6,120.9 310.8,95"/>
+        <polyline points="350,250 387.3,179.3 409,162 414.4,132.7 407.7,94.5"/>
+        <polyline points="350,250 408.8,181.5 437.4,157.6 458.9,125.5 443,80.1"/>
+        <polyline points="350,250 346.1,217 322.3,206.5 341.6,170.8 389.4,159.3"/>
+        <polyline points="350,250 406.8,208.3 420.1,181.6 441.7,163.5 474.1,189.7"/>
+        <polyline points="350,250 390.9,225.3 406.2,211.6 450.6,227.3 477.5,310"/>
+        <polyline points="350,250 400.9,364.5 413.2,391.2 427.4,424.8 435.8,444.7"/>
+        <polyline points="350,250 351.4,231.9 307.7,243.3 296.4,239.5 381.8,324.9"/>
+        <polyline points="350,250 339.3,225.4 296.4,248 282.7,235.5 357.6,347.3"/>
+        <polyline points="350,250 224.6,278.5 200.4,280.9 163.5,288.5 135.4,283.3"/>
+      </g>
+      <path class="pretrain" d="M0 468 C169 427 288 355 350 250"/>
+      <circle cx="350" cy="250" r="6" fill="var(--bright)" stroke="var(--paper)"/>
+      <text class="pretrain-label" x="122" y="453">θ GEN-1.5 pretrain</text>
+      <g class="task-numbers" text-anchor="middle">
+        <text x="291" y="79">1</text><text x="389" y="76">2</text><text x="467" y="69">3</text>
+        <text x="367" y="141">4</text><text x="502" y="197">5</text><text x="506" y="322">6</text>
+        <text x="410" y="336">7</text><text x="463" y="459">8</text><text x="338" y="381">9</text>
+        <text x="90" y="294">10</text>
+      </g>
+    </svg>
+    <ol class="task-labels">
+      <li style="--x:296; --y:82" class="align-left">Remove vacuum pad</li>
+      <li style="--x:404; --y:58" class="align-left">Sweep trash with brush</li>
+      <li style="--x:458; --y:66">Fold and crease paper</li>
+      <li style="--x:395; --y:126" class="align-left">Stack two small cups</li>
+      <li style="--x:490; --y:188">Unzip pencil pouch</li>
+      <li style="--x:494; --y:315">Retrieve money from purse</li>
+      <li style="--x:398; --y:332">Flip phone upside down</li>
+      <li style="--x:452; --y:449">Twist lid off glass jar</li>
+      <li style="--x:343; --y:366" class="align-left">Open book cover</li>
+      <li style="--x:119; --y:283" class="align-left">Brush cube into bowl</li>
+    </ol>
+  </div>
 <figcaption>GEN-1.5 before and after ten gradient steps on individual tasks. Distance from the center indicates the change in model weights on a logarithmic scale. Generalist, Fig. 4.</figcaption>
 </figure>
 <p>The data requirements also change across embodiments, as joint limits, reach, and control interfaces vary between robots even when the task is the same. In PI’s π0.7, laundry-folding data from smaller bimanual robots transferred to UR5e arms that had only appeared in training on other tasks, so the model didn’t require laundry demonstrations on that particular platform. This matters because the cost of data collection can change substantially if we don’t need to recollect every task for every robot, which would make shared pretraining much more valuable as the range of embodiments grows.</p>
@@ -183,8 +291,12 @@
 <p>I think there’s a much more direct argument to be made for the human value of industrial robotics as well. In Figure’s deployment at BMW’s Spartanburg plant, the actual welding was already being done by 6-axis industrial robots, but someone still had to pick 3 pieces of sheet metal out of a rack and place them in a fixture. Of the 84 seconds allotted to the entire cycle, Figure 02 had 37 seconds to do this.</p>
 <p>If I have to go find a shirt and lay it out flat in a specific orientation for a robot to fold it, I’ve done a good portion of the work I bought the robot to do. What I’m doing for the robot at home is more or less the entirety of what Figure 02 was doing for the 6-axis arms at BMW. I’d be hard pressed to argue that there’s more human value in having a robot fold my laundry than in obviating the need for someone to load those same 3 pieces of sheet metal every 84 seconds. The question here is how much of that time actually accrues to the person who was loading the fixture.</p>
 <p>This gets at the contradiction Marx describes in the Grundrisse, where less human labor is required to produce wealth but selling that labor remains how most people gain access to it. We could become capable of producing far more while leaving people less able to afford what we produce, which means ownership and distribution are part of the abundance problem itself. Even for those who remain employed, greater productivity doesn’t promise more time of their own: in Marx’s account of relative surplus value, the share of the working day that produces surplus value can grow while the length of the day stays the same.</p>
-<figure>
-<img src="./media/figure-11-eb72502ba2.png" alt="A 12-hour shift divided into 10 hours of necessary labour and 2 hours of surplus labour, then 9 hours of necessary labour and 3 hours of surplus labour." width="1950" height="550" loading="lazy" decoding="async">
+<figure class="paper-chart">
+  <div class="labour" role="img" aria-label="A 12-hour shift divided into 10 hours of necessary labour and 2 hours of surplus labour, then 9 hours of necessary labour and 3 hours of surplus labour.">
+    <div class="labour-key"><span>Necessary labour</span><span>Surplus labour</span></div>
+    <div class="labour-row">Before<div class="labour-bar" style="--necessary:10"><span>10 h</span><span>2 h</span></div></div>
+    <div class="labour-row">After<div class="labour-bar" style="--necessary:9"><span>9 h</span><span>3 h</span></div></div>
+  </div>
 <figcaption>Adapted from Marx, Capital, Vol. I, ch. 12. As necessary labour falls from 10 hours to 9, surplus labour rises from 2 hours to 3. The working day stays at 12 hours.</figcaption>
 </figure>
 <p>I don’t think every saved hour has to become another productive hour. Part of the point is that we could stop asking people to justify so much of their existence through what they produce, and allow more of life to happen without an economic reason for it.</p>
@@ -193,4 +305,4 @@
 </div>
 </div>
 <footer class="essay-end"><a class="back-link" href="../"><img src="../site/media/arrow-left.svg" alt="">Back to home</a><a href="../sources/">Sources</a><a href="../#trajectories">Explore the trajectories</a></footer></article></main>
-</div><script type="module" src="../site/article.js?v=paper-20261223"></script></body></html>
+</div><script type="module" src="../site/article.js?v=paper-figures-1"></script></body></html>

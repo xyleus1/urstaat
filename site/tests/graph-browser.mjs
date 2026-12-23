@@ -192,7 +192,21 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Sources have no horizontal overflow');
   };
   const verifyResearch = async () => {
-    assert.equal(await page.$$eval('.essay-body figure img', nodes => nodes.length), 11, 'All eleven document figures are present');
+    const figures = await page.$$eval('.essay-body figure', nodes => nodes.map((figure, i) => {
+      const image = figure.querySelector('img');
+      if (image) return image.closest('button')?.ariaLabel.startsWith(`Enlarge figure ${i + 1}.`) ? 'image' : 'misnumbered';
+      const chart = figure.querySelector('[role="img"][aria-label]');
+      return chart && figure.querySelector('figcaption') && !figure.querySelector('image') &&
+        figure.scrollWidth <= figure.clientWidth && chart.getBoundingClientRect().height > 0 ? 'chart' : 'invalid';
+    }));
+    assert.deepEqual(figures, ['chart', 'image', 'image', 'image', 'image', 'chart', 'image', 'image', 'chart', 'image', 'chart']);
+    assert.deepEqual(await page.$$eval('.horizons polyline', lines => lines.map(line => line.points.length)), [17, 7]);
+    assert.equal(await page.$$eval('.weight-tracks polyline', lines => lines.length), 10);
+    assert.equal(await page.$$eval('.task-labels li', labels => labels.length), 10);
+    assert.ok(await page.$$eval('.labour-bar', bars => bars.every((bar, i) =>
+      Math.abs(12 * bar.firstElementChild.offsetWidth / bar.offsetWidth - (10 - i)) < .05)), 'The bars preserve the two labour splits');
+    assert.doesNotMatch(await page.$$eval('.paper-chart', nodes => nodes.map(node => node.textContent).join(' ')),
+      /software agents and robot policies|2d weight distances|logarithmic radius|illustration · 12-hour working day/i);
     assert.equal(await page.$$eval('.essay-body a', nodes => nodes.length), 0, 'The paper has no inline links');
     assert.ok(await page.$('.reading-contents a[href="#scaling"]'), 'Scaling is reachable from the contents');
     assert.ok(!(await page.$eval('.essay-body', node => node.textContent.includes('EDIT HERE TBD'))), 'The draft marker stays out of the paper');
@@ -201,8 +215,8 @@ try {
     const content = await page.evaluate(() => {
       const body = document.querySelector('.essay-body').getBoundingClientRect();
       return {
-        images: [...document.querySelectorAll('.essay-body figure')].map(figure => {
-          const img = figure.querySelector('img'), rect = img.getBoundingClientRect();
+        images: [...document.querySelectorAll('.essay-body figure img')].map(img => {
+          const figure = img.closest('figure'), rect = img.getBoundingClientRect();
           return { src: img.currentSrc, width: img.naturalWidth, height: img.naturalHeight, alt: img.alt, caption: figure.querySelector('figcaption')?.textContent.trim(), declared: img.hasAttribute('width') && img.hasAttribute('height'), fits: rect.left >= body.left - 1 && rect.right <= body.right + 1, expandable: !!img.closest('button[aria-haspopup="dialog"]') };
         }),
         quotes: [...document.querySelectorAll('.essay-quote')].map(node => ({ style: getComputedStyle(node).fontStyle, text: node.textContent.trim() })),
@@ -231,7 +245,7 @@ try {
     assert.ok(content.quotes.every(item => item.style === 'italic' && item.text), 'Every quotation is visibly italic');
     assert.ok(content.anchorsValid && content.scalingPresent, 'Research contents retain working section anchors and the new Scaling section');
     assert.ok(content.fitsViewport, 'Research has no horizontal overflow');
-    return { figures: content.images.length, quotations: content.quotes.length };
+    return { figures: figures.length, quotations: content.quotes.length };
   };
   await page.goto(base, { waitUntil: 'networkidle0' }); await ready();
   await page.evaluate(() => window.__researchGraph.setYear(2025));

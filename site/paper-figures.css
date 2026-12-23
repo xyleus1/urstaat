@@ -1,0 +1,179 @@
+/* Native figures in the paper. Fit the reading column, including beside the contents. */
+.paper-chart {
+  container-type: inline-size;
+  font: 400 15px/1.35 var(--site-font);
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.paper-chart > :first-child { border-block: 1px solid var(--line); padding-block: 24px; }
+.paper-chart svg { display: block; width: 100%; fill: var(--bright); }
+.paper-chart :is(path, polyline, .axis circle) { fill: none; }
+.paper-chart .axis { fill: var(--muted); font: 13px var(--site-mono); }
+.paper-chart .axis :is(path, circle) { stroke: var(--line); }
+.paper-chart marker circle { stroke: var(--paper); fill: var(--ink); }
+.paper-chart :is(#horizon-end, #weight-end) circle { fill: var(--accent); stroke-width: 1.5; }
+.paper-chart polyline { stroke-linejoin: round; }
+
+/* The solid path returns to sensing, the dotted path to the policy. */
+.paper-chart .policy-loop {
+  display: grid;
+  grid-template-columns: 28% 8% 28% 8% 28%;
+  position: relative;
+  padding-block: 72px;
+}
+.loop-step {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  padding: 20px 4px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--bright);
+  font-size: 16px;
+}
+.loop-step span { font-size: 13px; color: var(--muted); }
+.loop-arrow, .loop-return, .loop-training { color: var(--ink); }
+.loop-arrow { position: relative; align-self: center; border-top: 1px solid; margin-inline: 4px 7px; }
+.loop-return, .loop-training {
+  position: absolute;
+  right: 14%;
+  height: 39px;
+  border: 1px solid;
+  text-align: center;
+  font-size: 13px;
+}
+.loop-return { top: 33px; left: 14%; border-bottom-style: none; }
+.loop-training { bottom: 33px; left: 50%; border-style: none dashed dashed; color: var(--accent); }
+.loop-return span, .loop-training span {
+  position: absolute;
+  left: 50%;
+  padding-inline: 10px;
+  white-space: nowrap;
+  background: var(--paper);
+  transform: translate(-50%, -50%);
+}
+.loop-training span { top: 100%; }
+.loop-arrow::after, .loop-return::after, .loop-training::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-top: 1px solid;
+  border-right: 1px solid;
+}
+.loop-arrow::after { top: -4.5px; right: 0; transform: rotate(45deg); }
+.loop-return::after { left: -4.5px; bottom: 4px; transform: rotate(135deg); }
+.loop-training::after { left: -4.5px; top: 4px; transform: rotate(-45deg); }
+@container (max-width: 520px) {
+  .paper-chart .policy-loop { display: flex; flex-direction: column; align-items: center; padding-block: 24px; }
+  .loop-step { width: 74%; height: 72px; padding-block: 0; gap: 3px; }
+  .loop-arrow { width: 26px; margin: 16px 0 17px; transform: rotate(90deg); }
+  .loop-return, .loop-training { height: auto; width: 11%; bottom: 59.5px; }
+  .loop-return { left: 2%; top: 59.5px; border-style: solid none solid solid; }
+  .loop-training { right: 2%; left: auto; top: 50%; border-style: dashed dashed dashed none; }
+  .loop-return::after { top: -4.5px; right: 3px; left: auto; transform: rotate(45deg); }
+  .loop-training::after { top: -4.5px; left: 3px; transform: rotate(-135deg); }
+  .loop-return span, .loop-training span { display: none; }
+}
+
+/* Comparison plots use hours on the left and minutes on the right. */
+.horizons { display: grid; grid-template-columns: 1fr 1fr; gap: 6%; }
+.horizons svg { min-width: 0; }
+.horizons .rate { font-size: 13px; fill: var(--muted); }
+.horizons polyline, .horizons .projection { stroke: var(--accent); stroke-width: 2; }
+.horizons polyline { marker-start: url(#horizon-dot); marker-mid: url(#horizon-dot); marker-end: url(#horizon-end); }
+.horizons .projection { stroke-dasharray: 2 5; stroke-linecap: round; }
+.horizons .end-value {
+  font: 14px var(--site-mono);
+  fill: var(--accent);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 6px;
+}
+@container (max-width: 606px) {
+  .horizons { grid-template-columns: minmax(0, 400px); justify-content: center; gap: 32px; }
+}
+
+/* Place task names in the same 700 × 500 coordinates as the weight paths. */
+.weight-map svg { font-size: 15px; }
+.weight-map .axis circle { stroke-dasharray: 3 4; }
+.weight-tracks { stroke: var(--muted); stroke-width: 1.5; marker-mid: url(#weight-step); marker-end: url(#weight-end); }
+.weight-map .pretrain { stroke: var(--bright); stroke-width: 1.75; }
+.weight-map text { paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+.weight-map .task-numbers { display: none; }
+.task-labels { list-style: none; padding: 0; margin: 0; }
+@container (min-width: 580px) {
+  .paper-chart .weight-map { position: relative; padding-block: 0; }
+  .task-labels li {
+    position: absolute;
+    top: calc(var(--y) / 500 * 100%);
+    left: calc(var(--x) / 700 * 100%);
+    transform: translateY(-50%);
+    width: 16%;
+    font-size: 2cqw;
+    line-height: 1.23;
+    text-wrap: balance;
+    text-shadow: 0 0 4px var(--paper), 0 0 4px var(--paper);
+  }
+  .task-labels .align-left { text-align: right; transform: translate(-100%, -50%); }
+  .task-labels li::before { content: "θ "; color: var(--muted); }
+  .task-labels li:nth-child(4) { width: 12%; }
+}
+@container (width < 580px) {
+  .paper-chart .weight-map { padding-top: 8px; }
+  .weight-map .task-numbers { display: block; font: 29px var(--site-mono); fill: var(--accent); }
+  .weight-map .axis, .weight-map .pretrain-label { font-size: 26px; }
+  .weight-map .axis text { transform: translate(-4px, 7px); }
+  .weight-map .pretrain-label { transform: translate(7px, 15px); }
+  .weight-map .axis circle { stroke-width: 2; }
+  .weight-map text { stroke-width: 7px; }
+  .weight-tracks, .weight-map .pretrain { stroke-width: 2.8; }
+  .task-labels { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 14px; margin-top: 16px; font-size: 13px; counter-reset: task; }
+  .task-labels li { display: flex; gap: 7px; counter-increment: task; }
+  .task-labels li::before { content: counter(task); min-width: 1.2em; text-align: right; color: var(--accent); font-family: var(--site-mono); }
+}
+
+@container (min-width: 440px) and (width < 580px) {
+  .weight-map .task-numbers { font-size: 23px; }
+  .weight-map .axis, .weight-map .pretrain-label { font-size: 20px; }
+  .task-labels { font-size: 14px; }
+}
+
+/* Each row has twelve equal hour columns. */
+.labour { display: grid; gap: 14px; }
+.labour-key, .labour-row { display: flex; align-items: center; }
+.labour-key { gap: 24px; font-size: 13px; margin-bottom: 4px; }
+.labour-key span { display: inline-flex; gap: 8px; align-items: center; }
+.labour-key span::before { content: ""; width: 10px; height: 10px; }
+.labour-bar {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  flex: 1;
+  margin-left: auto;
+  max-width: calc(100% - 74px);
+  text-align: center;
+  color: var(--paper);
+  font: 14px/40px var(--site-mono);
+}
+.labour-bar span:first-child { grid-column: span var(--necessary); }
+.labour-bar span:last-child { grid-column-end: 13; grid-column-start: calc(var(--necessary) + 1); }
+.labour-key span:first-child::before, .labour-bar span:first-child { background: var(--ink); }
+.labour-key span:last-child::before, .labour-bar span:last-child { background: var(--accent); }
+@container (max-width: 440px) {
+  .labour-key { gap: 14px; }
+  .labour-row { font-size: 13px; }
+  .labour-bar { max-width: calc(100% - 54px); font-size: 12px; }
+}
+@media print {
+  .paper-chart {
+    --paper: #fff;
+    --surface: #fff;
+    --ink: #303638;
+    --bright: #111;
+    --muted: #51585c;
+    --line: #ccc;
+    --accent: #ab3512;
+    print-color-adjust: exact;
+  }
+}
