@@ -190,15 +190,18 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Sources have no horizontal overflow');
   };
   const verifyResearch = async () => {
-    assert.equal(await page.$$eval('.essay-body figure img', nodes => nodes.length), 10, 'All ten current document figures are present');
+    assert.equal(await page.$$eval('.essay-body figure img', nodes => nodes.length), 11, 'All eleven document figures are present');
+    assert.equal(await page.$$eval('.essay-body a', nodes => nodes.length), 0, 'The paper has no inline links');
+    assert.ok(await page.$('.reading-contents a[href="#scaling"]'), 'Scaling is reachable from the contents');
+    assert.ok(!(await page.$eval('.essay-body', node => node.textContent.includes('EDIT HERE TBD'))), 'The draft marker stays out of the paper');
     await page.$$eval('.essay-body img', nodes => nodes.forEach(node => { node.loading = 'eager'; }));
     await page.waitForFunction(() => [...document.querySelectorAll('.essay-body img')].every(node => node.complete && node.naturalWidth > 0));
     const content = await page.evaluate(() => {
       const body = document.querySelector('.essay-body').getBoundingClientRect();
       return {
         images: [...document.querySelectorAll('.essay-body figure')].map(figure => {
-          const img = figure.querySelector('img'), rect = img.getBoundingClientRect(), link = figure.querySelector('.essay-figure-link');
-          return { src: img.currentSrc, width: img.naturalWidth, height: img.naturalHeight, alt: img.alt, caption: figure.querySelector('figcaption')?.textContent.trim(), declared: img.hasAttribute('width') && img.hasAttribute('height'), fits: rect.left >= body.left - 1 && rect.right <= body.right + 1, original: link?.href === img.src };
+          const img = figure.querySelector('img'), rect = img.getBoundingClientRect();
+          return { src: img.currentSrc, width: img.naturalWidth, height: img.naturalHeight, alt: img.alt, caption: figure.querySelector('figcaption')?.textContent.trim(), declared: img.hasAttribute('width') && img.hasAttribute('height'), fits: rect.left >= body.left - 1 && rect.right <= body.right + 1, expandable: !!img.closest('button[aria-haspopup="dialog"]') };
         }),
         quotes: [...document.querySelectorAll('.essay-quote')].map(node => ({ style: getComputedStyle(node).fontStyle, text: node.textContent.trim() })),
         anchorsValid: [...document.querySelectorAll('.reading-contents a[href^="#"]')].every(node => document.getElementById(node.hash.slice(1))),
@@ -206,8 +209,14 @@ try {
         fitsViewport: document.documentElement.scrollWidth <= innerWidth,
       };
     });
-    assert.ok(content.images.every(item => item.width > 0 && item.height > 0 && item.alt && item.caption && item.declared && item.fits && item.original), 'Figures load, fit the reading column, retain captions, and link to their originals');
-    assert.equal(content.quotes.length, 17, 'All seventeen current document quotations are present');
+    assert.ok(content.images.every(item => item.width > 0 && item.height > 0 && item.alt && item.caption && item.declared && item.fits && item.expandable), 'Figures load, fit the reading column, retain captions, and can be enlarged');
+    const gearbox = content.images.find(item => item.src.includes('actuator-gearbox-'));
+    assert.ok(gearbox?.caption.includes('Du et al.'), 'The gearbox photograph has a source credit');
+    await page.$eval('img[src*="actuator-gearbox-"]', img => img.closest('button').click());
+    assert.equal(await page.$eval('.figure-viewer[open] img', img => img.src), gearbox.src);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.figure-viewer[open]', { hidden: true });
+    assert.equal(content.quotes.length, 16, 'All sixteen current document quotations are present');
     assert.ok(content.quotes.every(item => item.style === 'italic' && item.text), 'Every quotation is visibly italic');
     assert.ok(content.anchorsValid && content.scalingPresent, 'Research contents retain working section anchors and the new Scaling section');
     assert.ok(content.fitsViewport, 'Research has no horizontal overflow');

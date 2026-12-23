@@ -43,7 +43,18 @@
 .essay-body blockquote cite { display: block; margin-top: 12px; color: var(--muted); font-size: 13px; line-height: 1.7; font-style: normal; letter-spacing: 0; }
 .essay-body figure { margin: 40px 0; }
 .essay-body figure img { width: 100%; height: auto; display: block; }
-.essay-body .essay-figure-link { display: block; cursor: zoom-in; }
+.essay-body .company-cases, .company-cases ul { padding-inline-start: 1.3em; margin-block: 0 27px; }
+.company-cases li { margin-bottom: 18px; }
+.company-cases ul { margin-top: 18px; }
+.essay-body .figure-expand { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+body:has(.figure-viewer[open]) { overflow: hidden; }
+.figure-viewer { margin: auto; border: 0; padding: 0; max-width: 96vw; max-height: 94dvh; color: var(--bright); background: var(--paper); overscroll-behavior: contain; }
+.figure-viewer::backdrop { background: rgb(0 0 0 / 85%); }
+.figure-tools { position: sticky; top: 0; left: 0; display: flex; justify-content: flex-end; background: var(--paper); }
+.figure-tools button { height: 44px; padding: 0 18px; border: 0; font: inherit; font-size: 14px; color: inherit; background: transparent; cursor: pointer; }
+.figure-tools button:hover { text-decoration: underline; }
+.figure-viewer img { display: block; max-width: none; width: auto; height: auto; }
+.figure-viewer.fit-image img { max-width: 96vw; max-height: calc(94dvh - 44px); object-fit: contain; }
 .essay-body figcaption { margin-top: 14px; color: var(--muted); font-size: 13px; line-height: 1.65; letter-spacing: 0; text-wrap: pretty; }
 .essay-body .essay-note { color: var(--muted); border-left: 1px solid var(--line); padding-left: 20px; font-size: 14px; line-height: 1.75; letter-spacing: 0; }
 .essay-body > :last-child { margin-bottom: 0; }

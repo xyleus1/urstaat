@@ -8,6 +8,56 @@ const progress = document.querySelector('.reading-progress');
 const compact = matchMedia('(max-width: 800px)');
 let queued = false;
 
+// Keep the original figures readable in place, including on narrow screens.
+const figures = article?.querySelectorAll('.essay-body figure > img');
+if (figures?.length && typeof HTMLDialogElement !== 'undefined') {
+  const viewer = document.createElement('dialog');
+  viewer.className = 'figure-viewer';
+  viewer.setAttribute('aria-label', 'Enlarged figure');
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = 'Close ×';
+  const fit = document.createElement('button');
+  fit.type = 'button';
+  const toolbar = document.createElement('div');
+  toolbar.className = 'figure-tools';
+  toolbar.append(fit, close);
+  const original = new Image();
+  viewer.append(toolbar, original);
+  document.body.append(viewer);
+  function showAtSize(fitted) {
+    viewer.classList.toggle('fit-image', fitted);
+    fit.textContent = fitted ? 'Actual size' : 'Fit to screen';
+    fit.hidden = original.naturalWidth <= innerWidth * .96 && original.naturalHeight + 44 <= innerHeight * .94;
+    viewer.scrollTo({
+      left: (viewer.scrollWidth - viewer.clientWidth) / 2,
+      top: (viewer.scrollHeight - viewer.clientHeight) / 2,
+      behavior: 'instant',
+    });
+  }
+  original.addEventListener('load', () => showAtSize(false));
+  fit.addEventListener('click', () => showAtSize(!viewer.classList.contains('fit-image')));
+  close.addEventListener('click', () => viewer.close());
+  viewer.addEventListener('click', event => {
+    if (event.target === viewer) viewer.close();
+  });
+  figures.forEach((image, index) => {
+    const expand = document.createElement('button');
+    expand.type = 'button';
+    expand.className = 'figure-expand';
+    expand.setAttribute('aria-haspopup', 'dialog');
+    expand.setAttribute('aria-label', `Enlarge figure ${index + 1}. ${image.alt}`);
+    image.replaceWith(expand);
+    expand.append(image);
+    expand.addEventListener('click', () => {
+      original.src = image.currentSrc || image.src;
+      original.alt = image.alt;
+      viewer.showModal();
+      showAtSize(false);
+    });
+  });
+}
+
 if (contents && list && header) {
   // The mobile title comes first. Without JavaScript, all section links remain available.
   const originalPosition = document.createComment('Reading contents position');
