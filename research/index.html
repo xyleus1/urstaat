@@ -14,8 +14,8 @@
   <link rel="stylesheet" href="../revision/styles.css?v=local-font-1">
   <link rel="stylesheet" href="../hero/hero.css?v=hero-refinement-20261118-1">
   <link rel="stylesheet" href="../site/site.css?v=read-part-2-20261122-1">
-  <link rel="stylesheet" href="../site/article.css?v=paper-20261223-4">
-  <link rel="stylesheet" href="../site/paper-figures.css?v=2">
+  <link rel="stylesheet" href="../site/article.css?v=paper-20261223-5">
+  <link rel="stylesheet" href="../site/paper-figures.css?v=3">
   <link rel="stylesheet" href="../site/chapters.css?v=chapters-1">
   <script type="module" src="../site/mobile-link-arrows.js?v=1"></script>
 </head>
@@ -62,19 +62,16 @@
     <div class="loop-return"><span>Next observation</span></div>
     <div class="loop-training"><span>Experience → training</span></div>
   </div>
-<figcaption>The robot’s action changes the next observation. The dotted line shows how experience feeds back into training.</figcaption>
 </figure>
 <p><strong><em>Sensing: </em></strong>The goal with sensing has been to create the highest fidelity view of the world of the robot. There is an inherent tradeoff between the amount of data ingested and its usefulness to guiding next actions. For localization, the 2014 LiDAR Odometry and Mapping (LOAM) method split LiDAR processing into frequent motion estimates and slower map updates, so the robot could track its own movement without reconstructing the whole world at the same rate. Historically, this process involved cameras, rangefinders, and sensors with the primary concern being actually maximizing state data within compute limits, but the modern issue is increasingly representation (as it is with all things). Research today is abstracting sensing inputs to the world or scene level, as in V-JEPA 2-AC, which plans through predictions of learned scene features instead of reconstructing each future image. The necessary unlock here is to preserve the state an action depends on, from the contact at a fingertip to a movement that happened a moment ago, without treating every extra pixel as equally useful.</p>
 <p><strong><em>Visuomotor policy:</em></strong> Robotics policies have seen the most change since the Cybernetics era of the 1940s. These are the <em class="essay-quote">‘brain’</em> of the robot and have necessarily grown in complexity as robot morphologies and action has become more dynamic. When robot’s tasks were bounded and workflow-specific, their brains could be top-down, reactive algorithms; as with the aforementioned changes to sensing and on-body compute, in addition to seminal papers from thinkers like Sebastian Thrun on probabilistic robotics and Andrew Davison on monocular SLAM, and later Sergey Levine’s 2016 End-to-End Training of Deep Visuomotor Policies, policies shifted to deep-learning based approaches that brought 2 existing ideas to much richer inputs: imitation learning from demonstrations and reinforcement learning from the outcomes of actions.</p>
 <p>Today, many visuomotor policies are vision-language-action (VLA) models: images, robot state, and instructions inform the next movement, while π0 from Physical Intelligence (PI) adds flow matching to a vision-language backbone so it can generate continuous action chunks. Earlier VLAs such as RT-2 and OpenVLA encoded actions as discrete tokens; diffusion and flow matching are ways to generate actions within a policy, rather than separate alternatives to VLAs. Dyna takes a different starting point with a video-model backbone that learns future video and actions, although its scaling-study policy can act without predicting future video during execution. Within the last ~year, models have also expanded how much of the past they retain: action chunks coordinate future movement, while systems such as PI’s Multi-Scale Embodied Memory combine recent video and written summaries to remember earlier steps.</p>
 <figure>
 <img src="./media/figure-02-d6062db257.png" alt="Camera images and the instruction “fold shirt” go into a vision-language model, and the action expert uses its outputs with the robot state to predict a sequence of actions." width="1605" height="760" loading="lazy" decoding="async">
-<figcaption>The π0 vision-language model and action expert. Physical Intelligence, π0, Fig. 3 (detail).</figcaption>
 </figure>
 <p>The next frontier here is data, and it’s basically the only thing that matters. My bet is that architectural improvements will let us use data more efficiently, but won’t remove the need to collect far more of it. We don’t know how many more hours will produce general capabilities; Open X-Embodiment pooled over a million robot trajectories across 22 embodiments, while Dyna-2 pretrained on over a million hours of human video, and these aren’t interchangeable units of experience. Even in the early innings of LLMs, models could draw on internet-scale text for semantic understanding and were still pretty lackluster. Honing in on the parallel to LLMs, I’d say we are around 2018-2019 where early transformers architectures showed the ability to effectively be next-token generators but lacked the ability to generalize effectively.</p>
 <figure>
 <img src="./media/figure-03-b7670ca18a.png" alt="Open X-Embodiment trajectories by robot body and task, illustrating how unevenly the data cover different robots." width="1848" height="920" loading="lazy" decoding="async">
-<figcaption>Open X-Embodiment’s million-plus trajectories span 22 bodies, but coverage differs across bodies, skills and objects. Open X-Embodiment Collaboration, Fig. 2.</figcaption>
 </figure>
 <p><strong><em>Action:</em></strong> Much of the action stack hasn’t changed, even as we’ve replaced the code above it with a neural network. With demonstration-trained policies such as Action Chunking with Transformers (ACT), we can send joint-position targets to the controller directly; a policy that instead specifies where the gripper should be can use inverse kinematics to find the joint configuration, and below either approach the controller compares the target with measured movement while the motor drive regulates current to produce torque. The resulting torque still passes through the body’s gearing, friction, and compliance, so the same target can produce a different movement under load and the controller has to correct from what the joint actually did.</p>
 <p>This is the loop back to sensing: retain what the body did alongside what we asked it to do and whether it worked, then use that experience to improve the policy. New observations can change the next command immediately, while the recorded experience can enter a later post-training update or, if pooled more broadly, the next round of pretraining.</p>
@@ -87,14 +84,12 @@
 <p><strong><em>This is the same problem as LLMs, but harder: </em></strong>The basic process of LLM pre-training still applies to robotics VLAs, as these models produce an array of output trajectories based on state and text inputs and use backpropagation and gradient descent to update the model’s weights. In PI’s π*0.6, the RECAP method first pretrains on existing experience through offline reinforcement learning, then moves into task-specific post-training with demonstrations followed by rounds of autonomous attempts and optional human corrections; a learned value estimate helps the policy favor actions with better predicted outcomes. The training signal is therefore more than whether the movement resembles a demonstration, which matters if we want a robot to recover from a mistake nobody deliberately taught it to make.</p>
 <figure>
 <img src="./media/figure-04-6dee4760ff.png" alt="The RECAP learning process combines prior experience, autonomous trials and human corrections to train a policy and estimate its value." width="2048" height="796" loading="lazy" decoding="async">
-<figcaption>RECAP trains a policy and a value estimate from prior data, autonomous rollouts and human interventions. Physical Intelligence, π*0.6: a VLA That Learns From Experience, Fig. 1.</figcaption>
 </figure>
 <p>For pretraining, the naive bet would be that fitting more demonstrated action sequences is enough, without asking what the model retains about the objects and their relationships. The pretrained vision-language knowledge in OpenVLA helps with those objects and relationships, but the policy still has to learn how they respond when the robot interacts with them.</p>
 <p>Even with something as simple as a cup, the same shape can mean a different interaction once it’s full: the weight has changed, and tilting it now risks spilling what’s inside. This is the gap between recognizing an object and understanding the interaction, which RT-2 made especially clear: web knowledge helped it select a rock as an improvised hammer, but that didn’t teach it the physical skill of hammering.</p>
 <p>This is what makes the data problem so immense, as these models need to understand the force to apply for given actions, how surfaces react against each other, how different embodiments affect actions, etc. compare this to an LLM where input data is accessible on the internet and semantic understanding IS the thing. Robots have to connect those observations to continuous movement and contact, while an LLM’s text interface leaves much of that physical execution to whoever uses its answer.</p>
 <figure>
 <img src="./media/figure-05-4660787090.jpg" alt="A robot chops a leek in one demonstration. A separate example shows pieces of chopped leek in a tray." width="2028" height="840" loading="lazy" decoding="async">
-<figcaption>DYNA-2 chopping and a finished result from a separate example. DYNA, 2026.</figcaption>
 </figure>
 <p>There are some solutions such as UMI (shoutout Pantheon) and making learning more efficient, much of which will be made easier through deployment data, but for true generalization as we see with LLMs, we will still likely need one of the largest data collection projects in human history.</p>
 <p><strong><em>We’re incredibly far: </em></strong>Even a recording of someone opening a stuck drawer can miss the resistance that told them to change their pulling angle, which gets at Michael Polanyi’s argument in The Tacit Dimension (1966) that <em class="essay-quote">“we can know more than we can tell.”</em> We know how to make these small adjustments without describing them to ourselves (or even noticing them), and that’s a lot of physical knowledge to recover from recordings that mostly show where our hands went.</p>
@@ -105,7 +100,7 @@
 <p>Power law dynamics would give us a basis for estimating the training required for the next reduction in model error. At some point, better recovery could remove the need for a person to stand beside the robot, so the commercial return could be much larger than the change in its benchmark score.</p>
 <figure class="paper-chart">
   <div class="horizons">
-    <svg viewBox="0 0 330 246" role="img" aria-label="LLM-based agents reach 12 human-expert hours in early 2026, doubling roughly every six months.">
+    <svg viewBox="0 0 330 246" role="img" aria-label="At 50% success, LLM-based agents reach 12 human-expert hours in early 2026, doubling roughly every six months.">
       <defs>
         <marker id="horizon-dot" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="4" refY="4">
           <circle cx="4" cy="4" r="3.1"/>
@@ -132,7 +127,7 @@
       <polyline points="32.65,217.98 82.23,217.98 151.58,217.86 190.06,217.11 215.12,217.10 235.10,216.43 239.11,215.43 247.97,213.43 252.22,213.39 256.87,209.26 265.44,204.39 270.83,191.06 282.77,172.32 293.66,167.52 294.30,152.06 296.09,138.74 302.01,56.23"/>
       <text class="end-value" x="289" y="61" text-anchor="end">12 hours</text>
     </svg>
-    <svg viewBox="0 0 330 246" role="img" aria-label="Robot policies reach an estimated 1.76 minutes in simulation, doubling roughly every eight months. The estimates assume β = 0.6 for 18 tasks of 4–22 seconds. The dotted segment is a conditional projection.">
+    <svg viewBox="0 0 330 246" role="img" aria-label="At 50% success, robot policies reach an estimated 1.76 minutes in simulation, doubling roughly every eight months. The estimates assume β = 0.6 for 18 tasks of 4–22 seconds. The dotted segment is a conditional projection.">
       <circle cx="5" cy="13" r="4" fill="var(--accent)"/>
       <text x="19" y="18">Robot policies</text>
       <text class="rate" x="324" y="18" text-anchor="end">~8-month doubling</text>
@@ -153,7 +148,6 @@
       <text class="end-value" x="188" y="181.5" text-anchor="middle">1.76 min</text>
     </svg>
   </div>
-<figcaption>Estimated task length at 50% success. METR reports software task lengths in human-expert hours. Robot policy estimates use 18 simulated tasks and are shown in minutes. The dotted line extends the fitted robot trend.</figcaption>
 </figure>
 <h2 id="failure-as-an-asset">Failure as an asset</h2>
 <blockquote><p><em class="essay-quote">“Truth will sooner come out from error than from confusion.”</em></p><cite>Francis Bacon — The New Organon</cite></blockquote>
@@ -181,13 +175,11 @@
 <p>Thinking about deployment, I want to borrow a description from Deena Shakir and Ghazwa Khalatbari’s argument for morphology-agnostic robotics. The world is designed for humans and this gives humanoids a practical advantage, as they can reach shelves, work at counters, and use existing tools without redesigning the environment. I think the deployment of general-purpose models will look like a diffusion curve, where humanoids initially benefit from that compatibility while the longer tail of specialized machines expands as the intelligence transfers across embodiments. Further out, the building blocks of the economy can be redesigned around embodied intelligence, from adding autonomy to an existing excavator to designing machinery that was never meant for a human operator.</p>
 <figure>
 <img src="./media/figure-07-03ec2a0ba0.png" alt="The DERL simulation selects body designs over generations as each agent learns to control its body." width="2040" height="960" loading="lazy" decoding="async">
-<figcaption>In DERL, evolution selects body designs while reinforcement learning trains a controller for each body. Gupta et al., Embodied intelligence via learning and evolution (2021), Fig. 1. A simulation study of morphology and control together.</figcaption>
 </figure>
 <p>I’d expect much of near-term deployment to remain task-specific, where low-dexterity tasks can still have high economic value because the robot repeats the same paid operation for hours. DHL reports that Boston Dynamics’ Stretch can unload up to 700 cases per hour with a suction gripper, as the manipulation problem is constrained around boxes rather than the much wider range of objects and contacts a human hand handles. The commercial value here depends on unloading performance, supervision, and downtime, so investing in more finger dexterity would have to improve those numbers to be worth the added complexity.</p>
 <p>In industrial contexts, there are still numerous tasks that are either economically inefficient or too difficult to automate with robots. Examples in manufacturing assembly for products such as planetary actuators, shuttlecocks, clutch plates, etc are still primarily human driven, done with traditional automation (ie. deterministic), or are hugely assisted with fixtures. Even considering the path to generalization with learned models, it’s difficult to envision a path for these model to tackle these tasks in an economically efficient manner in the near future, especially given that continued robotics diffusion is seeing friction with the physical limitations of deployments. Issues like power, robotics-capable subtasking, insurance, etc may get in the way of scaling before they can really come to fruition for learned models.</p>
 <figure>
 <img src="./media/figure-botq-actuator-0d1b744b34.jpg" alt="A Figure 03 actuator on the right is connected to the test rig by a flexible shaft coupling as a technician works on the BotQ production line." width="1280" height="720" loading="lazy" decoding="async">
-<figcaption>A Figure 03 actuator coupled to a test stand on the BotQ production line. Still from Figure’s Ramping Figure 03 Production (0:24).</figcaption>
 </figure>
 <h2 id="generalization">Generalization</h2>
 <blockquote><p><em class="essay-quote">“For it is far better to know something about everything than to know all about one thing.”</em></p><cite>Blaise Pascal — Pensées</cite></blockquote>
@@ -195,7 +187,7 @@
 <p>We’re still talking about one-shotting short-horizon tasks here, while household autonomy also requires memory of what the robot has already done and recovery from mistakes over a longer sequence, even if each individual movement is familiar.</p>
 <figure class="paper-chart">
   <div class="weight-map">
-    <svg viewBox="0 0 700 500" role="img" aria-label="The paths start at the pretrained GEN-1.5 weights. Each orange endpoint shows the weights after ten gradient steps on a single task. The change is smallest for flipping a phone and largest for brushing a cube into a bowl.">
+    <svg viewBox="0 0 700 500" role="img" aria-label="Distance from the pretrained GEN-1.5 weights at the center is shown on a logarithmic scale. Each orange endpoint shows the weights after ten gradient steps on a single task. The change is smallest for flipping a phone and largest for brushing a cube into a bowl.">
       <defs>
         <marker id="weight-step" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="4" refY="4">
           <circle cx="4" cy="4" r="3"/>
@@ -246,7 +238,6 @@
       <li style="--x:119; --y:283" class="align-left">Brush cube into bowl</li>
     </ol>
   </div>
-<figcaption>GEN-1.5 before and after ten gradient steps on individual tasks. Distance from the center indicates the change in model weights on a logarithmic scale. Generalist, Fig. 4.</figcaption>
 </figure>
 <p>The data requirements also change across embodiments, as joint limits, reach, and control interfaces vary between robots even when the task is the same. In PI’s π0.7, laundry-folding data from smaller bimanual robots transferred to UR5e arms that had only appeared in training on other tasks, so the model didn’t require laundry demonstrations on that particular platform. This matters because the cost of data collection can change substantially if we don’t need to recollect every task for every robot, which would make shared pretraining much more valuable as the range of embodiments grows.</p>
 <p>For a shared pretrained model, the available data sources contain different parts of the state-action relationship: human video supplies broad experience of objects and interactions, UMI preserves more precise movement trajectories through a handheld gripper, and teleoperation supplies actions on the same embodiment that will execute the policy. I think the collection strategy will have to combine these, alongside simulation and deployment data, as none of them captures all the forces, contact states, and failure cases we need. It’s also important to distinguish deployment volume from data diversity: a robot can repeat the same paid task thousands of times without encountering the range of conditions in a deliberately varied collection campaign, so more deployments don’t automatically solve generalization.</p>
@@ -268,7 +259,6 @@
 </ul>
 <figure>
 <img src="./media/figure-09-a7ac6cf517.png" alt="Sapphire Ventures groups physical AI companies by application, models, infrastructure and robotics hardware." width="2000" height="1125" loading="lazy" decoding="async">
-<figcaption>Physical AI market map, grouped by primary focus. Sapphire Ventures, August 2026.</figcaption>
 </figure>
 <p>This shows a difficulty with the economics of robotics, in that the startup costs of model training, data collection, and hardware manufacturing only make sense with immense deployment scale, far beyond even the dynamic for LLMs. For example with Agility, the company models a Digit 5 subscription at $8,500 a month, or ~$500k over 5 years, while cheaper manufacturing is expected to leave more of that revenue with the company (projected product margins exclude corporate R&amp;D and overhead). We’re very early in that transition: revenue was $361,000 against $5.8M of cost of goods sold in the first nine months of 2026, so the bet requires robots that stay useful for years without maintenance and support costs eating through those recurring payments.</p>
 <p>Even these costs can pale in comparison to the true cost of deployment. The cost of going faster is to go slow, and very few manufacturers are willing to make this sacrifice to build this infrastructure and bring costs down. In the aforementioned Formic example, if I have to take an injection molding machine offline to integrate the $10/hr robot, how many hours of labor do I have to save to make up for the parts I would’ve produced in the interim?</p>
@@ -297,7 +287,6 @@
     <div class="labour-row">Before<div class="labour-bar" style="--necessary:10"><span>10 h</span><span>2 h</span></div></div>
     <div class="labour-row">After<div class="labour-bar" style="--necessary:9"><span>9 h</span><span>3 h</span></div></div>
   </div>
-<figcaption>Adapted from Marx, Capital, Vol. I, ch. 12. As necessary labour falls from 10 hours to 9, surplus labour rises from 2 hours to 3. The working day stays at 12 hours.</figcaption>
 </figure>
 <p>I don’t think every saved hour has to become another productive hour. Part of the point is that we could stop asking people to justify so much of their existence through what they produce, and allow more of life to happen without an economic reason for it.</p>
 <p>There’s also a distinction between being provided for and having agency, which is what I take from Illich’s Tools for Conviviality. A machine can satisfy a need while leaving us dependent on a system we can’t direct, so the ability to choose, alter, or refuse its assistance matters alongside the assistance itself. We should still be able to do something ourselves because it gives us pleasure or meaning (even if the robot does it better), rather than have efficiency quietly become the rule for how we’re expected to live.</p>
