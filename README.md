@@ -1,6 +1,6 @@
 # Run before you walk
 
-Robotics and embodied intelligence research by Nima Kamali and Ava Poole.
+Robotics and embodied intelligence research by Nima Kamali, Ava Poole, Mert Turna, Wes Keane, and Abhinav Sriram.
 
 The website includes an animated ASCII actuator, eight video chapter previews,
 the research article, interactive robotics trajectories, and a 3D study of Dyna Taku.

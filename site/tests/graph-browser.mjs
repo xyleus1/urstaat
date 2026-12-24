@@ -150,6 +150,7 @@ try {
     for (const [id, distance] of Object.entries(laterMovement)) assert.ok(distance > 3, `${id} continues visibly through 2030–2035 instead of entering an early plateau`);
     report.checks.push(`Retimed 2030–2035 movement: ${JSON.stringify(laterMovement)}`);
   };
+  const authors = ['Nima Kamali', 'Ava Poole', 'Mert Turna', 'Wes Keane', 'Abhinav Sriram'];
   const verifyHomeHeader = async () => {
     const tileWeights = await page.$$eval('.contents-tile h3', nodes => nodes.map(node => getComputedStyle(node).fontWeight));
     assert.ok(tileWeights.length && tileWeights.every(weight => weight === '400'), 'Homepage tile titles use regular weight');
@@ -172,7 +173,7 @@ try {
     assert.ok(Math.abs(bounds.nav.right - bounds.contentRight) < 2, 'Navigation remains right aligned');
     assert.ok(bounds.scrollWidth <= bounds.width, 'Homepage has no horizontal overflow');
     assert.match(await page.$eval('.hero-epigraph cite a', node => node.href), /DeleuzeGuattari_Becoming\.pdf#page=14$/);
-    assert.match(await page.$eval('.hero-information .authors', node => node.innerText), /Nima Kamali[\s\S]*Ava Poole[\s\S]*Mert Turna/);
+    assert.deepEqual(await page.$$eval('.hero-information .authors p', nodes => nodes.map(node => node.innerText.split('\n')[0])), authors);
   };
   const verifySources = async () => {
     const text = await page.$eval('body', node => node.innerText);
@@ -187,11 +188,14 @@ try {
     }), 'Footage references have a usable hit area');
     assert.match(text, /Historical trajectories combine published observations with interpolation and backward extensions\./);
     const contributors = await page.$eval('section[aria-labelledby="contributors"]', node => node.innerText);
-    assert.match(contributors, /Written by Nima Kamali and Ava Poole, with contributions from Mert Turna\./);
+    assert.match(contributors, /Written by Nima Kamali, Ava Poole, Mert Turna, Wes Keane, and Abhinav Sriram\./);
     assert.match(contributors, /Special thanks to Jeffrey Bingham \(OpenAI\), Advait Patel \(Mind\), and Vishnu Mano \(Physical Intelligence\)\./);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Sources have no horizontal overflow');
   };
   const verifyResearch = async () => {
+    assert.deepEqual(await page.$$eval('.essay-authors span', nodes => nodes.map(node => node.textContent.split(' (')[0])), authors);
+    assert.ok(await page.$$eval('.paper-chart > :first-child', nodes => nodes.every(node => getComputedStyle(node).borderTopWidth === '0px')),
+      'Paper figures have no top rule');
     const figures = await page.$$eval('.essay-body figure', nodes => nodes.map((figure, i) => {
       const image = figure.querySelector('img');
       if (image) return image.closest('button')?.ariaLabel.startsWith(`Enlarge figure ${i + 1}.`) ? 'image' : 'misnumbered';

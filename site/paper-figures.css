@@ -5,7 +5,7 @@
   letter-spacing: 0;
   color: var(--ink);
 }
-.paper-chart > :first-child { border-block: 1px solid var(--line); padding-block: 24px; }
+.paper-chart > :first-child { border-block-end: 1px solid var(--line); padding-block: 24px; }
 .paper-chart svg { display: block; width: 100%; fill: var(--bright); }
 .paper-chart :is(path, polyline, .axis circle) { fill: none; }
 .paper-chart .axis { fill: var(--muted); font: 13px var(--site-mono); }
