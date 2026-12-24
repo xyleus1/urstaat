@@ -173,7 +173,7 @@ try {
     assert.ok(Math.abs(bounds.nav.right - bounds.contentRight) < 2, 'Navigation remains right aligned');
     assert.ok(bounds.scrollWidth <= bounds.width, 'Homepage has no horizontal overflow');
     assert.match(await page.$eval('.hero-epigraph cite a', node => node.href), /DeleuzeGuattari_Becoming\.pdf#page=14$/);
-    assert.deepEqual(await page.$$eval('.hero-information .authors p', nodes => nodes.map(node => node.innerText.split('\n')[0])), authors);
+    assert.deepEqual(await page.$$eval('.hero-information .authors p', nodes => nodes.map(node => node.textContent.trim())), authors);
   };
   const verifySources = async () => {
     const text = await page.$eval('body', node => node.innerText);
@@ -195,7 +195,7 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Sources have no horizontal overflow');
   };
   const verifyResearch = async () => {
-    assert.deepEqual(await page.$$eval('.essay-authors span', nodes => nodes.map(node => node.textContent.split(' (')[0])), authors);
+    assert.equal(await page.$eval('.essay-authors', node => node.textContent.trim()), authors.join(', '));
     assert.equal(await page.$('.essay-body figcaption'), null, 'Paper figures have no captions');
     assert.ok(await page.$$eval('.essay-body figure, .essay-body figure > :first-child', nodes => nodes.every(node => {
       const style = getComputedStyle(node);
