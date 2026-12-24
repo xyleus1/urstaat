@@ -8,6 +8,7 @@ import { createElement, Plus, Minus, Scan, Search, X, Layers, MapPin, Workflow, 
 import { createMaterialWorld } from './supply-material-world.js';
 import { escaped as e, countryName, percentage } from './supply-view-model.js';
 import { getProductionChart } from './supply-production-chart.mjs';
+import { previewMarkup, usesInputPhoto } from './supply-preview.js';
 import './supply-chain.css';
 
 const $ = selector => document.querySelector(selector);
@@ -16,7 +17,7 @@ const narrow = matchMedia('(max-width: 768px)');
 const version = typeof __ATLAS_DATA_VERSION__ === 'undefined' ? 'dev' : __ATLAS_DATA_VERSION__;
 const cache = new Map();
 const state = { network:null, atlas:null, assets:null, evidence:null, view:null, sankey:false, flowData:null, includeCandidates:false, layerSeparation:0, selected:null, hover:null, family:null, token:0, year:null, material:null, restore:null, trigger:null };
-let hoverTimer, leaveTimer, leader, leaderPromise, mapView, flowPromise, flowView, productionChart, productionChartModule, sankeyToken=0, panelHasPointer = false;
+let hoverTimer, leader, leaderPromise, mapView, flowPromise, flowView, productionChart, productionChartModule, sankeyToken=0;
 const popup = $('#entity-popup'), panel = $('#entity-panel'), drawer = $('#entity-drawer');
 const icons = {plus:Plus,minus:Minus,scan:Scan,search:Search,x:X,layers:Layers,map:MapPin,flow:Workflow,'map-pin':MapPin,arrow:ArrowUpRight};
 function paintIcons(root=document) {
@@ -66,13 +67,13 @@ function updateContext(){
   const node=nodeById(state.selected), material=node&&materialFor(node);
   $('#world-context').innerHTML=node?`${state.sankey?specimenMarkup(material,{compact:true}):''}<nav aria-label="Selected supply path">${material&&material.id!==node.id?`<button type="button" data-entity="${e(material.id)}">${e(material.name)}</button><span aria-hidden="true">/</span>`:''}<span>${e(node.label)}</span></nav>`:'';
 }
-function shellMarkup(node,pinned) {
-  if(isFlowRecord(node))return flowRecordMarkup(node,pinned);
+function shellMarkup(node) {
+  if(isFlowRecord(node))return flowRecordMarkup(node);
   const peers=related(node.id).filter(n=>n.type!=='family');
   const material=materialFor(node),hasOwnership=state.evidence?.ownership.some(r=>r.facilityId===node.id);
   const visible=node.type==='company'?peers.filter(n=>n.type==='material'&&n.id!==material?.id):node.type==='location'&&hasOwnership?[]:peers;
   const flowRecord=state.sankey&&flowNode(state.selectedFlowId||node.id),factory=flowRecord?.stage>1&&flowRecord.capability;
-  return `<div class="entity-heading"><h2 id="${pinned&&narrow.matches?'drawer-entity-title':'entity-title'}">${e(node.label)}</h2><button type="button" class="entity-close" data-close-entity aria-label="Close details"><span data-icon="x"></span></button></div>${factory?`<p class="entity-kind">${e(flowRecord.capability)}</p><p class="entity-description">${e(flowRecord.description)}</p>${flowSourceMarkup(flowRecord.sourceIds)}`:''}${specimenMarkup(material,{showName:node.type!=='material'})}${primaryMarkup(node)}${!factory&&descriptionFor(node)?`<p class="entity-description">${e(descriptionFor(node))}</p>`:''}${relationsMarkup(pinned?visible.filter(n=>n.type!=='company'):visible.slice(0,4))}${pinned?'<div class="entity-detail"></div>':`<button type="button" class="entity-open" data-entity="${e(node.id)}">Open record <span aria-hidden="true">↗</span></button>`}`;
+  return `<div class="entity-heading"><h2 id="${narrow.matches?'drawer-entity-title':'entity-title'}">${e(node.label)}</h2><button type="button" class="entity-close" data-close-entity aria-label="Close details"><span data-icon="x"></span></button></div>${factory?`<p class="entity-kind">${e(flowRecord.capability)}</p><p class="entity-description">${e(flowRecord.description)}</p>${flowSourceMarkup(flowRecord.sourceIds)}`:''}${specimenMarkup(material,{showName:node.type!=='material'})}${primaryMarkup(node)}${!factory&&descriptionFor(node)?`<p class="entity-description">${e(descriptionFor(node))}</p>`:''}${relationsMarkup(visible.filter(n=>n.type!=='company'))}<div class="entity-detail"></div>`;
 }
 function removeLeader(){leader?.remove();leader=null;}
 async function ensureLeader(){
@@ -89,6 +90,11 @@ function entityPoint(id){
   const node=nodeById(id);if(node?.type!=='sankey-link')return flowView?.getNodePoint(id===state.selected&&state.selectedFlowId?state.selectedFlowId:id);
   const a=flowView?.getNodePoint(node.record.source),b=flowView?.getNodePoint(node.record.target);return a&&b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2}:a||b;
 }
+// A pinned record stays in one place while the reader scrolls or pans.
+const recordAnchor = { getBoundingClientRect() {
+  const { right, top } = $('#record-boundary').getBoundingClientRect();
+  return new DOMRect(right, top + 20, 0, 0);
+} };
 function virtualAnchor(id){return{getBoundingClientRect(){
   const bounds=activeSurface().getBoundingClientRect(), p=entityPoint(id)||{x:bounds.width*.6,y:bounds.height*.35};
   return new DOMRect(bounds.x+Math.max(16,Math.min(bounds.width-16,p.x))-5,bounds.y+Math.max(48,Math.min(bounds.height-16,p.y))-5,10,10);
@@ -96,7 +102,7 @@ function virtualAnchor(id){return{getBoundingClientRect(){
 async function updateLeader(id){
   if(narrow.matches||!popup.active||!state.view)return removeLeader();
   try{
-    const Line=await ensureLeader();if(id!==(state.selected||state.hover)||!popup.active)return;
+    const Line=await ensureLeader();if(id!==state.selected||!popup.active)return;
     const p=entityPoint(id),bounds=activeSurface().getBoundingClientRect();if(!p||p.x<0||p.y<0||p.x>bounds.width||p.y>bounds.height)return removeLeader();
     const anchor=Line.pointAnchor(activeSurface(),{x:p.x,y:p.y});
     if(!leader){leader=new Line(anchor,panel,{color:'#8D969C',size:1,path:'straight',startPlug:'behind',endPlug:'behind',hide:true});leader.show(reduced.matches?'none':'draw',{duration:180});}
@@ -104,18 +110,41 @@ async function updateLeader(id){
     leader.position();
   }catch{/* The record remains usable without its optional tether. */}
 }
-function reposition(){if(popup.active){popup.reposition();updateLeader(state.selected||state.hover);}}
-function showPreview(id){
-  if(state.selected||narrow.matches)return;const node=nodeById(id);if(!node)return;
-  state.hover=node.id;panel.classList.remove('is-pinned');panel.innerHTML=shellMarkup(node,false);paintIcons(panel);
-  panel.style.setProperty('--entity-color',colorFor(node));popup.anchor=virtualAnchor(node.id);popup.active=true;if(!state.sankey)state.view?.setHover(node.id);
-  popup.updateComplete.then(()=>updateLeader(node.id));
+function reposition(){
+  if (!popup.active) return;
+  popup.reposition();
+  if (state.selected) updateLeader(state.selected);
 }
-function hidePreview(){clearTimeout(hoverTimer);clearTimeout(leaveTimer);if(state.selected)return;state.hover=null;popup.active=false;removeLeader();state.view?.setHover(null);}
-function onHover(event){
-  clearTimeout(hoverTimer);clearTimeout(leaveTimer);if(state.selected||narrow.matches)return;
-  if(event?.id)hoverTimer=setTimeout(()=>showPreview(event.id),110);
-  else leaveTimer=setTimeout(()=>{if(!panelHasPointer)hidePreview();},240);
+function showPreview(id, anchor) {
+  if (state.selected || narrow.matches) return;
+  const node = state.sankey ? flowNode(id) : nodeById(id);
+  if (!node || !['material','company','location'].includes(node.type)) return;
+  let material = materialFor(nodeById(node.entityId) || node);
+  if (!material && state.sankey && node.type === 'company') {
+    const input = state.flowData.links.find(link => link.target === id && link.source.startsWith('material:'));
+    if (input) material = state.atlas.materials.find(m => m.id === flowNode(input.source)?.entityId);
+  }
+  state.hover = id;
+  panel.classList.remove('is-pinned');
+  panel.setAttribute('role','tooltip');
+  panel.innerHTML = previewMarkup(node, material, state);
+  popup.placement = anchor ? 'top' : 'right';
+  popup.anchor = anchor || virtualAnchor(id);
+  popup.active = true;
+}
+function hidePreview() {
+  clearTimeout(hoverTimer);
+  if (state.selected) return;
+  state.hover = null;
+  popup.active = false;
+  if (!state.sankey) state.view?.setHover(null);
+}
+function onHover(event) {
+  clearTimeout(hoverTimer);
+  if (state.selected || narrow.matches) return;
+  if (!event?.id) return hidePreview();
+  if (state.hover !== event.id) { state.hover = null; popup.active = false; }
+  hoverTimer = setTimeout(() => showPreview(event.id, event.anchor), 100);
 }
 // The chapter's asset base points at /supply-chain/. Keep the keyboard skip
 // link on the current document, including the selected record and filters.
@@ -142,21 +171,21 @@ async function selectEntity(id,{animate=true,updateURL=true}={}){
   const graphNode=state.sankey&&flowNode(id);state.selectedFlowId=graphNode?.id||null;
   if(graphNode?.entityId&&state.nodes.has(graphNode.entityId))id=graphNode.entityId;
   const node=nodeById(id);if(!node)return;if(node.type==='family')return selectFamily(node.id);
-  clearTimeout(hoverTimer);clearTimeout(leaveTimer);removeLeader();productionChart?.destroy();productionChart=null;
-  if(!state.selected){state.restore=state.view?.getCameraState();if(state.restore)state.restore.layerSeparation=state.layerSeparation;state.trigger=document.activeElement;}
+  clearTimeout(hoverTimer);removeLeader();productionChart?.destroy();productionChart=null;
+  if(!state.selected){state.restore=state.view?.getCameraState();state.trigger=document.activeElement;}
   state.hover=null;state.selected=node.id;if(node.type==='material')state.material=node.id;
   const token=++state.token;state.view?.setHover(null);
   if(state.sankey){if(node.type==='sankey-link'){flowView?.setLinkSelection(node.id);flowView?.revealNode(node.record.source);}else flowView?.setSelection(state.selectedFlowId||node.id,{reveal:true});}
   else state.view?.setFocus(node.id,{animate:animate&&!reduced.matches});
   updateContext();
-  mapView?.destroy();mapView=null;panel.classList.add('is-pinned');
-  const host=currentPanel();host.innerHTML=shellMarkup(node,true);paintIcons(host);host.style.setProperty('--entity-color',colorFor(node));
+  mapView?.destroy();mapView=null;panel.classList.add('is-pinned');panel.setAttribute('role','dialog');popup.placement='left-start';
+  const host=currentPanel();host.innerHTML=shellMarkup(node);paintIcons(host);host.style.setProperty('--entity-color',colorFor(node));
   if(narrow.matches){popup.active=false;drawer.open=true;}
-  else{drawer.open=false;popup.anchor=virtualAnchor(node.id);popup.active=true;popup.updateComplete.then(()=>updateLeader(node.id));}
+  else{drawer.open=false;panel.scrollTop=0;popup.anchor=recordAnchor;popup.active=true;popup.updateComplete.then(()=>updateLeader(node.id));}
   if(updateURL)writeURL(node);announce(node.label);await renderDetail(node,host,token);
 }
 async function setSankey(enabled,{updateURL=true}={}){
-  const token=++sankeyToken;closeEntity({restore:false,updateURL:false});state.sankey=!!enabled;removeLeader();
+  const token=++sankeyToken;closeEntity({restore:true,updateURL:false});state.sankey=!!enabled;removeLeader();
   $('#world-sankey').setAttribute('aria-pressed',String(state.sankey));
   $('#supply-sankey').hidden=!state.sankey;$('#sankey-options').hidden=!state.sankey;
   $('#atlas').classList.toggle('is-sankey',state.sankey);state.view?.setGeography?.(state.sankey);
@@ -171,7 +200,7 @@ async function setSankey(enabled,{updateURL=true}={}){
     if(token!==sankeyToken||!state.sankey)return;
     state.flowData=data;state.flowNodes=new Map(data.nodes.filter(n=>!state.nodes.has(n.entityId)).map(n=>[n.id,{...n,type:'sankey-node',record:n}]));
     for(const link of data.links){const a=data.nodes.find(n=>n.id===link.source),b=data.nodes.find(n=>n.id===link.target);state.flowNodes.set(link.id,{id:link.id,type:'sankey-link',label:`${a?.label||link.source} → ${b?.label||link.target}`,familyIds:link.familyIds,description:link.description,record:link});}
-    flowView||=createSupplySankey($('#supply-sankey'),data,{onSelect:selectEntity,onLinkSelect:selectSankeyLink,onReset:()=>closeEntity(),onCamera:reposition,reducedMotion:reduced.matches});
+    flowView||=createSupplySankey($('#supply-sankey'),data,{onHover,onSelect:selectEntity,onLinkSelect:selectSankeyLink,onReset:()=>closeEntity(),onCamera:reposition,reducedMotion:reduced.matches});
     flowView.setFamily(state.family);flowView.setSearch($('#network-search').value);flowView.resize();
     $('#supply-sankey').setAttribute('aria-busy','false');fillSuggestions($('#network-search').value);announce('Production supply chain');
   }catch(error){console.error(error);announce('The Sankey could not load. Material records remain available.');await setSankey(false,{updateURL});}
@@ -190,16 +219,24 @@ function flowConnectionsMarkup(node){
   return `<ul class="sankey-record-connections">${links.map(link=>{const upstream=link.target===record.id,other=flowNode(upstream?link.source:link.target);return `<li><button type="button" data-sankey-link="${e(link.id)}"><span>${upstream?'←':'→'} ${e(other?.label||'Connection')}</span><small>${e(flowType(link))}</small></button></li>`;}).join('')}</ul>`;
 }
 function flowType(link){return link.relationshipStatus||({producer:'Producer record',process:'Process dependency',verified:'Documented relationship',candidate:'Company example'}[link.type])||link.type;}
-function flowRecordMarkup(node,pinned){
+function flowRecordMarkup(node){
   const record=node.record,link=node.type==='sankey-link';
   const stage=state.flowData.stages?.find((s,i)=>(s.id??s.index??i)===record.stage);
   const type=link?flowType(record):(record.candidate?'Company example':stage?.label||stage?.name||record.type||'Production');
   const targets=link?[flowNode(record.source),flowNode(record.target)].filter(Boolean):[];
-  return `<div class="entity-heading"><h2 id="${pinned&&narrow.matches?'drawer-entity-title':'entity-title'}">${e(node.label)}</h2><button type="button" class="entity-close" data-close-entity aria-label="Close details"><span data-icon="x"></span></button></div><p class="entity-kind" data-relationship-type="${e(link?record.type:record.type||'process')}">${e(type)}</p>${node.description?`<p class="entity-description">${e(node.description)}</p>`:''}${targets.length?relationsMarkup(targets):''}${pinned?`${flowConnectionsMarkup(node)}${flowSourceMarkup(record.sourceIds)}${record.part2Id?`<a class="sankey-teardown-link" href="../research/part-2/">Open teardown ↗</a>`:''}`:`<button type="button" class="entity-open" data-entity="${e(node.id)}">Open record <span aria-hidden="true">↗</span></button>`}`;
+  const credits = !link && usesInputPhoto(record)
+    ? '<a class="sankey-teardown-link" href="../sources/#material-photographs">Photo credits</a>' : '';
+  return `<div class="entity-heading"><h2 id="${narrow.matches?'drawer-entity-title':'entity-title'}">${e(node.label)}</h2><button type="button" class="entity-close" data-close-entity aria-label="Close details"><span data-icon="x"></span></button></div><p class="entity-kind" data-relationship-type="${e(link?record.type:record.type||'process')}">${e(type)}</p>${node.description?`<p class="entity-description">${e(node.description)}</p>`:''}${targets.length?relationsMarkup(targets):''}${flowConnectionsMarkup(node)}${flowSourceMarkup(record.sourceIds)}${credits}${record.part2Id?`<a class="sankey-teardown-link" href="../research/part-2/">Open teardown ↗</a>`:''}`;
 }
-function setLayers(value,{animate=true}={}){
-  state.layerSeparation=Number(value)>0?1:0;
-  $('#world-layers').setAttribute('aria-pressed',String(state.layerSeparation>0));state.view?.setLayerSeparation(state.layerSeparation,{animate:animate&&!reduced.matches});reposition();
+function setLayers(value, { animate = true } = {}) {
+  const split = Number(value) > 0;
+  const button = $('#world-layers');
+  hidePreview();
+  state.layerSeparation = split ? 1 : 0;
+  button.setAttribute('aria-pressed', String(split));
+  button.querySelector('.layer-action').textContent = split ? 'Join layers' : 'Split layers';
+  state.view?.setLayerSeparation(state.layerSeparation, { animate: animate && !reduced.matches });
+  announce(split ? 'Materials, producers and sites in separate rows' : 'Materials, producers and sites grouped together');
 }
 function ownershipInYear(record){
   if(!state.year)return true;const year=Number(state.year);
@@ -276,9 +313,8 @@ async function renderDetail(node,host,token){
   }
 }
 function closeEntity({restore=true,updateURL=true}={}){
-  const hadSelection=!!state.selected;++state.token;clearTimeout(hoverTimer);clearTimeout(leaveTimer);state.selected=null;state.selectedFlowId=null;state.hover=null;popup.active=false;drawer.open=false;removeLeader();mapView?.destroy();mapView=null;productionChart?.destroy();productionChart=null;
+  const hadSelection=!!state.selected;++state.token;clearTimeout(hoverTimer);state.selected=null;state.selectedFlowId=null;state.hover=null;popup.active=false;drawer.open=false;removeLeader();mapView?.destroy();mapView=null;productionChart?.destroy();productionChart=null;
   state.view?.setFocus(null,{animate:false});state.view?.setHover(null);if(restore&&state.restore)state.view?.restoreCamera(state.restore);state.restore=null;
-  if(restore&&state.view){state.layerSeparation=state.view.getState().layerSeparation;$('#world-layers').setAttribute('aria-pressed',String(state.layerSeparation>0));}
   updateContext();flowView?.setSelection(null);
   if(updateURL)writeURL(null);if(hadSelection&&state.trigger?.isConnected)state.trigger.focus({preventScroll:true});
 }
@@ -345,6 +381,7 @@ async function prepareWorld() {
     return await createMaterialWorld($('#network-canvas'), network, {
       onHover: event => { if (state.view) onHover(event); },
       onSelect: id => { if (state.view) selectEntity(id); },
+      onBlank: () => { if (state.selected) closeEntity(); },
       onCamera: reposition, reducedMotion: reduced.matches, materials: assets, atlas,
     });
   } catch (error) {
@@ -381,7 +418,7 @@ async function boot(){
   $('#family-select').addEventListener('change',event=>selectFamily(event.target.value));$('#zoom-in').addEventListener('click',()=>state.sankey?flowView?.zoomIn():state.view?.zoomIn());$('#zoom-out').addEventListener('click',()=>state.sankey?flowView?.zoomOut():state.view?.zoomOut());$('#network-reset').addEventListener('click',reset);
   $('#world-layers').addEventListener('click',()=>setLayers(state.layerSeparation?0:1));
   $('#world-sankey').addEventListener('click',()=>setSankey(!state.sankey));
-  popup.addEventListener('pointerenter',()=>{panelHasPointer=true;clearTimeout(leaveTimer);});popup.addEventListener('pointerleave',()=>{panelHasPointer=false;leaveTimer=setTimeout(hidePreview,240);});popup.addEventListener('wa-reposition',()=>leader?.position());
+  popup.addEventListener('wa-reposition',()=>leader?.position());
   drawer.addEventListener('wa-after-hide',()=>{if(narrow.matches&&state.selected)closeEntity();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();state.selected?closeEntity():hidePreview();}});
   narrow.addEventListener('change',()=>{if(state.selected)selectEntity(state.selectedFlowId||state.selected,{animate:false,updateURL:false});else hidePreview();});window.addEventListener('resize',reposition);

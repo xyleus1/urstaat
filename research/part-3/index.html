@@ -15,15 +15,15 @@
   <meta property="og:title" content="The materials behind robotics">
   <meta property="og:description" content="An explorable world of materials, producers, and documented production locations.">
   <meta property="og:url" content="https://runbeforeyouwalk.com/supply-chain/">
-  <meta property="og:image" content="https://runbeforeyouwalk.com/supply-chain/assets/world-poster.webp">
+  <meta property="og:image" content="https://runbeforeyouwalk.com/supply-chain/assets/world-poster.webp?v=2">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../site/media/cog.svg" type="image/svg+xml">
   <link rel="preload" href="./fonts/general-sans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="./assets/world-poster.webp" as="image" media="(min-width: 680px)" fetchpriority="high">
-  <link rel="preload" href="./assets/world-poster-mobile.webp" as="image" media="(max-width: 679px)" fetchpriority="high">
+  <link rel="preload" href="./assets/world-poster.webp?v=2" as="image" media="(min-width: 680px)" fetchpriority="high">
+  <link rel="preload" href="./assets/world-poster-mobile.webp?v=2" as="image" media="(max-width: 679px)" fetchpriority="high">
   <link rel="stylesheet" href="../site/chapters.css?v=chapters-1">
-  <link rel="stylesheet" href="./assets/network-LDNMRWFJ.css">
-  <script type="module" src="./assets/network-5XYE6WWW.js"></script>
+  <link rel="stylesheet" href="./assets/network-DMG2XIR7.css">
+  <script type="module" src="./assets/network-6UNS4CL5.js"></script>
   <script type="module" src="../site/mobile-link-arrows.js?v=1"></script>
 </head>
 <body class="supply-chain" id="top">
@@ -41,8 +41,8 @@
   <main id="atlas" class="network-atlas" tabindex="-1" aria-labelledby="page-title">
     <!-- The startup image is captured from the completed Three.js world at build time. -->
     <picture class="world-poster-frame" aria-hidden="true">
-      <source media="(max-width: 679px)" srcset="./assets/world-poster-mobile.webp" type="image/webp">
-      <img id="world-poster" class="world-poster" src="./assets/world-poster.webp" alt="" fetchpriority="high" decoding="async">
+      <source media="(max-width: 679px)" srcset="./assets/world-poster-mobile.webp?v=2" type="image/webp">
+      <img id="world-poster" class="world-poster" src="./assets/world-poster.webp?v=2" alt="" fetchpriority="high" decoding="async">
     </picture>
     <div id="network-canvas" role="group" aria-label="Explore robotics materials, their producers, and documented production locations"></div>
     <div id="supply-sankey" class="sankey-surface" role="region" aria-label="Production supply chain Sankey" hidden></div>
@@ -255,8 +255,8 @@
         <wa-option value="body-frame">Body / frame</wa-option>
       </wa-select>
       <div class="network-tools" role="group" aria-label="World view">
-        <button type="button" id="world-layers" class="world-view-button" aria-label="Separate layers" aria-controls="network-canvas" aria-pressed="false">
-          <span data-icon="layers" aria-hidden="true"></span><span>Layers</span>
+        <button type="button" id="world-layers" class="world-view-button" aria-controls="network-canvas" aria-pressed="false">
+          <span data-icon="layers" aria-hidden="true"></span><span class="layer-action">Split layers</span>
         </button>
         <button type="button" id="world-sankey" class="world-view-button" aria-label="Sankey view" aria-controls="supply-sankey" aria-pressed="false">
           <span data-icon="flow" aria-hidden="true"></span><span class="view-button-label">Sankey</span>
@@ -270,7 +270,7 @@
     </div>
     <div id="network-status" class="sr-only" role="status" aria-live="polite"></div>
   </main>
-  <wa-popup id="entity-popup" placement="right-start" distance="28" hover-bridge flip shift shift-padding="20">
+  <wa-popup id="entity-popup" placement="right-start" distance="28" flip shift shift-padding="20">
     <div id="entity-panel" class="entity-panel" role="dialog" aria-labelledby="entity-title"></div>
   </wa-popup>
   <wa-drawer id="entity-drawer" placement="bottom" label="Research details">

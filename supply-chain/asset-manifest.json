@@ -1,6 +1,6 @@
 {
-  "script": "./assets/network-5XYE6WWW.js",
-  "style": "./assets/network-LDNMRWFJ.css",
+  "script": "./assets/network-6UNS4CL5.js",
+  "style": "./assets/network-DMG2XIR7.css",
   "network": "./data/network.json",
   "world": "./data/world.json",
   "data": "./data/atlas.json",
@@ -9,18 +9,18 @@
   "sankey": "./data/sankey.json",
   "sankeyBytes": 603413,
   "leaderLine": "./assets/leader-line-1.0.8.min.js",
-  "dataVersion": "38d7ea0a4617",
+  "dataVersion": "2c4bb479c355",
   "mapWorker": "./assets/maplibre-gl-worker-6.20.0.js",
-  "scriptBytes": 937027,
-  "initialJavaScriptBytes": 937276,
-  "initialJavaScriptGzipBytes": 242924,
+  "scriptBytes": 924235,
+  "initialJavaScriptBytes": 953731,
+  "initialJavaScriptGzipBytes": 255292,
   "networkBytes": 140663,
   "networkGzipBytes": 20419,
-  "initialJavaScriptAndNetworkGzipBytes": 263343,
-  "styleBytes": 77242,
-  "styleGzipBytes": 12461,
-  "totalJavaScriptBytes": 1479364,
-  "totalStyleBytes": 80658,
+  "initialJavaScriptAndNetworkGzipBytes": 275711,
+  "styleBytes": 77850,
+  "styleGzipBytes": 12656,
+  "totalJavaScriptBytes": 1466723,
+  "totalStyleBytes": 81315,
   "dependencies": [
     "@awesome.me/webawesome",
     "@floating-ui/core",
@@ -28,10 +28,12 @@
     "@floating-ui/utils",
     "@lit/reactive-element",
     "@shoelace-style/localize",
-    "camera-controls",
     "composed-offset-position",
     "d3-array",
     "d3-color",
+    "d3-dispatch",
+    "d3-drag",
+    "d3-ease",
     "d3-format",
     "d3-hierarchy",
     "d3-interpolate",
@@ -42,6 +44,9 @@
     "d3-shape",
     "d3-time",
     "d3-time-format",
+    "d3-timer",
+    "d3-transition",
+    "d3-zoom",
     "echarts",
     "lit",
     "lit-element",
@@ -57,39 +62,51 @@
   ],
   "files": [
     {
-      "path": "./assets/network-5XYE6WWW.js",
-      "bytes": 937027,
-      "gzipBytes": 242730,
+      "path": "./assets/network-6UNS4CL5.js",
+      "bytes": 924235,
+      "gzipBytes": 244356,
       "initial": true
     },
     {
-      "path": "./assets/network-chunk-RMKN3E2R.js",
-      "bytes": 35217,
-      "gzipBytes": 11969,
+      "path": "./assets/network-chunk-O226TMEE.js",
+      "bytes": 22635,
+      "gzipBytes": 8354,
       "initial": false
     },
     {
-      "path": "./assets/network-chunk-3K3P7F7Y.js",
-      "bytes": 506871,
-      "gzipBytes": 175714,
+      "path": "./assets/network-chunk-WSSYGI3T.js",
+      "bytes": 12952,
+      "gzipBytes": 4132,
+      "initial": true
+    },
+    {
+      "path": "./assets/network-chunk-JVMLKK7P.js",
+      "bytes": 490357,
+      "gzipBytes": 169170,
       "initial": false
     },
     {
-      "path": "./assets/network-chunk-D7LUIYF7.js",
-      "bytes": 249,
-      "gzipBytes": 194,
+      "path": "./assets/network-chunk-7XLYEJQ2.js",
+      "bytes": 16438,
+      "gzipBytes": 6684,
       "initial": true
     },
     {
-      "path": "./assets/network-LDNMRWFJ.css",
-      "bytes": 77242,
-      "gzipBytes": 12461,
+      "path": "./assets/network-chunk-MY6NJWXK.js",
+      "bytes": 106,
+      "gzipBytes": 120,
       "initial": true
     },
     {
-      "path": "./assets/network-chunk-TW6U6E2S.css",
-      "bytes": 3416,
-      "gzipBytes": 1152,
+      "path": "./assets/network-DMG2XIR7.css",
+      "bytes": 77850,
+      "gzipBytes": 12656,
+      "initial": true
+    },
+    {
+      "path": "./assets/network-chunk-A44GOTWK.css",
+      "bytes": 3465,
+      "gzipBytes": 1171,
       "initial": false
     }
   ]

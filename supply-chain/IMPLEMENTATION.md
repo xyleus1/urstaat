@@ -7,8 +7,9 @@ It does not add downstream buyers or infer factory-to-factory transactions.
 
 - [Three.js](https://threejs.org/), MIT: WebGLRenderer, image planes, InstancedMesh,
   EdgesGeometry and the stock LineSegments2 / LineMaterial addons.
-- [camera-controls](https://github.com/yomotsu/camera-controls), MIT: pointer and
-  touch navigation, interrupted transitions, framing and camera restoration.
+- [D3 zoom](https://github.com/d3/d3-zoom) and [D3 selection](https://github.com/d3/d3-selection)
+  (ISC) handle drag and pinch gestures. The orthographic camera uses the same
+  transform for wheel input, buttons and keyboard navigation.
 - [D3 hierarchy](https://github.com/d3/d3-hierarchy), ISC: deterministic packing.
 - [MapLibre GL JS](https://maplibre.org/), BSD-3-Clause: geographic view,
   GeoJSON facilities, country boundaries and camera controls. Its worker is
@@ -28,8 +29,10 @@ these libraries to the project's canonical IDs, controls and research records.
 The material photographs are existing licensed work, not generated specimens.
 `assets/materials/manifest.json` records the photographer, original source,
 license, original file hash, depicted material state and derivative URLs for
-each photograph. Credits are also available inside the selected record's
-Evidence disclosure. Neodymium and praseodymium remain two distinct samples.
+each photograph. Neodymium and praseodymium remain two distinct samples.
+The flow chart also uses [company marks](../research/part-2/assets/identity/SOURCES.md)
+and [additional material photographs](assets/inputs/CREDITS.md).
+The [Sources page](../sources/index.html#material-photographs) credits those photographs.
 
 Adobe Photoshop removed the photographic backgrounds and produced proportional
 overview previews. Full-resolution cutouts are retained for closer inspection.
@@ -57,10 +60,19 @@ into an overall share of robotics development.
 ## Interaction and delivery
 
 The same selection drives the specimen, company record and geographic view.
-Layers separate those entities in depth without changing their identities or
-layout. A short trace follows existing connections on explicit selection and
-then stops. Camera controls and depth transitions respect reduced motion.
-Rendering sleeps when the scene is unchanged or hidden.
+Hover previews show a logo or representative material, a name and a short
+description. Selecting a record opens a stationary panel or a mobile drawer.
+The panel scrolls independently of the diagram.
+
+Drag to pan the world. Scroll or pinch to zoom at the pointer or pinch center.
+Horizontal scrolling and Shift + wheel pan across the world. The flow chart
+uses native scrolling and supports drag panning and trackpad pinch zoom.
+
+Split layers arranges materials, producers and sites in three horizontal bands.
+Join layers returns them to the original groups. The layout and camera move
+together, and manual navigation takes priority during a transition. Camera
+motion, layer changes and selection traces respect reduced motion. Rendering
+sleeps when the scene is unchanged or hidden.
 
 The initial poster is a browser capture of the actual completed world. Overview
 images load first; full-resolution specimens load for inspection. Bundled application code and

@@ -59,7 +59,8 @@ async function packageLicense(name) {
   const licenseFiles = entries.filter(entry => entry.isFile() && /^(license|licence|copying)(?:[._-].*)?$/i.test(entry.name));
   if (!licenseFiles.length) throw new Error(`Missing license text for ${name}`);
   const notices = entries.filter(entry => entry.isFile() && /^notice(?:[._-].*)?$/i.test(entry.name));
-  const texts = await Promise.all([...licenseFiles, ...notices].map(entry => readFile(join(packageRoot, entry.name), 'utf8')));
+  const texts = await Promise.all([...licenseFiles, ...notices].map(async entry =>
+    (await readFile(join(packageRoot, entry.name), 'utf8')).replaceAll('\r\n', '\n')));
   return `${name} ${metadata.version}\n${texts.join('\n\n')}`;
 }
 
