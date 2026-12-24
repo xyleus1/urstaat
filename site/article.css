@@ -29,6 +29,7 @@
 .essay h1 { margin: 0 0 24px; color: var(--bright); font-size: clamp(44px, 4.3vw, 62px); font-weight: 400; line-height: 1.08; letter-spacing: -.035em; text-wrap: balance; }
 .essay .essay-deck { max-width: 580px; margin-bottom: 28px; font-size: 24px; line-height: 1.4; letter-spacing: -.45px; text-wrap: pretty; }
 .essay .essay-authors { color: var(--muted); font-size: 13px; line-height: 22px; }
+.essay-authors span, .source-authors :is(a, span) { white-space: nowrap; }
 .essay-body { font-size: 18px; line-height: 1.78; letter-spacing: -.12px; }
 .essay-body p { margin: 0 0 27px; text-wrap: pretty; }
 .essay-body h2 { margin: 84px 0 25px; font-size: 31px; line-height: 1.25; font-weight: 400; letter-spacing: -.7px; color: var(--bright); scroll-margin-top: 116px; text-wrap: balance; }
@@ -56,7 +57,6 @@ body:has(.figure-viewer[open]) { overflow: hidden; }
 .figure-tools button:hover { text-decoration: underline; }
 .figure-viewer img { display: block; max-width: none; width: auto; height: auto; }
 .figure-viewer.fit-image img { max-width: 96vw; max-height: calc(94dvh - 44px); object-fit: contain; }
-.essay-body figcaption { margin-top: 14px; color: var(--muted); font-size: 13px; line-height: 1.65; letter-spacing: 0; text-wrap: pretty; }
 .essay-body .essay-note { color: var(--muted); border-left: 1px solid var(--line); padding-left: 20px; font-size: 14px; line-height: 1.75; letter-spacing: 0; }
 .essay-body > :last-child { margin-bottom: 0; }
 .chapter-turn { display: grid; justify-items: start; gap: 12px; min-height: 44px; margin-top: 28px; padding-block: 28px; border-block: 1px solid var(--line); }
@@ -116,7 +116,7 @@ body:has(.figure-viewer[open]) { overflow: hidden; }
   .reading-layout { display: block; max-width: none; margin: 0; }
   .essay, .essay h1, .essay-body, .essay-body :is(h2, h3, strong, blockquote), .essay .essay-authors, .essay-body .essay-note { color: #111; }
   .essay-body a { color: inherit; }
-  .essay-body :is(figcaption, blockquote cite) { color: #333; }
+  .essay-body blockquote cite { color: #333; }
   .source-intro { color: #333; }
   .essay h1 { font-size: 32pt; }
   .essay-body { font-size: 11pt; line-height: 1.6; }

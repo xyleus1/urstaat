@@ -150,6 +150,7 @@ try {
     for (const [id, distance] of Object.entries(laterMovement)) assert.ok(distance > 3, `${id} continues visibly through 2030–2035 instead of entering an early plateau`);
     report.checks.push(`Retimed 2030–2035 movement: ${JSON.stringify(laterMovement)}`);
   };
+  const authors = ['Nima Kamali', 'Ava Poole', 'Mert Turna', 'Wes Keane', 'Abhinav Sriram'];
   const verifyHomeHeader = async () => {
     const tileWeights = await page.$$eval('.contents-tile h3', nodes => nodes.map(node => getComputedStyle(node).fontWeight));
     assert.ok(tileWeights.length && tileWeights.every(weight => weight === '400'), 'Homepage tile titles use regular weight');
@@ -172,7 +173,7 @@ try {
     assert.ok(Math.abs(bounds.nav.right - bounds.contentRight) < 2, 'Navigation remains right aligned');
     assert.ok(bounds.scrollWidth <= bounds.width, 'Homepage has no horizontal overflow');
     assert.match(await page.$eval('.hero-epigraph cite a', node => node.href), /DeleuzeGuattari_Becoming\.pdf#page=14$/);
-    assert.match(await page.$eval('.hero-information .authors', node => node.innerText), /Nima Kamali[\s\S]*Ava Poole[\s\S]*Mert Turna/);
+    assert.deepEqual(await page.$$eval('.hero-information .authors p', nodes => nodes.map(node => node.innerText.split('\n')[0])), authors);
   };
   const verifySources = async () => {
     const text = await page.$eval('body', node => node.innerText);
@@ -186,17 +187,25 @@ try {
       return links.length > 0 && links.every(a => a.offsetHeight >= target);
     }), 'Footage references have a usable hit area');
     assert.match(text, /Historical trajectories combine published observations with interpolation and backward extensions\./);
+    assert.match(text, /Ramping Figure 03 Production/, 'The production still credits Figure on Sources');
+    assert.match(text, /Open X-Embodiment Collaboration, Fig\. 2\./);
     const contributors = await page.$eval('section[aria-labelledby="contributors"]', node => node.innerText);
-    assert.match(contributors, /Written by Nima Kamali and Ava Poole, with contributions from Mert Turna\./);
+    assert.match(contributors, /Written by Nima Kamali, Ava Poole, Mert Turna, Wes Keane, and Abhinav Sriram\./);
     assert.match(contributors, /Special thanks to Jeffrey Bingham \(OpenAI\), Advait Patel \(Mind\), and Vishnu Mano \(Physical Intelligence\)\./);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Sources have no horizontal overflow');
   };
   const verifyResearch = async () => {
+    assert.deepEqual(await page.$$eval('.essay-authors span', nodes => nodes.map(node => node.textContent.split(' (')[0])), authors);
+    assert.equal(await page.$('.essay-body figcaption'), null, 'Paper figures have no captions');
+    assert.ok(await page.$$eval('.essay-body figure, .essay-body figure > :first-child', nodes => nodes.every(node => {
+      const style = getComputedStyle(node);
+      return style.borderTopWidth === '0px' && style.borderBottomWidth === '0px';
+    })), 'Paper figures have no separator lines');
     const figures = await page.$$eval('.essay-body figure', nodes => nodes.map((figure, i) => {
       const image = figure.querySelector('img');
       if (image) return image.closest('button')?.ariaLabel.startsWith(`Enlarge figure ${i + 1}.`) ? 'image' : 'misnumbered';
       const chart = figure.querySelector('[role="img"][aria-label]');
-      return chart && figure.querySelector('figcaption') && !figure.querySelector('image') &&
+      return chart?.ariaLabel && !figure.querySelector('image') &&
         figure.scrollWidth <= figure.clientWidth && chart.getBoundingClientRect().height > 0 ? 'chart' : 'invalid';
     }));
     assert.deepEqual(figures, ['chart', 'image', 'image', 'image', 'image', 'chart', 'image', 'image', 'chart', 'image', 'chart']);
@@ -216,8 +225,8 @@ try {
       const body = document.querySelector('.essay-body').getBoundingClientRect();
       return {
         images: [...document.querySelectorAll('.essay-body figure img')].map(img => {
-          const figure = img.closest('figure'), rect = img.getBoundingClientRect();
-          return { src: img.currentSrc, width: img.naturalWidth, height: img.naturalHeight, alt: img.alt, caption: figure.querySelector('figcaption')?.textContent.trim(), declared: img.hasAttribute('width') && img.hasAttribute('height'), fits: rect.left >= body.left - 1 && rect.right <= body.right + 1, expandable: !!img.closest('button[aria-haspopup="dialog"]') };
+          const rect = img.getBoundingClientRect();
+          return { src: img.currentSrc, width: img.naturalWidth, height: img.naturalHeight, alt: img.alt, declared: img.hasAttribute('width') && img.hasAttribute('height'), fits: rect.left >= body.left - 1 && rect.right <= body.right + 1, expandable: !!img.closest('button[aria-haspopup="dialog"]') };
         }),
         quotes: [...document.querySelectorAll('.essay-quote')].map(node => ({ style: getComputedStyle(node).fontStyle, text: node.textContent.trim() })),
         anchorsValid: [...document.querySelectorAll('.reading-contents a[href^="#"]')].every(node => document.getElementById(node.hash.slice(1))),
@@ -225,9 +234,8 @@ try {
         fitsViewport: document.documentElement.scrollWidth <= innerWidth,
       };
     });
-    assert.ok(content.images.every(item => item.width > 0 && item.height > 0 && item.alt && item.caption && item.declared && item.fits && item.expandable), 'Figures load, fit the reading column, retain captions, and can be enlarged');
+    assert.ok(content.images.every(item => item.width > 0 && item.height > 0 && item.alt && item.declared && item.fits && item.expandable), 'Figures load, fit the reading column, retain alt text, and can be enlarged');
     const actuator = content.images.find(item => item.src.includes('figure-botq-actuator-'));
-    assert.ok(actuator?.caption.includes('Ramping Figure 03 Production'), 'The production still credits Figure');
     await page.$eval('img[src*="figure-botq-actuator-"]', img => img.closest('button').click());
     assert.equal(await page.$eval('.figure-viewer[open] img', img => img.src), actuator.src);
     await page.keyboard.press('Escape');
@@ -558,7 +566,7 @@ try {
   await page.screenshot({ path: resolve(outputDirectory, 'editorial-research-mobile.png') });
   await page.$('.essay-body figure').then(element => element.screenshot({ path: resolve(outputDirectory, 'editorial-research-figure-mobile.png') }));
   report.checks.push('Desktop/mobile header, sourced epigraph and research byline, Sources with contributors and retained provenance, runtime model available');
-  report.checks.push(`Research desktop/mobile: ${desktopResearch.figures}/${mobileResearch.figures} loaded figures; ${desktopResearch.quotations}/${mobileResearch.quotations} italic quotations; captions, originals, section links and column bounds verified`);
+  report.checks.push(`Research desktop/mobile: ${desktopResearch.figures}/${mobileResearch.figures} loaded figures; ${desktopResearch.quotations}/${mobileResearch.quotations} italic quotations; caption removal, originals, section links and column bounds verified`);
   assert.deepEqual(errors, []);
   const expectedSketches = [['humanoid', 2035], ['deployment', 2030], ['deployment', 2040], ['hardware', 2030], ['data', 2030]];
   assert.deepEqual(new Set(futureArtworkRequests.map(url => new URL(url).pathname)),
