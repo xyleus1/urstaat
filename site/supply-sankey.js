@@ -65,7 +65,7 @@ export function createSupplySankey(container, data, options = {}) {
   const root = select(container).classed('supply-sankey', true);
   root.attr('data-sankey-ready', 'false');
   const instructions = root.append('p').attr('id', `${uid}-help`).attr('class', 'sankey-sr-only')
-    .text('Explore the production chain. Scroll horizontally and vertically, or drag empty space. Use arrow keys between nodes, Enter to inspect, L for a connecting relationship, and Escape to clear. Ribbon widths count relationships, not production or spending.');
+    .text('Explore the production chain. Scroll horizontally and vertically, or drag the diagram. Use arrow keys between nodes, Enter to inspect, L for a connecting relationship, and Escape to clear. Ribbon widths count relationships, not production or spending.');
   const scroll = root.append('div').attr('class', 'sankey-scroll').attr('tabindex', '0')
     .attr('role', 'region').attr('aria-label', 'Production supply chain diagram')
     .attr('aria-describedby', `${uid}-help`);
@@ -75,7 +75,6 @@ export function createSupplySankey(container, data, options = {}) {
   const headers = heading.selectAll('span').data(stages).join('span').attr('class', 'sankey-stage').text(stage => stage.label);
   const svg = board.append('svg').attr('class', 'sankey-svg').attr('role', 'group')
     .attr('aria-label', 'Material producers and industrial dependencies');
-  svg.append('title').text('Production supply chain');
   svg.append('desc').text('Company records lead through materials, processing, intermediate products, components and assemblies. Each ribbon represents one recorded relationship.');
   const linksGroup = svg.append('g').attr('class', 'sankey-links');
   const nodesGroup = svg.append('g').attr('class', 'sankey-nodes');
@@ -108,7 +107,14 @@ export function createSupplySankey(container, data, options = {}) {
     announceTimer = setTimeout(() => { if (!destroyed) live.text(text); }, 120);
   }
 
+  function clearHover() {
+    if (!state.hoveredId) return;
+    state.hoveredId = null;
+    options.onHover?.(null);
+  }
+
   function notifyCamera() {
+    clearHover();
     if (raf || destroyed) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
@@ -149,7 +155,7 @@ export function createSupplySankey(container, data, options = {}) {
   function updateHighlights() {
     const query = normalized(state.query.trim());
     searchMatches = new Set(graph.nodes.filter(node => !query || node._search.includes(query)).map(node => node.id));
-    const activeId = state.selectedId || state.hoveredId;
+    const activeId = state.selectedId;
     const selectedEdge = state.selectedLinkId && graph.links.find(edge => edge.id === state.selectedLinkId);
     if (selectedEdge) {
       const before = trace(selectedEdge.source.id);
@@ -324,10 +330,9 @@ export function createSupplySankey(container, data, options = {}) {
     }
     if (!nodesById.has(focusId)) focusId = graph.nodes[0]?.id || null;
     const linkPath = sankeyLinkHorizontal();
-    const linkElements = linksGroup.selectAll('.sankey-link').data(graph.links, edge => edge.id).join(
+    linksGroup.selectAll('.sankey-link').data(graph.links, edge => edge.id).join(
       enter => {
         const path = enter.append('path').attr('class', 'sankey-link').attr('role', 'button').attr('tabindex', '-1');
-        path.append('title');
         return path;
       },
       update => update,
@@ -342,7 +347,6 @@ export function createSupplySankey(container, data, options = {}) {
         if (event.key === 'ArrowLeft') { event.preventDefault(); focusNode(edge.source.id); }
         if (event.key === 'ArrowRight') { event.preventDefault(); focusNode(edge.target.id); }
       });
-    linkElements.select('title').text(edge => `${label(edge.source)} → ${label(edge.target)}\n${edge.description || edge.type || 'Production dependency'}`);
 
     const nodeElements = nodesGroup.selectAll('.sankey-node').data(graph.nodes, node => node.id).join(
       enter => {
@@ -350,7 +354,6 @@ export function createSupplySankey(container, data, options = {}) {
         node.append('rect').attr('class', 'sankey-node-hit');
         node.append('rect').attr('class', 'sankey-node-mark');
         node.append('text').attr('class', 'sankey-node-label');
-        node.append('title');
         return node;
       },
       update => update,
@@ -363,11 +366,10 @@ export function createSupplySankey(container, data, options = {}) {
       .on('focus', (_event, node) => { focusId = node.id; })
       .on('pointerenter', (event, node) => {
         if (state.dragging || event.pointerType === 'touch') return;
-        state.hoveredId = node.id; updateHighlights(); options.onHover?.({ id: node.id, event });
+        state.hoveredId = node.id;
+        options.onHover?.({ id: node.id, anchor: event.currentTarget });
       })
-      .on('pointerleave', event => {
-        state.hoveredId = null; updateHighlights(); options.onHover?.({ id: null, event });
-      });
+      .on('pointerleave', clearHover);
     nodeElements.select('.sankey-node-hit')
       .attr('x', node => node.x0 - 5).attr('y', node => (node.y0 + node.y1) / 2 - (node._lines.length * LINE_HEIGHT + 8) / 2)
       .attr('width', LABEL_WIDTH + NODE_WIDTH + 20).attr('height', node => node._lines.length * LINE_HEIGHT + 8);
@@ -380,7 +382,6 @@ export function createSupplySankey(container, data, options = {}) {
         .attr('y', (_line, index) => (node.y0 + node.y1) / 2 + (index - (node._lines.length - 1) / 2) * LINE_HEIGHT + 4)
         .text(line => line);
     });
-    nodeElements.select('title').text(node => `${label(node)}${node.description ? `\n${node.description}` : ''}`);
     updateDimensions();
     updateHighlights();
     state.ready = true;
@@ -390,28 +391,30 @@ export function createSupplySankey(container, data, options = {}) {
     options.onChange?.(getState());
   }
 
-  function zoomTo(nextZoom) {
+  function zoomTo(nextZoom, x = scroller.clientWidth / 2, y = scroller.clientHeight / 2) {
     const previous = state.zoom;
     const next = Math.max(.5, Math.min(1.75, nextZoom));
     if (next === previous) return;
-    const centerX = (scroller.scrollLeft + scroller.clientWidth / 2) / previous;
-    const centerY = (scroller.scrollTop + scroller.clientHeight / 2 - HEADER_HEIGHT) / previous;
+    const centerX = (scroller.scrollLeft + x) / previous;
+    const centerY = (scroller.scrollTop + y - HEADER_HEIGHT) / previous;
     state.zoom = next;
     updateDimensions();
-    scroller.scrollLeft = centerX * next - scroller.clientWidth / 2;
-    scroller.scrollTop = centerY * next - scroller.clientHeight / 2 + HEADER_HEIGHT;
+    scroller.scrollLeft = centerX * next - x;
+    scroller.scrollTop = centerY * next - y + HEADER_HEIGHT;
     notifyCamera();
   }
 
   function pointerDown(event) {
-    if (event.button !== 0 || event.pointerType === 'touch' || event.target.closest('.sankey-node, .sankey-link')) return;
+    if (event.button !== 0 || event.pointerType === 'touch' || event.target === scroller) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: scroller.scrollLeft, top: scroller.scrollTop };
   }
   function pointerMove(event) {
     if (!drag || drag.id !== event.pointerId) return;
+    if (!event.buttons) return pointerUp(event);
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (!state.dragging && Math.hypot(dx, dy) < 5) return;
+    clearHover();
     state.dragging = true;
     scroller.setPointerCapture(event.pointerId);
     root.classed('is-sankey-dragging', true);
@@ -430,6 +433,14 @@ export function createSupplySankey(container, data, options = {}) {
     else state.dragging = false;
   }
   scroll.on('scroll.sankey', notifyCamera, { passive: true })
+    .on('wheel.sankey', event => {
+      // Leave ordinary scrolling and trackpad inertia to the browser.
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const rect = scroller.getBoundingClientRect();
+      const step = Math.max(-.24, Math.min(.24, -event.deltaY * .009));
+      zoomTo(state.zoom * Math.exp(step), event.clientX - rect.left, event.clientY - rect.top);
+    }, { passive: false })
     .on('pointerdown.sankey', pointerDown).on('pointermove.sankey', pointerMove)
     .on('pointerup.sankey pointercancel.sankey lostpointercapture.sankey', pointerUp)
     .on('keydown.sankey', event => {

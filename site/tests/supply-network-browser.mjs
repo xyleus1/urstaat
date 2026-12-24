@@ -54,8 +54,25 @@ try {
     assert.deepEqual(world.assetErrors,[]);assert.ok(world.drawCalls<35,'Specimens and paths use batched GPU draws');
   };
   const selected = id => page.waitForFunction(id => window.__supplyAtlas.state.selected === id, { timeout: 10000 }, id);
+  const camera = () => page.evaluate(() => window.__supplyAtlas.state.view.camera);
+  const settled = () => page.waitForFunction(() => !window.__supplyAtlas.state.view.rendering, { timeout: 10000 });
+  const point = id => page.evaluate(id => {
+    const p = window.__supplyAtlas.point(id);
+    const rect = document.querySelector('#network-canvas').getBoundingClientRect();
+    return { x: rect.x + p.x, y: rect.y + p.y };
+  }, id);
+  const checkPreview = async title => {
+    const panel = await page.waitForSelector('#entity-panel:not(.is-pinned)[role="tooltip"]', { visible: true });
+    assert.equal(await panel.$eval('h2#entity-title', el => el.textContent.trim()), title);
+    assert.ok(await panel.$eval('p', el => el.innerText.trim()));
+    assert.equal(await panel.$$eval('img', images => images.length), 1);
+    await panel.$eval('img', img => img.decode());
+    assert.equal(await panel.$('a, button, .entity-measurement, .entity-relations, .entity-detail'), null);
+    assert.equal(await panel.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+    assert.equal(await page.evaluate(() => window.__supplyAtlas.state.selected), null);
+  };
   const checkTools = async () => {
-    for (const name of ['Separate layers', 'Sankey view', 'Zoom out', 'Zoom in', 'Reset material world']) {
+    for (const name of ['Split layers', 'Sankey view', 'Zoom out', 'Zoom in', 'Reset material world']) {
       assert.ok(await page.$(`::-p-aria(${name}[role="button"])`), 'Missing accessible button: ' + name);
     }
   };
@@ -132,35 +149,37 @@ try {
 
   await go('/supply-chain/');
   const originalPositions = await page.evaluate(() => window.__supplyAtlas.state.view.positions);
-  await page.waitForFunction(()=>!window.__supplyAtlas.state.view.rendering);
+  await settled();
   const idleFrames=await page.evaluate(()=>window.__supplyAtlas.state.view.frameCount);
   await new Promise(resolve=>setTimeout(resolve,400));
   assert.equal(await page.evaluate(()=>window.__supplyAtlas.state.view.frameCount),idleFrames,'Idle world does not spend animation frames');
   await page.screenshot({captureBeyondViewport:false, path: screenshots + '/overview-1440.png' });
 
-  // Exercise the specimen world's actual alpha-aware picking and hover bridge, not a
-  // programmatic selection standing in for the interaction.
-  const target = await page.evaluate(id => {
-    const point = window.__supplyAtlas.point(id);
-    const bounds = document.querySelector('#network-canvas').getBoundingClientRect();
-    return { x: bounds.x + point.x, y: bounds.y + point.y };
-  }, 'copper');
+  // Hover and click the same specimen through the actual alpha-aware picking surface.
+  const target = await point('copper');
   await page.mouse.move(target.x, target.y);
   await page.waitForFunction(id => window.__supplyAtlas.state.hover === id && document.querySelector('#entity-popup').active, { timeout: 10000 }, 'copper');
-  await page.waitForSelector('#entity-panel .entity-open', { visible: true });
-  const openRecord = await page.$('#entity-panel .entity-open');
-  await openRecord.hover();
-  await new Promise(resolve => setTimeout(resolve, 320));
-  assert.equal(await page.evaluate(() => window.__supplyAtlas.state.hover), 'copper', 'Hover preview survives crossing into its controls');
-  await openRecord.click();
+  await checkPreview('Copper');
+  await page.mouse.click(target.x, target.y);
   await selected('copper');
+  await page.waitForSelector('#entity-panel.is-pinned[role="dialog"]', { visible: true });
   await production('#entity-panel', 'copper');
   await checkTools();
   assert.ok(await page.$('::-p-aria(Close details[role="button"])'));
   await page.screenshot({captureBeyondViewport:false, path: screenshots + '/production-copper-1440.png' });
+  await settled();
+  const pinned = await camera();
+  await page.hover('#entity-panel');
+  await page.mouse.wheel({ deltaY: 160 });
+  await page.waitForFunction(() => document.querySelector('#entity-panel').scrollTop > 0);
+  await settled();
+  assert.deepEqual(await camera(), pinned, 'Scrolling production details leaves the camera still');
   await page.click('#world-layers');
   await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===1);
-  assert.deepEqual(await page.evaluate(()=>window.__supplyAtlas.state.view.positions),originalPositions,'Depth separation preserves canonical layout');
+  await settled();
+  const [material, company, mine] = await Promise.all(['copper', 'co-68250e371b5901db', 'morenci'].map(point));
+  assert.ok(material.y < company.y && company.y < mine.y, 'The split orders materials above companies above locations');
+  assert.deepEqual(await page.evaluate(()=>window.__supplyAtlas.state.view.positions),originalPositions,'Separation preserves canonical layout');
   assert.equal(await page.$('#layer-separation, #layers-popup, wa-slider'),null,'Layer separation uses one toggle without a slider');
   assert.equal(await page.$eval('#world-layers',el=>el.getAttribute('aria-pressed')),'true');
   await page.click('#world-layers');
@@ -177,6 +196,10 @@ try {
   assert.ok(await page.$eval('#supply-sankey svg', svg => svg.querySelectorAll('[data-sankey-node]').length>100));
   await page.screenshot({captureBeyondViewport:false,path:screenshots+'/sankey-1440.png'});
   assert.match(await page.$eval('#network-search', el => el.labels[0].textContent), /process/);
+  await page.hover('[data-sankey-node="producer:co-68250e371b5901db"] .sankey-node-hit');
+  await checkPreview('Freeport-McMoRan');
+  await page.mouse.move(5, 5);
+  await closed();
   await page.click('#world-sankey');
   assert.match(await page.$eval('#network-search', el => el.labels[0].textContent), /location/);
   await search('MP Materials');await selected(MP);
@@ -266,6 +289,32 @@ try {
   assert.ok(await page.$('::-p-aria(Material family[role="combobox"])'));
   assert.ok(await page.$eval('#family-select', element => element.getBoundingClientRect().width > 0));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  // Use actual touchscreen events so a pinch or pan cannot silently turn into a tap.
+  const touch = await page.createCDPSession();
+  const dispatchTouch = (type, ...points) => touch.send('Input.dispatchTouchEvent', {
+    type, touchPoints: points.map(({ x, y }, id) => ({ x, y, id })),
+  });
+  const touchCenter = await point('copper');
+  const finger = dx => ({ x: touchCenter.x + dx, y: touchCenter.y });
+  const initialZoom = (await camera()).zoom;
+  await dispatchTouch('touchStart', finger(-50), finger(50));
+  await dispatchTouch('touchMove', finger(-75), finger(75));
+  await dispatchTouch('touchMove', finger(-100), finger(100));
+  await dispatchTouch('touchEnd');
+  await settled();
+  assert.ok(Math.abs((await camera()).zoom / initialZoom - 2) < .05);
+  const pinched = await point('copper');
+  assert.ok(Math.hypot(pinched.x - touchCenter.x, pinched.y - touchCenter.y) < 3, 'Pinch stays centered on the specimen');
+  await dispatchTouch('touchStart', touchCenter);
+  await dispatchTouch('touchMove', finger(-25));
+  await dispatchTouch('touchMove', finger(-50));
+  await dispatchTouch('touchEnd');
+  await settled();
+  assert.ok(Math.abs((await point('copper')).x - touchCenter.x + 50) < 3);
+  assert.equal(await page.evaluate(() => window.__supplyAtlas.state.selected), null);
+  await touch.detach();
+  await page.tap('#network-reset');
+  await settled();
   await search('Korea Zinc'); await selected(KOREA);
   await page.waitForFunction(() => document.querySelector('#entity-drawer').open);
   await page.waitForSelector('#drawer-content h2', { visible: true });
@@ -287,16 +336,55 @@ try {
   await page.waitForFunction(() => window.__supplyAtlas.state.family === 'electronics');
   assert.deepEqual(await page.evaluate(() => window.__supplyAtlas.state.view.positions), originalPositions);
 
-  // Motion uses the same scene and settles; the layer action is a transition,
-  // not an endless animation loop or an immediate switch in normal motion mode.
   await page.setViewport({width:1440,height:1000,deviceScaleFactor:1,isMobile:false,hasTouch:false});
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
   await go('/supply-chain/');
+  await settled();
+  const start = await camera();
+  const anchor = await point('copper');
+  await page.mouse.move(anchor.x, anchor.y);
+  const zooming = page.waitForFunction(ratio => {
+    const { camera, rendering } = window.__supplyAtlas.state.view;
+    return rendering && camera.ratio < ratio && camera.ratio;
+  }, { polling: 'raf', timeout: 10000 }, start.ratio);
+  await page.mouse.wheel({ deltaY: -180 });
+  const intermediate = await (await zooming).jsonValue();
+  await settled();
+  const zoomed = await camera();
+  assert.ok(zoomed.ratio < intermediate && zoomed.zoom > start.zoom, 'Wheel zoom advances over multiple frames');
+  const moved = await point('copper');
+  assert.ok(Math.hypot(moved.x - anchor.x, moved.y - anchor.y) < 8, 'The specimen stays under the cursor');
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  await page.mouse.click(moved.x, moved.y);
+  await selected('copper');
+  await page.keyboard.press('Escape'); await closed(); await settled();
+  assert.ok(Math.abs((await camera()).ratio - zoomed.ratio) < 0.001, 'Closing details restores the zoomed view');
+  await page.mouse.wheel({ deltaY: 90 });
+  await page.waitForFunction(ratio => window.__supplyAtlas.state.view.camera.ratio > ratio, {}, zoomed.ratio);
+  await settled();
+
+  // Reverse the transition in its first moving frame, even under software WebGL.
+  const reversed = await page.$eval('#world-layers', async button => {
+    button.click();
+    for (let frame = 0; frame < 10; frame++) {
+      await new Promise(requestAnimationFrame);
+      const progress = window.__supplyAtlas.state.view.layerSeparation;
+      if (progress > 0) {
+        button.click();
+        return progress;
+      }
+    }
+  });
+  assert.ok(reversed > 0 && reversed < 1, 'The second press occurred mid-transition');
+  await settled();
+  assert.equal(await page.evaluate(() => window.__supplyAtlas.state.view.layerSeparation), 0);
+  assert.equal(await page.$eval('#world-layers', el => el.getAttribute('aria-pressed')), 'false');
+
   const separating=page.waitForFunction(()=>{const x=window.__supplyAtlas.state.view.layerSeparation;return x>0&&x<1;},{polling:'raf',timeout:10000});
   await page.click('#world-layers');
   await separating;
   await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===1,{timeout:5000});
-  await page.waitForFunction(()=>!window.__supplyAtlas.state.view.rendering,{timeout:10000});
+  await settled();
   await page.screenshot({captureBeyondViewport:false,path:screenshots+'/world-layers-animated.png'});
   await page.click('#world-layers');
   await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===0,{timeout:5000});
@@ -305,12 +393,12 @@ try {
   await separatingBeforeRecord;
   await page.evaluate(()=>window.__supplyAtlas.selectEntity('copper'));
   await selected('copper');
-  await page.keyboard.press('Escape');await closed();
+  await page.keyboard.press('Escape');await closed();await settled();
   assert.equal(await page.evaluate(()=>window.__supplyAtlas.state.view.layerSeparation),1,'Closing a record opened during separation restores the requested endpoint');
-  await page.click('#world-layers');
-  await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===0,{timeout:5000});
   await page.evaluate(()=>window.__supplyAtlas.selectEntity('gallium'));
   await selected('gallium');
+  await page.click('#world-layers');
+  await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===0,{timeout:5000});
   assert.match(await page.$eval('#entity-panel .entity-measurement',el=>el.textContent), /99%[\s\S]*2025/);
   const galliumURL=page.url();
   await page.evaluate(()=>window.__supplyAtlas.selectEntity('magnesium-metal'));
@@ -318,13 +406,15 @@ try {
   assert.match(await page.$eval('#entity-panel .entity-measurement',el=>el.textContent), /86%[\s\S]*2025/);
   await page.goBack();await selected('gallium');assert.equal(page.url(),galliumURL);
   await page.keyboard.press('Escape');await closed();
-  await page.waitForFunction(()=>!window.__supplyAtlas.state.view.rendering,{timeout:10000});
+  await settled();
+  assert.equal(await page.evaluate(() => window.__supplyAtlas.state.view.layerSeparation), 0,
+    'The layer choice made with details open survives closing the record');
 
   assert.ok(requests.some(url => url.includes('/data/sankey.json')), 'Production Sankey loads its committed data');
   assert.equal(new Set(foreign).size, 0, `Foreign assets: ${[...new Set(foreign)].join('\n')}`);
   assert.equal(new Set(missing).size, 0, `Missing assets: ${[...new Set(missing)].join('\n')}`);
   assert.equal(new Set(errors).size, 0, `Browser errors: ${[...new Set(errors)].join('\n')}`);
-  console.log('Supply network browser checks passed: white global-production percentage bars, descending clickable companies, unavailable shares, pointer preview, production Sankey, alias/historical search, stable filters, deep links, rapid selection, mobile drawer, reduced motion, and local assets.');
+  console.log('Supply network browser checks passed: white global-production percentage bars, descending clickable companies, unavailable shares, compact previews, wheel and touch gestures, layer transitions, production Sankey, alias/historical search, stable filters, deep links, rapid selection, mobile drawer, reduced motion, and local assets.');
 } catch (error) {
   console.error(error.stack);
   console.error(JSON.stringify({ browserErrors: [...new Set(errors)], missing: [...new Set(missing)], foreign: [...new Set(foreign)] }, null, 2));

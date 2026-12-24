@@ -1,19 +1,10 @@
 import * as THREE from 'three';
-import CameraControls from 'camera-controls';
+import { createAtlasCamera, ease, projectedY } from './supply-camera.js';
+import { buildSeparatedLayout } from './supply-separated-layout.mjs';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { buildMaterialWorldLayout, hash } from './supply-world-layout.mjs';
-
-// Three.js, its stock addons and camera-controls are MIT licensed. The scene
-// contains no custom shaders. All photographic content comes from the supplied
-// licensed specimen manifest; those attribution records remain with the assets.
-CameraControls.install({ THREE: {
-  Box3: THREE.Box3, MathUtils: THREE.MathUtils, Matrix4: THREE.Matrix4,
-  OrthographicCamera: THREE.OrthographicCamera, PerspectiveCamera: THREE.PerspectiveCamera,
-  Quaternion: THREE.Quaternion, Raycaster: THREE.Raycaster, Sphere: THREE.Sphere,
-  Spherical: THREE.Spherical, Vector2: THREE.Vector2, Vector3: THREE.Vector3, Vector4: THREE.Vector4,
-} });
 
 const PAPER = '#080A0B';
 const STEEL = '#C7CDD0';
@@ -30,7 +21,7 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
  * the drawing inexpensive without reducing the quality of source photographs.
  */
 export async function createMaterialWorld(container, network, {
-  onHover = () => {}, onSelect = () => {}, onCamera = () => {},
+  onHover = () => {}, onSelect = () => {}, onBlank = () => {}, onCamera = () => {},
   reducedMotion = false, materials = { materials: [] }, atlas = null,
 } = {}) {
   if (!container || !network?.nodes?.length) throw new Error('Material world requires a container and a network.');
@@ -38,6 +29,7 @@ export async function createMaterialWorld(container, network, {
   const families = new Map(network.groups.map(group => [group.id, group]));
   const assetRecords = new Map((Array.isArray(materials) ? materials : materials?.materials || []).map(material => [material.id, material]));
   const layout = network.worldLayout?.positions ? network.worldLayout : buildMaterialWorldLayout(network);
+  const separated = buildSeparatedLayout(network, layout);
   const adjacency = new Map(network.nodes.map(node => [node.id, new Set()]));
   for (const edge of network.edges) {
     if (!records.has(edge.source) || !records.has(edge.target)) throw new Error(`Unknown material-world edge endpoint: ${edge.id}`);
@@ -56,17 +48,15 @@ export async function createMaterialWorld(container, network, {
   let targetSeparation = 0;
   let layerAnimation = null;
   let frameId = 0;
-  let lastFrame = 0;
   let needsRender = true;
   let dragging = false;
-  let pointerDown = null;
+  let hoverPausedUntil = 0;
   let lastPointer = null;
-  let hoverTimer = 0;
   let pointerFrame = 0;
   let userNavigated = false;
   let width = Math.max(1, container.clientWidth);
   let height = Math.max(1, container.clientHeight);
-  let overviewDistance = 1800;
+  let overviewZoom = 1;
   let frameCount = 0;
   let traceStart = 0;
   let tracedEdges = [];
@@ -114,26 +104,26 @@ export async function createMaterialWorld(container, network, {
   if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, width / height, 0.5, 14000);
-  const controls = new CameraControls(camera, canvas);
-  controls.smoothTime = reducedMotion ? 0 : 0.25;
-  controls.draggingSmoothTime = reducedMotion ? 0 : 0.085;
-  controls.restThreshold = 0.015;
-  controls.minDistance = 230;
-  controls.maxDistance = 5600;
-  controls.dollyToCursor = true;
-  controls.dollySpeed = 0.8;
-  controls.truckSpeed = 1.1;
-  controls.minPolarAngle = Math.PI / 2 - 0.2;
-  controls.maxPolarAngle = Math.PI / 2 + 0.38;
-  controls.minAzimuthAngle = -0.22;
-  controls.maxAzimuthAngle = 0.22;
-  controls.mouseButtons.left = CameraControls.ACTION.TRUCK;
-  controls.mouseButtons.middle = CameraControls.ACTION.DOLLY;
-  controls.mouseButtons.right = CameraControls.ACTION.ROTATE;
-  controls.touches.one = CameraControls.ACTION.TOUCH_TRUCK;
-  controls.touches.two = CameraControls.ACTION.TOUCH_DOLLY_TRUCK;
-  controls.touches.three = CameraControls.ACTION.TOUCH_ROTATE;
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .5, 7000);
+  const navigation = createAtlasCamera(container, camera, {
+    invalidate, reducedMotion, bounds: {
+      ...layout.bounds,
+      minX: Math.min(...Object.values(separated).map(p => p.x)) - 75,
+      maxX: Math.max(...Object.values(separated).map(p => p.x)) + 75,
+    },
+    onNavigate() {
+      userNavigated = true;
+      pauseHover();
+    },
+  });
+  const tiers = [['Materials', 330], ['Producers', 0], ['Sites', -330]].map(([name, y]) => {
+    const el = document.createElement('span');
+    el.className = 'world-tier';
+    el.textContent = name;
+    el.hidden = true;
+    labelLayer.append(el);
+    return { el, y };
+  });
 
   const colorFor = node => node.familyIds?.length === 1 ? (families.get(node.familyIds[0])?.color || NEUTRAL) : NEUTRAL;
   const materialIds = network.nodes.filter(node => node.type === 'material').map(node => node.id);
@@ -155,7 +145,13 @@ export async function createMaterialWorld(container, network, {
   scene.add(selectedOutline);
   disposables.add(selectedGeometry); disposables.add(selectedMaterial);
 
-  const edgePoints = new Map();
+  // Compute both sets of curves once. Only the endpoints of the drawn
+  // segments need updating while layers move.
+  const edgePoints = new Map(network.edges.map(edge => [edge.id, {
+    folded: curveFor(edge, layout.positions, 1),
+    split: curveFor(edge, separated, .49),
+    color: new THREE.Color(colorFor(edge)),
+  }]));
   function lineBatch(opacity, lineWidth) {
     const geometry = new LineSegmentsGeometry();
     // Stock line material provides screen-space width and antialiasing.
@@ -167,7 +163,11 @@ export async function createMaterialWorld(container, network, {
     mesh.visible = false;
     scene.add(mesh);
     disposables.add(geometry); disposables.add(material);
-    return { geometry, material, mesh };
+    const positions = new Float32Array(network.edges.length * PLANE_SEGMENTS * 6);
+    const colors = new Float32Array(positions.length);
+    geometry.setPositions(positions);
+    geometry.setColors(colors);
+    return { geometry, material, mesh, positions, colors };
   }
   const baseLines = lineBatch(0.45, 0.85);
   const activeLines = lineBatch(0.95, 1.45);
@@ -187,25 +187,23 @@ export async function createMaterialWorld(container, network, {
     needsRender = true;
     scheduleFrame();
   }
-  function zFor(node) {
-    if (node.type === 'material') return 80 + layerSeparation * 230;
-    if (node.type === 'family') return 80 + layerSeparation * 230;
-    if (node.type === 'location') return -98 - layerSeparation * 180;
-    return -12;
-  }
   function updatePositions() {
     for (const node of network.nodes) {
-      const p = layout.positions[node.id];
+      const folded = layout.positions[node.id];
       const v = currentPositions.get(node.id) || new THREE.Vector3();
-      v.set(p.x, p.y, zFor(node));
+      v.copy(folded).lerp(separated[node.id], layerSeparation);
       currentPositions.set(node.id, v);
       const specimen = specimens.get(node.id);
-      if (specimen) specimen.group.position.copy(v);
+      if (specimen) {
+        specimen.group.position.copy(v);
+        specimen.group.scale.setScalar(1 - .51 * layerSeparation);
+      }
     }
     markerNodes.forEach((node, index) => {
       const pos = currentPositions.get(node.id);
       quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), node.type === 'location' ? Math.PI / 4 : 0);
-      const size = node.id === focusId || node.id === hoverId ? 8 : node.type === 'location' ? 4.4 : 5.8;
+      const nominal = node.type === 'location' ? 4.4 : 5.8;
+      const size = nominal + layerSeparation * 5;
       markerScale.set(size, size, node.type === 'location' ? 1.4 : 3);
       matrix.compose(pos, quaternion, markerScale);
       markers.setMatrixAt(index, matrix);
@@ -232,10 +230,10 @@ export async function createMaterialWorld(container, network, {
       maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', outlineOffset: '1px',
     });
     listen(el, 'click', event => { event.stopPropagation(); onSelect(node.id); });
-    listen(el, 'pointerenter', () => { if (!focusId && !dragging) emitHover(node.id); });
-    listen(el, 'pointerleave', () => { if (!focusId && !dragging) queueHover(null); });
-    listen(el, 'focus', () => { if (!focusId) emitHover(node.id); });
-    listen(el, 'blur', () => { if (!focusId) queueHover(null); });
+    listen(el, 'pointerenter', event => { if (event.pointerType !== 'touch' && !event.buttons) emitHover(node.id); });
+    listen(el, 'pointerleave', () => { if (!focusId && !dragging) emitHover(null); });
+    listen(el, 'focus', () => { if (el.matches(':focus-visible')) emitHover(node.id); });
+    listen(el, 'blur', () => { if (!focusId) emitHover(null); });
     labelLayer.append(el);
     labels.set(node.id, { el, node, width: Math.min(240, Math.max(45, node.label.length * (node.type === 'material' ? 8 : 6.7) + 14)), height: 26 });
   }
@@ -337,9 +335,9 @@ export async function createMaterialWorld(container, network, {
     });
   }
 
-  function curveFor(edge) {
-    const from = currentPositions.get(edge.source).clone();
-    const to = currentPositions.get(edge.target).clone();
+  function curveFor(edge, points, scale) {
+    const from = new THREE.Vector3().copy(points[edge.source]);
+    const to = new THREE.Vector3().copy(points[edge.target]);
     const fromNode = records.get(edge.source);
     const toNode = records.get(edge.target);
     const direction = to.clone().sub(from);
@@ -347,8 +345,8 @@ export async function createMaterialWorld(container, network, {
     const ux = direction.x / flatDistance;
     const uy = direction.y / flatDistance;
     // Connections reach the real image's shoulder, without crossing its face.
-    if (fromNode.type === 'material') { from.x += ux * 52; from.y += uy * 52; }
-    if (toNode.type === 'material') { to.x -= ux * 54; to.y -= uy * 54; }
+    if (fromNode.type === 'material') { from.x += ux * 52 * scale; from.y += uy * 52 * scale; }
+    if (toNode.type === 'material') { to.x -= ux * 54 * scale; to.y -= uy * 54 * scale; }
     const bend = ((hash(edge.id || `${edge.source}:${edge.target}`) % 9) - 4) * 4.2;
     const d = to.clone().sub(from);
     const c1 = from.clone().addScaledVector(d, 0.34);
@@ -359,24 +357,29 @@ export async function createMaterialWorld(container, network, {
     return new THREE.CubicBezierCurve3(from, c1, c2, to).getPoints(PLANE_SEGMENTS);
   }
   function fillLines(batch, edges, trace = null) {
-    const positions = [], colors = [];
+    const { positions, colors, geometry } = batch;
+    let offset = 0;
+    const point = new THREE.Vector3();
     for (const edge of edges) {
-      const points = edgePoints.get(edge.id);
-      if (!points) continue;
-      const color = new THREE.Color(edge.familyIds?.length === 1 ? families.get(edge.familyIds[0])?.color || NEUTRAL : NEUTRAL);
-      if (trace !== null) color.lerp(new THREE.Color(WHITE), 0.68);
-      for (let i = 0; i < points.length - 1; i++) {
-        if (trace !== null && Math.abs(i / (points.length - 1) - trace) > 0.07) continue;
-        const a = points[i], b = points[i + 1];
-        positions.push(a.x, a.y, a.z, b.x, b.y, b.z);
-        colors.push(color.r, color.g, color.b, color.r, color.g, color.b);
+      const { folded, split, color } = edgePoints.get(edge.id);
+      const tint = trace === null ? color : color.clone().lerp(new THREE.Color(WHITE), .68);
+      for (let i = 0; i < PLANE_SEGMENTS; i++) {
+        if (trace !== null && Math.abs(i / PLANE_SEGMENTS - trace) > .07) continue;
+        point.lerpVectors(folded[i], split[i], layerSeparation).toArray(positions, offset);
+        point.lerpVectors(folded[i+1], split[i+1], layerSeparation).toArray(positions, offset + 3);
+        tint.toArray(colors, offset);
+        tint.toArray(colors, offset + 3);
+        offset += 6;
       }
     }
-    batch.mesh.visible = positions.length > 0;
-    if (positions.length) { batch.geometry.setPositions(positions); batch.geometry.setColors(colors); }
+    batch.mesh.visible = offset > 0;
+    geometry.instanceCount = offset / 6;
+    if (offset) {
+      geometry.attributes.instanceStart.needsUpdate = true;
+      geometry.attributes.instanceColorStart.needsUpdate = true;
+    }
   }
   function rebuildPaths() {
-    network.edges.forEach(edge => edgePoints.set(edge.id, curveFor(edge)));
     fillLines(baseLines, network.edges);
     fillLines(activeLines, activeEdges());
   }
@@ -414,7 +417,7 @@ export async function createMaterialWorld(container, network, {
   }
   function applyEmphasis() {
     if (destroyed) return;
-    activeIds = focusId ? neighborhood(focusId, true) : hoverId ? neighborhood(hoverId) : familyId ?
+    activeIds = focusId ? neighborhood(focusId, true) : familyId ?
       new Set(network.nodes.filter(node => node.familyIds?.includes(familyId)).map(node => node.id)) : new Set();
     for (const [id, specimen] of specimens) {
       const opacity = activeIds.size && !activeIds.has(id) ? 0.3 : 1;
@@ -436,7 +439,12 @@ export async function createMaterialWorld(container, network, {
     return { x: p.x, y: p.y };
   }
   function updateLabels() {
-    const ratio = controls.distance / overviewDistance;
+    const ratio = overviewZoom / camera.zoom;
+    for (const { el, y } of tiers) {
+      const top = project({ x: 0, y, z: 0 }, clockVector).y;
+      el.hidden = layerSeparation < .95 || top < 64 || top > height - (width <= 900 ? 132 : 88);
+      if (!el.hidden) el.style.transform = `translateY(${Math.round(top - 12)}px)`;
+    }
     screenPoints.clear();
     const candidates = [];
     const photoBounds = [];
@@ -453,17 +461,18 @@ export async function createMaterialWorld(container, network, {
       const { node, el } = label;
       const point = project(currentPositions.get(id), clockVector);
       screenPoints.set(id, point);
-      const focused = id === focusId || id === hoverId;
+      const focused = id === focusId;
       const active = activeIds.has(id);
       const hiddenByFilter = activeIds.size && !active && node.type !== 'family';
       let visible = point.visible && !hiddenByFilter;
       if (node.type === 'material') visible &&= focused || ratio < 0.8 || Boolean(familyId && active) || Boolean(focusId && active);
       if (node.type === 'company' || node.type === 'location') visible &&= focused || Boolean(focusId && active) || ratio < 0.43;
       if (node.type === 'family' && activeIds.size) visible &&= node.id === familyId || [...activeIds].some(key => records.get(key)?.familyIds?.includes(node.id));
+      if (layerSeparation > 0 && layerSeparation < 1 && !focused) visible = false;
       if (!visible || point.x < -90 || point.x > width + 90 || point.y < -30 || point.y > height + 30) { el.style.display = 'none'; continue; }
       let x = point.x, y = point.y;
       if (node.type === 'material') {
-        const offset = currentPositions.get(id).clone().add(new THREE.Vector3(0, -(layout.positions[id].height || 176) / 2 - 7, 0));
+        const offset = currentPositions.get(id).clone().add(new THREE.Vector3(0, -(layout.positions[id].height || 176) * specimens.get(id).group.scale.y / 2 - 7, 0));
         y = project(offset).y;
       } else if (node.type !== 'family') { x += 10; y -= 11; }
       const centered = node.type === 'material' || node.type === 'family';
@@ -495,69 +504,97 @@ export async function createMaterialWorld(container, network, {
     }
   }
 
-  function frameNodes(ids, animate = true, isOverview = false) {
-    const box = new THREE.Box3();
-    for (const id of ids) {
-      if (!records.has(id)) continue;
-      const p = currentPositions.get(id);
-      const source = layout.positions[id];
-      const radius = records.get(id).type === 'material' ? (source.width || 176) / 2 : 18;
-      box.expandByPoint(new THREE.Vector3(p.x - radius, p.y - radius, p.z));
-      box.expandByPoint(new THREE.Vector3(p.x + radius, p.y + radius, p.z));
+  function overview() {
+    const mobile = width < 680;
+    const gutter = width <= 900 ? 126 : 82;
+    const available = Math.max(180, height - gutter - 58);
+    const zoom = mobile ? Math.min(width / 430, available / 885) :
+      Math.min((width - 120) / 2180, available / 1270);
+    const x = mobile ? (targetSeparation ? separated : layout.positions).copper.x :
+      (layout.bounds.minX + layout.bounds.maxX) / 2;
+    const y = targetSeparation ? 68 : mobile ? projectedY(layout.positions.copper) : 0;
+    return { x, y: y - (gutter - 58) / (2 * zoom), zoom };
+  }
+  function framedView(id) {
+    const base = overview();
+    if (!id) return base;
+    const positions = targetSeparation ? separated : layout.positions;
+    if (families.has(id)) {
+      const members = families.get(id).materialIds.map(key => positions[key]);
+      const box = new THREE.Box2();
+      for (const p of members) box.expandByPoint(new THREE.Vector2(p.x, projectedY(p)));
+      const size = box.getSize(new THREE.Vector2());
+      const center = box.getCenter(new THREE.Vector2());
+      const zoom = Math.max(base.zoom, Math.min((width - 64) / (size.x + 285),
+        (height - 155) / (targetSeparation ? 1080 : size.y + 470)));
+      return { x: center.x, y: targetSeparation ? base.y : center.y + 30, zoom };
     }
-    if (box.isEmpty()) return;
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    const padding = isOverview ? 115 : 115;
-    const distance = clamp(controls.getDistanceToFitBox(Math.max(size.x, 340) + padding,
-      Math.max(size.y, 260) + padding, size.z + 45), 420, 5400);
-    const tilt = 0.17 + layerSeparation * 0.17;
-    controls.setLookAt(center.x, center.y - distance * tilt, center.z + distance * Math.sqrt(1 - tilt * tilt),
-      center.x, center.y, center.z, Boolean(animate && !reducedMotion));
-    if (isOverview) overviewDistance = distance;
+    // Leave room for the pinned record on desktop, without letting a remote
+    // shared producer pull the clicked specimen away from the reader.
+    const at = positions[id];
+    const mobile = width <= 768;
+    const zoom = Math.max(base.zoom, Math.min((mobile ? width : width - 475) / 360,
+      (height - 152) / (targetSeparation ? 830 : 440), 2.4));
+    const x = at.x + (mobile ? 0 : 230) / zoom;
+    const y = targetSeparation ? -8 : projectedY(at);
+    return { x, y, zoom };
+  }
+  function frameCurrent(animate) {
+    userNavigated = false;
+    overviewZoom = overview().zoom;
+    navigation.moveTo(framedView(focusId || familyId), animate ? 340 : 0);
+  }
+  function changeLayers(value, animate) {
+    const next = clamp(value, 0, 1);
+    if (targetSeparation === next) return;
+    pauseHover();
+    targetSeparation = next;
+    const duration = animate && !reducedMotion ? 430 : 0;
+    // Apply a single camera destination. Pan or zoom can interrupt it at
+    // any time, without the layout animation taking over again.
+    if (userNavigated && (width < 680 || navigation.view.zoom > overviewZoom * 1.1)) {
+      const view = navigation.visibleView;
+      const distance = p => Math.hypot(p.x - view.x, projectedY(p) - view.y);
+      const anchor = network.nodes.filter(n => n.type !== 'family').reduce((a,b) =>
+        distance(currentPositions.get(a.id)) < distance(currentPositions.get(b.id)) ? a : b);
+      const p = currentPositions.get(anchor.id);
+      const q = (next ? separated : layout.positions)[anchor.id];
+      navigation.moveTo({ x: view.x + q.x - p.x, y: view.y + projectedY(q) - projectedY(p), zoom: view.zoom }, duration);
+    } else {
+      const view = framedView(focusId || familyId);
+      if (userNavigated) view.zoom = navigation.view.zoom;
+      navigation.moveTo(view, duration);
+    }
+    if (duration) layerAnimation = { from: layerSeparation, to: next, duration };
+    else { layerAnimation = null; layerSeparation = next; updatePositions(); }
     invalidate();
-  }
-  function overviewIds() {
-    if (width < 680) {
-      // A useful first touch target, not a miniature of the complete continent.
-      return ['copper'];
-    }
-    return network.nodes.map(node => node.id);
-  }
-  function focusCameraIds(id) {
-    const node = records.get(id);
-    if (!node) return overviewIds();
-    if (node.type === 'family') return network.nodes.filter(n => n.type === 'material' && n.familyIds?.includes(id)).map(n => n.id);
-    if (node.type === 'material') return [id, ...adjacency.get(id)].filter(key => records.get(key)?.type !== 'family');
-    return [...neighborhood(id, true)].filter(key => records.get(key)?.type !== 'family');
-  }
-  function layerCameraIds() {
-    if (focusId) return [...neighborhood(focusId, true)].filter(id => records.get(id)?.type !== 'family');
-    return familyId ? focusCameraIds(familyId) : overviewIds();
   }
 
   function setHover(id) {
     if (destroyed || focusId) return;
-    const next = records.has(id) ? id : null;
+    const next = records.has(id) && records.get(id).type !== 'family' ? id : null;
     if (hoverId === next) return;
     hoverId = next;
-    applyEmphasis();
+    // Hover is a preview only. Never reshuffle labels or dim the whole atlas.
+    updateMarkerColors();
+    invalidate();
   }
   function emitHover(id) {
-    clearTimeout(hoverTimer); hoverTimer = 0;
-    if (destroyed || dragging || focusId || geography) return;
-    const next = records.has(id) ? id : null;
-    const changed = hoverId !== next;
-    setHover(next);
-    if (!changed && next) return;
+    if (destroyed || dragging || focusId || geography || navigation.moving || layerAnimation || performance.now() < hoverPausedUntil) return;
+    const before = hoverId;
+    setHover(id);
+    const next = hoverId;
+    if (before === next) return;
     const point = next && getNodePoint(next);
     onHover(point ? { id: next, ...point } : null);
     canvas.style.cursor = next ? 'pointer' : dragging ? 'grabbing' : 'grab';
   }
-  function queueHover(id) {
-    clearTimeout(hoverTimer);
-    if (id === hoverId) return;
-    hoverTimer = setTimeout(() => emitHover(id), id ? 95 : 165);
+  function pauseHover() {
+    hoverPausedUntil = performance.now() + 120;
+    if (pointerFrame) cancelAnimationFrame(pointerFrame);
+    pointerFrame = 0;
+    if (hoverId) { setHover(null); onHover(null); }
+    canvas.style.cursor = dragging ? 'grabbing' : 'grab';
   }
   function pickAt(clientX, clientY, touch = false) {
     const rect = canvas.getBoundingClientRect();
@@ -572,61 +609,57 @@ export async function createMaterialWorld(container, network, {
       const y = clamp(Math.floor((1 - hit.uv.y) * 64), 0, 63);
       return alpha[y * 64 + x] > 32;
     });
-    let best = photo ? { id: photo.object.userData.nodeId, score: 0.9 } : null;
+    if (photo) return photo.object.userData.nodeId;
+    let best = null;
     for (const node of network.nodes) {
       if (node.type === 'family' || node.type === 'material') continue;
       const point = screenPoints.get(node.id);
       if (!point?.visible) continue;
-      if (photo && photo.distance < camera.position.distanceTo(currentPositions.get(node.id)) - 2) continue;
       const distance = Math.hypot(point.x - x, point.y - y);
-      const radius = touch ? 20 : node.id === focusId ? 13 : 10;
+      const radius = Math.max(touch ? 20 : 10, camera.zoom * (3 + layerSeparation * 2.5));
       if (distance < radius && (!best || distance / radius < best.score)) best = { id: node.id, score: distance / radius };
     }
     return best?.id || null;
   }
 
-  listen(canvas, 'pointerdown', event => {
-    clearTimeout(hoverTimer);
-    pointerDown = { x: event.clientX, y: event.clientY, time: performance.now(), pointerId: event.pointerId };
+  listen(container, 'pointerdown', event => {
+    if (event.button !== 0) return;
+    dragging = true;
+    pauseHover();
+  });
+  function release() {
     dragging = false;
+    canvas.style.cursor = 'grab';
+  }
+  listen(window, 'pointerup', release);
+  listen(window, 'pointercancel', release);
+  listen(window, 'blur', release);
+  listen(canvas, 'click', event => {
+    if (geography || event.defaultPrevented) return;
+    const id = pickAt(event.clientX, event.clientY, event.pointerType === 'touch');
+    if (id) onSelect(id);
+    else onBlank();
   });
   listen(canvas, 'pointermove', event => {
+    if (event.pointerType === 'touch' || dragging || focusId || event.buttons) return;
     lastPointer = { x: event.clientX, y: event.clientY };
-    if (pointerDown && Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > 5) {
-      if (!dragging) { dragging = true; userNavigated = true; clearTimeout(hoverTimer); setHover(null); onHover(null); }
-      canvas.style.cursor = 'grabbing';
-      return;
-    }
-    if (event.pointerType === 'touch' || focusId || pointerFrame) return;
-    pointerFrame = requestAnimationFrame(() => { pointerFrame = 0; if (lastPointer && !dragging) queueHover(pickAt(lastPointer.x, lastPointer.y)); });
+    if (!pointerFrame) pointerFrame = requestAnimationFrame(() => {
+      pointerFrame = 0;
+      if (lastPointer && !dragging) emitHover(pickAt(lastPointer.x, lastPointer.y));
+    });
   });
-  listen(window, 'pointerup', event => {
-    if (!pointerDown || event.pointerId !== pointerDown.pointerId) return;
-    const click = !dragging && Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) <= 7;
-    pointerDown = null; dragging = false; canvas.style.cursor = 'grab';
-    if (click && !geography) {
-      const id = pickAt(event.clientX, event.clientY, event.pointerType === 'touch');
-      if (id) onSelect(id);
-    }
-  });
-  listen(canvas, 'pointerleave', () => { if (!pointerDown && !focusId) queueHover(null); lastPointer = null; });
-  listen(canvas, 'pointercancel', () => { pointerDown = null; dragging = false; });
-  listen(canvas, 'wheel', () => { userNavigated = true; clearTimeout(hoverTimer); if (!focusId) { setHover(null); onHover(null); } }, { passive: true });
-  listen(canvas, 'keydown', event => {
-    const step = controls.distance * 0.08;
-    if (event.key === '+' || event.key === '=') controls.dolly(controls.distance * 0.25, !reducedMotion);
-    else if (event.key === '-') controls.dolly(-controls.distance * 0.3, !reducedMotion);
-    else if (event.key === 'ArrowLeft') controls.truck(-step, 0, !reducedMotion);
-    else if (event.key === 'ArrowRight') controls.truck(step, 0, !reducedMotion);
-    else if (event.key === 'ArrowUp') controls.truck(0, step, !reducedMotion);
-    else if (event.key === 'ArrowDown') controls.truck(0, -step, !reducedMotion);
+  listen(canvas, 'pointerleave', () => { if (!dragging && !focusId) emitHover(null); lastPointer = null; });
+  listen(container, 'keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === '+' || event.key === '=') navigation.zoomBy(1.25);
+    else if (event.key === '-') navigation.zoomBy(.8);
+    else if (event.key === 'ArrowLeft') navigation.panBy(-80, 0);
+    else if (event.key === 'ArrowRight') navigation.panBy(80, 0);
+    else if (event.key === 'ArrowUp') navigation.panBy(0, -80);
+    else if (event.key === 'ArrowDown') navigation.panBy(0, 80);
     else return;
-    event.preventDefault(); userNavigated = true; invalidate();
+    event.preventDefault();
   });
-  const wake = () => invalidate();
-  controls.addEventListener('wake', wake);
-  controls.addEventListener('control', wake);
-  controls.addEventListener('transitionstart', wake);
 
   function beginTrace(id) {
     if (reducedMotion) return;
@@ -635,22 +668,17 @@ export async function createMaterialWorld(container, network, {
     invalidate();
   }
   function tick(now) {
-    // Keep this frame's handle occupied while updating. Controls can emit wake
-    // and layer framing can invalidate synchronously; neither may queue a second
-    // render loop while this callback is already responsible for the next frame.
-    if (destroyed || document.hidden || geography) { frameId = 0; lastFrame = 0; return; }
-    const delta = lastFrame ? Math.min(0.06, (now - lastFrame) / 1000) : 1 / 60;
-    lastFrame = now;
-    const moved = controls.update(delta);
-    let layersMoving = false;
+    if (destroyed || document.hidden || geography) { frameId = 0; return; }
+    const moved = navigation.moving;
+    const moving = navigation.update(now);
+    const layersMoving = Boolean(layerAnimation);
     if (layerAnimation) {
-      const t = clamp((now - layerAnimation.start) / 680, 0, 1);
-      const eased = 1 - Math.pow(1 - t, 3);
-      layerSeparation = layerAnimation.from + (layerAnimation.to - layerAnimation.from) * eased;
+      const { duration, from, to } = layerAnimation;
+      layerAnimation.start ??= now - 1000 / 60;
+      const t = clamp((now - layerAnimation.start) / duration, 0, 1);
+      layerSeparation = t === 1 ? to : from + (to - from) * ease(t);
       updatePositions();
-      frameNodes(layerCameraIds(), false);
-      layersMoving = t < 1;
-      if (!layersMoving) layerAnimation = null;
+      if (t === 1) layerAnimation = null;
     }
     let tracing = false;
     if (traceStart) {
@@ -670,10 +698,7 @@ export async function createMaterialWorld(container, network, {
       onCamera();
     }
     frameId = 0;
-    // update() reports actual camera work. controls.active is a rest-event latch:
-    // an immediate camera restore can wake and sleep without emitting rest.
-    if (needsRender || moved || layersMoving || tracing) scheduleFrame();
-    else lastFrame = 0;
+    if (needsRender || moving || layerAnimation || tracing) scheduleFrame();
   }
 
   function resize() {
@@ -682,23 +707,22 @@ export async function createMaterialWorld(container, network, {
     if (newWidth === width && newHeight === height) return;
     width = newWidth; height = newHeight;
     renderer.setSize(width, height, false);
-    camera.aspect = width / height; camera.updateProjectionMatrix();
+    navigation.resize(width, height);
+    overviewZoom = overview().zoom;
     [baseLines, activeLines, traceLines].forEach(batch => batch.material.resolution.set(width, height));
-    if (!userNavigated && !focusId && !familyId) frameNodes(overviewIds(), false, true);
+    if (!userNavigated) frameCurrent(false);
     invalidate();
   }
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
   listen(document, 'visibilitychange', () => {
-    if (document.hidden) { if (frameId) cancelAnimationFrame(frameId); frameId = 0; lastFrame = 0; }
+    if (document.hidden) { if (frameId) cancelAnimationFrame(frameId); frameId = 0; }
     else invalidate();
   });
 
   updatePositions();
-  controls.setLookAt(0, -300, 1800, 0, 0, 0, false);
-  frameNodes(overviewIds(), false, true);
-  controls.update(1);
-  camera.updateMatrixWorld();
+  frameCurrent(false);
+  navigation.update(performance.now());
   applyEmphasis();
   canvas.style.cursor = 'grab';
 
@@ -706,7 +730,7 @@ export async function createMaterialWorld(container, network, {
   for (const [id, specimen] of specimens) specimen.images.forEach(image => loading.push(loadImage(id, image)));
   await Promise.allSettled(loading);
   if (destroyed) throw new Error('Material world initialization was cancelled.');
-  controls.update(1);
+  navigation.update(performance.now());
   camera.updateMatrixWorld(); scene.updateMatrixWorld();
   renderer.render(scene, camera);
   updateLabels();
@@ -715,20 +739,17 @@ export async function createMaterialWorld(container, network, {
   invalidate();
 
   function cameraState() {
-    const target = controls.getTarget(new THREE.Vector3());
-    const position = controls.getPosition(new THREE.Vector3());
-    return { type: 'material-world', x: target.x, y: target.y, ratio: controls.distance / overviewDistance,
-      position: position.toArray(), target: target.toArray(), layerSeparation, serialized: controls.toJSON() };
+    return { type: 'material-world', ...navigation.visibleView,
+      ratio: overviewZoom / camera.zoom, layerSeparation: targetSeparation, userNavigated };
   }
   return {
     setHover,
     setFocus(id, { animate = true } = {}) {
       if (destroyed) return;
-      clearTimeout(hoverTimer);
       focusId = records.has(id) ? id : null;
       hoverId = null;
       if (focusId) {
-        frameNodes(focusCameraIds(focusId), animate);
+        frameCurrent(animate);
         for (const key of neighborhood(focusId)) if (records.get(key)?.type === 'material') requestFullResolution(key);
         if (records.get(focusId)?.type === 'material') requestFullResolution(focusId);
         beginTrace(focusId);
@@ -739,7 +760,7 @@ export async function createMaterialWorld(container, network, {
       if (destroyed) return;
       familyId = families.has(id) ? id : null;
       focusId = hoverId = null;
-      frameNodes(familyId ? focusCameraIds(familyId) : overviewIds(), animate, !familyId);
+      frameCurrent(animate);
       applyEmphasis();
     },
     reset({ animate = true } = {}) {
@@ -748,41 +769,32 @@ export async function createMaterialWorld(container, network, {
       userNavigated = false;
       traceStart = 0; traceLines.mesh.visible = false;
       applyEmphasis();
-      frameNodes(overviewIds(), animate, true);
+      frameCurrent(animate);
     },
     setLayerSeparation(value, { animate = false } = {}) {
       if (destroyed || !Number.isFinite(Number(value))) return;
-      targetSeparation = clamp(Number(value), 0, 1);
-      if (animate && !reducedMotion) layerAnimation = { start: performance.now(), from: layerSeparation, to: targetSeparation };
-      else {
-        layerAnimation = null; layerSeparation = targetSeparation; updatePositions();
-        frameNodes(layerCameraIds(), false);
-      }
-      invalidate();
+      changeLayers(Number(value), animate);
     },
     setGeography(enabled) {
       geography = Boolean(enabled);
-      controls.enabled = !geography;
+      if (geography) pauseHover();
       canvas.style.visibility = geography ? 'hidden' : '';
       labelLayer.style.visibility = geography ? 'hidden' : '';
-      if (geography) { if (frameId) cancelAnimationFrame(frameId); frameId = 0; lastFrame = 0; clearTimeout(hoverTimer); }
+      if (geography) { if (frameId) cancelAnimationFrame(frameId); frameId = 0; }
       else invalidate();
     },
-    zoomIn() { if (!destroyed) { controls.dolly(controls.distance * 0.27, !reducedMotion); userNavigated = true; invalidate(); } },
-    zoomOut() { if (!destroyed) { controls.dolly(-controls.distance * 0.36, !reducedMotion); userNavigated = true; invalidate(); } },
+    zoomIn() { if (!destroyed) navigation.zoomBy(1.25); },
+    zoomOut() { if (!destroyed) navigation.zoomBy(.8); },
     getNodePoint,
     getCameraState: cameraState,
     restoreCamera(state) {
-      if (destroyed || state?.type !== 'material-world' || typeof state.serialized !== 'string') return;
-      try {
-        const parsed = JSON.parse(state.serialized);
-        if (!parsed || !Array.isArray(parsed.position) || !parsed.position.every(Number.isFinite)) return;
-        controls.fromJSON(state.serialized, false);
-        layerAnimation = null;
-        traceStart = 0; tracedEdges = []; traceLines.mesh.visible = false;
-        if (Number.isFinite(state.layerSeparation)) { layerSeparation = targetSeparation = clamp(state.layerSeparation, 0, 1); updatePositions(); }
-        invalidate();
-      } catch { /* Ignore incompatible states saved by an older renderer. */ }
+      if (destroyed || state?.type !== 'material-world') return;
+      traceStart = 0; tracedEdges = []; traceLines.mesh.visible = false;
+      if (state.layerSeparation !== targetSeparation) frameCurrent(false);
+      else {
+        userNavigated = state.userNavigated;
+        navigation.moveTo(state);
+      }
     },
     getState() {
       return { ready, destroyed, mode: geography ? 'geography' : 'material-world', nodeCount: records.size, edgeCount: network.edges.length,
@@ -790,21 +802,17 @@ export async function createMaterialWorld(container, network, {
         loadedMaterials: loadedMaterials.size, totalMaterials: materialIds.length,
         camera: cameraState(), positions: layout.positions, rendering: Boolean(frameId), frameCount,
         assetErrors: [...assetErrors], drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
-        detailedLabels: controls.distance / overviewDistance < 0.43, atlasAvailable: Boolean(atlas) };
+        detailedLabels: overviewZoom / camera.zoom < 0.43, atlasAvailable: Boolean(atlas) };
     },
     destroy() {
       if (destroyed) return;
       destroyed = true;
       if (frameId) cancelAnimationFrame(frameId);
       if (pointerFrame) cancelAnimationFrame(pointerFrame);
-      clearTimeout(hoverTimer);
       frameId = pointerFrame = 0;
       listeners.forEach(remove => remove());
       resizeObserver.disconnect();
-      controls.removeEventListener('wake', wake);
-      controls.removeEventListener('control', wake);
-      controls.removeEventListener('transitionstart', wake);
-      controls.stop(); controls.dispose();
+      navigation.destroy();
       for (const disposable of disposables) disposable.dispose();
       textureCache.clear();
       renderer.dispose();
