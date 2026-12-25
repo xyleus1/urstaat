@@ -23,13 +23,16 @@
 .model-credit a:hover { color: var(--bright); text-decoration: underline; text-underline-offset: 4px; }
 /* Keep the camera and map steady when the study changes or its notes expand. */
 .taku-instrument {
-  --panel-height: clamp(440px, 39vw, 650px);
+  /* Reserve room for the part controls on short screens and keep the
+     model proportional to its column on tall screens. */
+  --panel-min: clamp(450px, 40vw, 680px);
+  --panel-height: clamp(var(--panel-min), 66svh, min(48vw, 940px));
   display: grid;
   grid-template-areas: "map robot studies";
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr) minmax(0, 1.12fr);
-  column-gap: clamp(14px, 1.6vw, 28px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.12fr);
+  column-gap: clamp(12px, 1vw, 24px);
   align-items: start;
-  padding-inline: max(var(--reading-gutter), (100% - 1552px) / 2);
+  padding-inline: max(2.5vw, (100% - 2120px) / 2);
   background: var(--surface);
 }
 .taku-stage { grid-area: robot; position: relative; container-type: inline-size; }
@@ -107,10 +110,14 @@
   .taku-instrument {
     grid-template-areas: "robot robot" "map studies";
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: var(--reading-gutter);
     row-gap: 18px;
     --panel-height: 508px;
   }
   .taku-surface { height: auto; aspect-ratio: 2.05; max-height: 74svh; }
+}
+@media (max-width: 959px) and (orientation: portrait) {
+  .taku-surface { min-height: min(calc(65svh - 44px), 125vw); }
 }
 @media (max-width: 760px) {
   .taku-instrument {
