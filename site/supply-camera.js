@@ -7,10 +7,11 @@ const tilt = Math.asin(.17);
 const cos = Math.cos(tilt), sin = Math.sin(tilt);
 export const projectedY = point => point.y * cos + point.z * sin;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
-export const ease = t => 1 - (1 - t) ** 3;
+const ease = t => 1 - (1 - t) ** 3;
 
 export function createAtlasCamera(container, camera, { invalidate, onNavigate, reducedMotion, bounds }) {
   let width, height, minZoom;
+  let fixed = false;
   let current = new ZoomTransform(1, 0, 0), target = current, transition = null;
   const root = select(container);
   const maxZoom = 5;
@@ -30,9 +31,10 @@ export function createAtlasCamera(container, camera, { invalidate, onNavigate, r
     });
   }
 
-  const gesture = zoom().clickDistance(5).constrain(constrain)
+  // Keep D3's click suppression on drags even while the diagram is fixed.
+  const gesture = zoom().clickDistance(5).constrain(transform => fixed ? current : constrain(transform))
     .on('zoom', ({ sourceEvent, transform }) => {
-      if (!sourceEvent) return;
+      if (fixed || !sourceEvent) return;
       onNavigate();
       transition = null;
       current = target = transform;
@@ -68,6 +70,7 @@ export function createAtlasCamera(container, camera, { invalidate, onNavigate, r
     .on('wheel.camera', event => {
       if (event.defaultPrevented || (!event.deltaX && !event.deltaY)) return;
       event.preventDefault();
+      if (fixed) return;
       onNavigate();
       const now = performance.now();
       // Keep a diagonal trackpad gesture on the same axis through inertia.
@@ -94,7 +97,6 @@ export function createAtlasCamera(container, camera, { invalidate, onNavigate, r
     gesture.scaleExtent([minZoom, maxZoom]);
     camera.left = -w / 2; camera.right = w / 2;
     camera.top = h / 2; camera.bottom = -h / 2;
-    camera.rotation.x = tilt;
     if (view) moveTo(view);
   }
   function update(now) {
@@ -111,21 +113,34 @@ export function createAtlasCamera(container, camera, { invalidate, onNavigate, r
         from.x + (target.x - from.x) * t, from.y + (target.y - from.y) * t);
       if (t === 1) { current = target; transition = null; }
     }
-    const { x, y, zoom } = center(current);
-    camera.position.set(x, y * cos - 3000 * sin, y * sin + 3000 * cos);
-    camera.zoom = zoom;
+    // A fixed diagram is laid out in CSS pixels. Preserve the original
+    // transform separately so returning to the joined view restores it.
+    camera.rotation.x = fixed ? 0 : tilt;
+    if (fixed) {
+      camera.position.set(0, 0, 3000);
+      camera.zoom = 1;
+    } else {
+      const { x, y, zoom } = center(current);
+      camera.position.set(x, y * cos - 3000 * sin, y * sin + 3000 * cos);
+      camera.zoom = zoom;
+    }
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     return Boolean(transition);
   }
   resize(container.clientWidth, container.clientHeight);
   return {
-    get view() { return center(target); },
-    get visibleView() { return center(current); },
+    setFixed(value) {
+      stop();
+      lastWheel = -Infinity;
+      fixed = value;
+      invalidate();
+    },
+    get visibleView() { return fixed ? { x: 0, y: 0, zoom: 1 } : center(current); },
     get moving() { return !!transition; },
     moveTo, resize, update,
-    zoomBy(factor) { onNavigate(); scaleAt(factor); },
-    panBy(dx, dy) { onNavigate(); pan(dx, dy); },
+    zoomBy(factor) { if (fixed) return; onNavigate(); scaleAt(factor); },
+    panBy(dx, dy) { if (fixed) return; onNavigate(); pan(dx, dy); },
     destroy() { root.on('.zoom', null).on('.camera', null); },
   };
 }

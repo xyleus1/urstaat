@@ -126,7 +126,7 @@ function selectEntity(id, { animate = true, updateURL = true, reveal = true } = 
   }
   // Searching and following links can frame an off-screen result. A direct
   // click already has a visible target and should leave the reader in place.
-  if (reveal && !state.sankey) state.restore ??= state.view?.getCameraState();
+  if (reveal && !state.sankey && !state.layerSeparation) state.restore ??= state.view?.getCameraState();
   state.hover = null;
   state.selected = node.id;
   state.selectedFlowId = graphNode?.id || null;
@@ -148,8 +148,10 @@ async function setSankey(enabled,{updateURL=true}={}){
   const token=++sankeyToken;closeEntity({restore:true,updateURL:false});state.sankey=!!enabled;
   $('#world-sankey').setAttribute('aria-pressed',String(state.sankey));
   $('#supply-sankey').hidden=!state.sankey;$('#sankey-options').hidden=!state.sankey;
-  $('#atlas').classList.toggle('is-sankey',state.sankey);state.view?.setGeography?.(state.sankey);
+  $('#atlas').classList.toggle('is-sankey',state.sankey);
+  updateZoomControls();
   $('#world-layers').disabled=state.sankey;$('#page-title').textContent=state.sankey?'The machinery behind the machine':'Material supply';
+  state.view?.setGeography?.(state.sankey);
   updateSearchHint();
   if(updateURL)writeURL(null);
   if(!enabled){fillSuggestions($('#network-search').value);return;}
@@ -167,15 +169,21 @@ async function setSankey(enabled,{updateURL=true}={}){
 }
 function selectSankeyLink(id){return selectEntity(id);}
 function selectVisible(id) { selectEntity(id, { reveal: false }); }
-function setLayers(value, { animate = true } = {}) {
+function updateZoomControls() {
+  const fixed = !state.sankey && state.layerSeparation === 1;
+  $('#zoom-in').disabled = $('#zoom-out').disabled = fixed;
+  $('#atlas').classList.toggle('is-fixed', fixed);
+}
+function setLayers(value) {
   const split = Number(value) > 0;
   const button = $('#world-layers');
   hidePreview();
   state.layerSeparation = split ? 1 : 0;
   button.setAttribute('aria-pressed', String(split));
   button.querySelector('.layer-action').textContent = split ? 'Join layers' : 'Split layers';
-  state.view?.setLayerSeparation(state.layerSeparation, { animate: animate && !reduced.matches });
-  announce(split ? 'Materials, producers and sites in separate rows' : 'Materials, producers and sites grouped together');
+  updateZoomControls();
+  state.view?.setLayerSeparation(state.layerSeparation);
+  announce(split ? 'Materials, producers and sites in fixed rows' : 'Materials, producers and sites grouped together');
 }
 function closeEntity({ restore = true, updateURL = true } = {}) {
   const hadSelection = !!state.selected;
@@ -197,7 +205,7 @@ function selectFamily(id,{animate=true,updateURL=true}={}){
   state.view?.setFamily(state.family,{animate:animate&&!reduced.matches});if(updateURL)writeURL(null);
   if(state.sankey)flowView?.setFamily(state.family);
 }
-function reset(){if(state.sankey){state.includeCandidates=false;selectFamily(null);$('#network-search').value='';fillSuggestions('');flowView?.reset();flowView?.setSearch('');flowView?.setCandidates(false);announce('Production supply chain overview');return;}setLayers(0,{animate:false});selectFamily(null);$('#network-search').value='';fillSuggestions('');state.view?.reset({animate:!reduced.matches});announce('Supply chain overview');}
+function reset(){if(state.sankey){state.includeCandidates=false;selectFamily(null);$('#network-search').value='';fillSuggestions('');flowView?.reset();flowView?.setSearch('');flowView?.setCandidates(false);announce('Production supply chain overview');return;}selectFamily(null);$('#network-search').value='';fillSuggestions('');state.view?.reset({animate:!reduced.matches});announce('Supply chain overview');}
 function searchNodes(query){
   const q=query.trim().toLocaleLowerCase();
   const visible=state.sankey&&state.flowData?state.flowData.nodes.filter(n=>(!n.candidate||state.includeCandidates)&&(!state.family||n.familyIds.includes(state.family))).map(n=>({...nodeById(n.entityId)||nodeById(n.id),searchId:n.id,searchText:n.searchText,aliases:n.aliases})).filter(n=>n.id):[...state.nodes.values()];
