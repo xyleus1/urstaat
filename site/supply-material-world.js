@@ -41,6 +41,7 @@ export async function createMaterialWorld(container, network, {
   let ready = false;
   let geography = false;
   let focusId = null;
+  let frameSelection = false;
   let familyId = null;
   let hoverId = null;
   let activeIds = new Set();
@@ -466,7 +467,7 @@ export async function createMaterialWorld(container, network, {
       const hiddenByFilter = activeIds.size && !active && node.type !== 'family';
       let visible = point.visible && !hiddenByFilter;
       if (node.type === 'material') visible &&= focused || ratio < 0.8 || Boolean(familyId && active) || Boolean(focusId && active);
-      if (node.type === 'company' || node.type === 'location') visible &&= focused || Boolean(focusId && active) || ratio < 0.43;
+      if (node.type === 'company' || node.type === 'location') visible &&= focused || ratio < 0.43;
       if (node.type === 'family' && activeIds.size) visible &&= node.id === familyId || [...activeIds].some(key => records.get(key)?.familyIds?.includes(node.id));
       if (layerSeparation > 0 && layerSeparation < 1 && !focused) visible = false;
       if (!visible || point.x < -90 || point.x > width + 90 || point.y < -30 || point.y > height + 30) { el.style.display = 'none'; continue; }
@@ -542,7 +543,7 @@ export async function createMaterialWorld(container, network, {
   function frameCurrent(animate) {
     userNavigated = false;
     overviewZoom = overview().zoom;
-    navigation.moveTo(framedView(focusId || familyId), animate ? 340 : 0);
+    navigation.moveTo(framedView((frameSelection && focusId) || familyId), animate ? 340 : 0);
   }
   function changeLayers(value, animate) {
     const next = clamp(value, 0, 1);
@@ -561,7 +562,7 @@ export async function createMaterialWorld(container, network, {
       const q = (next ? separated : layout.positions)[anchor.id];
       navigation.moveTo({ x: view.x + q.x - p.x, y: view.y + projectedY(q) - projectedY(p), zoom: view.zoom }, duration);
     } else {
-      const view = framedView(focusId || familyId);
+      const view = framedView((frameSelection && focusId) || familyId);
       if (userNavigated) view.zoom = navigation.view.zoom;
       navigation.moveTo(view, duration);
     }
@@ -744,14 +745,18 @@ export async function createMaterialWorld(container, network, {
   }
   return {
     setHover,
-    setFocus(id, { animate = true } = {}) {
+    setFocus(id, { animate = true, reveal = true } = {}) {
       if (destroyed) return;
       focusId = records.has(id) ? id : null;
+      frameSelection = Boolean(focusId && reveal);
       hoverId = null;
       if (focusId) {
-        frameCurrent(animate);
-        for (const key of neighborhood(focusId)) if (records.get(key)?.type === 'material') requestFullResolution(key);
-        if (records.get(focusId)?.type === 'material') requestFullResolution(focusId);
+        if (reveal) frameCurrent(animate);
+        if (reveal || camera.zoom > 1) {
+          for (const key of neighborhood(focusId)) {
+            if (records.get(key)?.type === 'material') requestFullResolution(key);
+          }
+        }
         beginTrace(focusId);
       }
       applyEmphasis();

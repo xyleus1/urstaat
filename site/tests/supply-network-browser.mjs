@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
 import sharp from 'sharp';
 import { startPreviewServer } from './preview-server.mjs';
-import { getProductionChart } from '../supply-production-chart.mjs';
 
 const { server, origin } = await startPreviewServer();
 const screenshots = fileURLToPath(new URL('../../.qa/network/', import.meta.url));
@@ -15,7 +14,7 @@ const PLS = 'co-436bcffefb8ebe99';
 const PLS_ALIAS = 'co-74002a440d895473';
 const MP = 'co-4ef9c3a520813a50';
 const KOREA = 'co-1839650d72706cf5';
-const evidence = JSON.parse(await readFile(new URL('../../supply-chain/data/world-materials.json', import.meta.url), 'utf8'));
+const FREEPORT = 'co-68250e371b5901db';
 try {
   browser = await puppeteer.launch({ headless: process.env.PUPPETEER_HEADLESS_MODE === 'shell' ? 'shell' : true, protocolTimeout: 60000, args: ['--enable-unsafe-swiftshader'] });
   const page = await browser.newPage();
@@ -26,18 +25,10 @@ try {
   page.on('response', response => {
     if (response.status() >= 400 && !response.url().endsWith('/favicon.ico')) missing.push(`${response.status()} ${response.url()}`);
   });
-  let specimenRequested;
-  const firstSpecimen = new Promise(resolve => { specimenRequested = resolve; });
   await page.setRequestInterception(true);
   page.on('request', request => {
     const url = request.url();
     requests.push(url);
-    // A slow evidence download must not prevent the world from loading its textures.
-    if (url.startsWith(origin + '/') && /\/materials\/cutouts\/.+-preview\.webp/.test(url)) specimenRequested();
-    if (url.startsWith(origin + '/') && new URL(url).pathname.endsWith('/world-materials.json')) {
-      firstSpecimen.then(() => request.continue());
-      return;
-    }
     if (url.startsWith(origin + '/') || /^(?:data|blob):/.test(url)) request.continue();
     else { foreign.push(url); request.abort(); }
   });
@@ -67,7 +58,7 @@ try {
     assert.ok(await panel.$eval('p', el => el.innerText.trim()));
     assert.equal(await panel.$$eval('img', images => images.length), 1);
     await panel.$eval('img', img => img.decode());
-    assert.equal(await panel.$('a, button, .entity-measurement, .entity-relations, .entity-detail'), null);
+    assert.equal(await panel.$('a, button'), null);
     assert.equal(await panel.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
     assert.equal(await page.evaluate(() => window.__supplyAtlas.state.selected), null);
   };
@@ -87,64 +78,32 @@ try {
     const response = await page.goto(origin + path, { waitUntil: 'networkidle0' });
     assert.equal(response.status(), 200); await ready();
   };
-  const production = async (host, materialId, year = null) => {
-    const expected = getProductionChart(evidence, materialId, { year });
-    const selector = `${host} .entity-production[data-material="${materialId}"]`;
-    await page.waitForSelector(selector, { timeout: 10000 });
-    if (expected.rows.length) await page.waitForSelector(`${selector} .production-chart[data-chart-ready="true"] svg`, { timeout: 10000 });
-    const actual = await page.evaluate(({ selector, host }) => {
-      const section = document.querySelector(selector), chart = section.querySelector('.production-chart');
-      const rows = [...section.querySelectorAll('.production-rows .production-row')].map(row => ({
-        companyId: row.querySelector('[data-entity]')?.dataset.entity,
-        share: Number(row.dataset.share), name: row.querySelector('.production-name').textContent,
-        value: row.querySelector('.production-value').textContent,
-      }));
-      const first = section.querySelector('.production-rows .production-row');
-      const plotWidth = chart && first ? chart.clientWidth
-        - first.querySelector('.production-name').getBoundingClientRect().width
-        - first.querySelector('.production-value').getBoundingClientRect().width - 24 : 0;
-      const bars = [...section.querySelectorAll('.production-marks svg path, .production-marks svg rect')].flatMap(shape => {
-        const style = getComputedStyle(shape), bounds = shape.getBBox();
-        return style.fill === 'rgb(255, 255, 255)' && Number(style.fillOpacity) === 1
-          && bounds.height >= 6 && bounds.height <= 8 ? [{ width: bounds.width, y: bounds.y }] : [];
-      }).sort((a, b) => a.y - b.y);
-      return { rows, bars, plotWidth, domainMax: Number(chart?.dataset.domainMax),
-        scaleLabels: [...section.querySelectorAll('.production-scale span')].map(element => element.textContent.trim()),
-        heading: section.querySelector('.production-heading').textContent,
-        missing: section.querySelectorAll('.production-missing .production-row').length,
-        hasChart: !!chart, overflow: section.scrollWidth > section.clientWidth + 1,
-        pageOverflow: document.documentElement.scrollWidth > innerWidth,
-        evidence: [...document.querySelectorAll(`${host} wa-details, ${host} a, ${host} button`)]
-          .some(element => element.getAttribute('summary') === 'Evidence' || element.textContent.trim() === 'Evidence')
-          || !!document.querySelector(`${host} .entity-evidence`),
+  const checkCard = async (title, use, mobile = false) => {
+    const host = mobile ? '#drawer-content' : '#entity-panel.is-pinned[role="dialog"]';
+    const card = await page.waitForSelector(host, { visible: true });
+    await card.waitForSelector('button[aria-label="Close details"]', { visible: true });
+    const details = await card.evaluate(async el => {
+      const image = el.querySelector('img');
+      await image.decode();
+      const box = el.getBoundingClientRect();
+      const rest = el.cloneNode(true);
+      rest.querySelectorAll('h2, p, button').forEach(child => child.remove());
+      return {
+        elements: [...el.querySelectorAll('img, h2, p, button, a, input, select, details')].map(child => child.localName).sort(),
+        title: el.querySelector('h2#entity-title')?.innerText.trim(), copy: el.querySelector('p')?.innerText.trim(),
+        image: image.currentSrc, extraText: rest.textContent.trim(),
+        onRight: box.left > innerWidth / 2 && box.right <= innerWidth + 1,
+        fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
       };
-    }, { selector, host });
-    assert.equal(actual.evidence, false, 'The Evidence control has been removed');
-    assert.equal(actual.overflow, false, 'Production details fit their panel');
-    assert.equal(actual.pageOverflow, false, 'Production details do not widen the page');
-    if (expected.year) assert.ok(actual.heading.includes(String(expected.year)), `${materialId}: dated production heading`);
-    assert.equal(actual.rows.length, expected.rows.length, `${materialId}: reported producers`);
-    assert.equal(actual.missing, expected.unavailable.length, `${materialId}: unreported shares remain unreported`);
-    actual.rows.forEach((row, index) => {
-      assert.equal(row.companyId, expected.rows[index].companyId, `${materialId}: descending company order`);
-      assert.ok(Math.abs(row.share - expected.rows[index].share) < 1e-12);
-      assert.ok(row.name.trim() && row.value.endsWith('%'));
-      assert.equal(row.value, `${(expected.rows[index].share * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`,
-        'Displayed values remain global shares when the visual scale is expanded');
-      assert.ok(!index || actual.rows[index - 1].share >= row.share);
     });
-    assert.equal(actual.bars.length, expected.rows.length, `${materialId}: every reported producer has a white SVG bar`);
-    if (expected.rows.length) {
-      assert.ok(actual.domainMax >= Math.max(...expected.rows.map(row => row.share * 100)) && actual.domainMax <= 100,
-        'The percentage axis includes every company without exceeding global production');
-      assert.deepEqual(actual.scaleLabels, ['0%', `${actual.domainMax.toLocaleString('en-US')}%`],
-        'The expanded percentage scale is explicitly labeled');
-    }
-    actual.bars.forEach((bar, index) => {
-      assert.ok(Math.abs(bar.width - actual.plotWidth * expected.rows[index].share * 100 / actual.domainMax) <= 1.25,
-        `${materialId}: bar ${index} uses the labeled percentage scale and preserves its actual global share`);
-    });
-    assert.equal(actual.hasChart, expected.rows.length > 0, 'Unavailable production shares have no fabricated bars');
+    assert.deepEqual(details.elements, ['button', 'h2', 'img', 'p']);
+    assert.equal(details.title, title);
+    assert.ok(details.copy && details.copy.length <= 350, title + ' has a short description');
+    if (use) assert.match(details.copy, use);
+    assert.equal(details.extraText, '');
+    assert.ok(details.fits, title + ' fits without scrolling');
+    if (!mobile) assert.ok(details.onRight, 'The pinned card stays on the right');
+    return details.image;
   };
 
   await go('/supply-chain/');
@@ -162,22 +121,21 @@ try {
   await checkPreview('Copper');
   await page.mouse.click(target.x, target.y);
   await selected('copper');
-  await page.waitForSelector('#entity-panel.is-pinned[role="dialog"]', { visible: true });
-  await production('#entity-panel', 'copper');
+  const copperPhoto = await checkCard('Copper', /motor|winding|electrical/i);
+  assert.match(copperPhoto, /copper/);
   await checkTools();
   assert.ok(await page.$('::-p-aria(Close details[role="button"])'));
-  await page.screenshot({captureBeyondViewport:false, path: screenshots + '/production-copper-1440.png' });
+  await page.screenshot({captureBeyondViewport:false, path: screenshots + '/copper-1440.png' });
   await settled();
   const pinned = await camera();
   await page.hover('#entity-panel');
   await page.mouse.wheel({ deltaY: 160 });
-  await page.waitForFunction(() => document.querySelector('#entity-panel').scrollTop > 0);
   await settled();
-  assert.deepEqual(await camera(), pinned, 'Scrolling production details leaves the camera still');
+  assert.deepEqual(await camera(), pinned, 'Wheel events over the card leave the camera still');
   await page.click('#world-layers');
   await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===1);
   await settled();
-  const [material, company, mine] = await Promise.all(['copper', 'co-68250e371b5901db', 'morenci'].map(point));
+  const [material, company, mine] = await Promise.all(['copper', FREEPORT, 'morenci'].map(point));
   assert.ok(material.y < company.y && company.y < mine.y, 'The split orders materials above companies above locations');
   assert.deepEqual(await page.evaluate(()=>window.__supplyAtlas.state.view.positions),originalPositions,'Separation preserves canonical layout');
   assert.equal(await page.$('#layer-separation, #layers-popup, wa-slider'),null,'Layer separation uses one toggle without a slider');
@@ -185,19 +143,24 @@ try {
   await page.click('#world-layers');
   await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===0);
   assert.equal(await page.$eval('#world-layers',el=>el.getAttribute('aria-pressed')),'false');
-  await page.click('#entity-panel .production-rows [data-entity="co-68250e371b5901db"]');
-  await selected('co-68250e371b5901db');
-  await page.waitForSelector('#entity-panel .entity-locations');
-  assert.match(await page.$eval('#entity-panel .entity-locations', element => element.textContent), /Morenci[\s\S]*72% ownership/);
-  await page.click('#entity-panel [data-entity="morenci"]');await selected('morenci');
-  assert.match(await page.$eval('#entity-panel', element => element.textContent), /72% ownership/);
+  await search('Freeport-McMoRan'); await selected(FREEPORT);
+  const operatorLogo = await checkCard('Freeport-McMoRan', /copper/i);
+  assert.notEqual(operatorLogo, copperPhoto);
+  await search('Morenci'); await selected('morenci');
+  assert.equal(await checkCard('Morenci', /copper/i), operatorLogo, 'The mine shows its operator’s logo');
+  await page.click('#entity-panel [aria-label="Close details"]'); await closed();
+  await page.click('#network-reset');
   await page.click('#world-sankey');
   await page.waitForSelector('#supply-sankey[data-sankey-ready="true"] svg', {visible:true,timeout:20000});
   assert.ok(await page.$eval('#supply-sankey svg', svg => svg.querySelectorAll('[data-sankey-node]').length>100));
   await page.screenshot({captureBeyondViewport:false,path:screenshots+'/sankey-1440.png'});
   assert.match(await page.$eval('#network-search', el => el.labels[0].textContent), /process/);
-  await page.hover('[data-sankey-node="producer:co-68250e371b5901db"] .sankey-node-hit');
+  const producer = `[data-sankey-node="producer:${FREEPORT}"] .sankey-node-hit`;
+  await page.hover(producer);
   await checkPreview('Freeport-McMoRan');
+  await page.click(producer); await selected(FREEPORT);
+  assert.equal(await checkCard('Freeport-McMoRan', /copper/i), operatorLogo);
+  await page.keyboard.press('Escape');
   await page.mouse.move(5, 5);
   await closed();
   await page.click('#world-sankey');
@@ -206,22 +169,20 @@ try {
   const heading = await page.$('#entity-panel h2');
   await page.$eval('#network-search-form', form => form.requestSubmit());
   assert.ok(await heading.evaluate(el => el.isConnected), 'A duplicate submit should preserve the open record');
-  assert.ok(await page.$eval('#entity-panel .entity-locations', element => element.textContent.includes('Mountain Pass')));
+  await checkCard('MP Materials');
   await page.screenshot({captureBeyondViewport:false, path: screenshots + '/company-1440.png' });
   await page.keyboard.press('Escape'); await closed();
   assert.equal(await page.evaluate(()=>window.__supplyAtlas.state.layerSeparation),await page.evaluate(()=>window.__supplyAtlas.state.view.layerSeparation),'Restored camera and layer toggle remain synchronized');
 
   await search('PLS Group (Pilbara Minerals)'); await selected(PLS);
-  assert.equal(await page.$eval('#entity-panel h2', element => element.textContent), 'PLS Group');
-  assert.ok(await page.$eval('#entity-panel', element => element.textContent.includes('Lithium') && element.textContent.includes('Tantalum')));
+  await checkCard('PLS Group', /lithium|tantalum/i);
   await page.keyboard.press('Escape'); await closed();
   assert.equal(await page.evaluate(() => document.activeElement.id), 'network-search', 'Keyboard selection returns focus to search');
   await search('Korea Zinc'); await selected(KOREA);
-  await production('#entity-panel', 'indium', '2024');
+  await checkCard('Korea Zinc', /indium/i);
   await page.keyboard.press('Escape'); await closed();
   await search('Carbon fiber'); await selected('carbon-fiber');
-  await production('#entity-panel', 'carbon-fiber');
-  assert.equal(await page.$eval('#entity-panel .production-unavailable', element => element.textContent), 'Global production shares unavailable');
+  assert.match(await checkCard('Carbon fiber', /structur|composite/i), /carbon-fiber/);
   await page.keyboard.press('Escape'); await closed();
 
   await page.click('[data-family="energy-storage"]');
@@ -237,7 +198,7 @@ try {
   for (const route of ['/supply-chain/', '/research/part-3/']) {
     await go(`${route}?company=${PLS_ALIAS}&material=tantalum`);
     assert.equal(await page.evaluate(() => window.__supplyAtlas.state.selected), PLS);
-    await production('#entity-panel', 'tantalum');
+    await checkCard('PLS Group', /tantalum/i);
     const recordURL = page.url();
     await page.focus('.atlas-skip');
     await page.keyboard.press('Enter');
@@ -253,16 +214,14 @@ try {
   }
   await go(`/research/part-3/?company=${KOREA}&material=indium&year=2024`);
   assert.equal(await page.evaluate(() => window.__supplyAtlas.state.selected), KOREA);
-  await production('#entity-panel', 'indium', '2024');
+  await checkCard('Korea Zinc', /indium/i);
 
-  // Competing dossier/map loads must never replace the most recent selection.
+  // Rapid selections leave only the last card visible.
   await page.evaluate(async ({ first, second }) => {
     await Promise.all([window.__supplyAtlas.selectEntity(first, { animate: false }), window.__supplyAtlas.selectEntity(second, { animate: false })]);
   }, { first: MP, second: KOREA });
   await selected(KOREA);
-  assert.equal(await page.$eval('#entity-panel h2', element => element.textContent), 'Korea Zinc');
-  assert.ok(await page.$eval('#entity-panel .entity-locations', element => !element.textContent.includes('Mountain Pass')));
-  await production('#entity-panel', 'indium', '2024');
+  await checkCard('Korea Zinc', /indium/i);
 
   // The default camera puts a bright aluminum specimen behind the title on a short phone.
   await page.setViewport({ width: 320, height: 568, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
@@ -317,20 +276,17 @@ try {
   await settled();
   await search('Korea Zinc'); await selected(KOREA);
   await page.waitForFunction(() => document.querySelector('#entity-drawer').open);
-  await page.waitForSelector('#drawer-content h2', { visible: true });
-  await page.waitForSelector('#drawer-content .entity-locations', { visible: true, timeout: 20000 });
-  assert.equal(await page.$eval('#drawer-content h2', element => element.textContent), 'Korea Zinc');
+  await checkCard('Korea Zinc', /indium/i, true);
   assert.equal(await page.$eval('#entity-popup', element => element.active), false);
-  await production('#drawer-content', 'indium', '2024');
   await page.screenshot({captureBeyondViewport:false, path: screenshots + '/company-390.png' });
-  await page.keyboard.press('Escape'); await closed();
-  await search('Copper'); await selected('copper');
-  await production('#drawer-content', 'copper');
-  await page.screenshot({captureBeyondViewport:false, path: screenshots + '/production-copper-390.png' });
-  await page.click('#drawer-content .production-rows [data-entity="co-68250e371b5901db"]');
-  await selected('co-68250e371b5901db');
-  await production('#drawer-content', 'copper');
-  assert.equal(await page.$eval('#drawer-content h2', element => element.textContent), 'Freeport-McMoRan');
+  await page.keyboard.press('Escape'); await closed(); await settled();
+  const specimen = await point('copper');
+  await page.touchscreen.tap(specimen.x, specimen.y); await selected('copper');
+  await checkCard('Copper', /motor|winding|electrical/i, true);
+  await page.screenshot({captureBeyondViewport:false, path: screenshots + '/copper-390.png' });
+  await page.tap('#drawer-content [aria-label="Close details"]'); await closed();
+  await search('Freeport-McMoRan'); await selected(FREEPORT);
+  await checkCard('Freeport-McMoRan', /copper/i, true);
   await page.keyboard.press('Escape'); await closed();
   await page.$eval('#family-select', element => { element.value = 'electronics'; element.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForFunction(() => window.__supplyAtlas.state.family === 'electronics');
@@ -399,12 +355,13 @@ try {
   await selected('gallium');
   await page.click('#world-layers');
   await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===0,{timeout:5000});
-  assert.match(await page.$eval('#entity-panel .entity-measurement',el=>el.textContent), /99%[\s\S]*2025/);
+  await checkCard('Gallium');
   const galliumURL=page.url();
   await page.evaluate(()=>window.__supplyAtlas.selectEntity('magnesium-metal'));
   await selected('magnesium-metal');
-  assert.match(await page.$eval('#entity-panel .entity-measurement',el=>el.textContent), /86%[\s\S]*2025/);
+  await checkCard('Magnesium metal');
   await page.goBack();await selected('gallium');assert.equal(page.url(),galliumURL);
+  await checkCard('Gallium');
   await page.keyboard.press('Escape');await closed();
   await settled();
   assert.equal(await page.evaluate(() => window.__supplyAtlas.state.view.layerSeparation), 0,
@@ -414,7 +371,7 @@ try {
   assert.equal(new Set(foreign).size, 0, `Foreign assets: ${[...new Set(foreign)].join('\n')}`);
   assert.equal(new Set(missing).size, 0, `Missing assets: ${[...new Set(missing)].join('\n')}`);
   assert.equal(new Set(errors).size, 0, `Browser errors: ${[...new Set(errors)].join('\n')}`);
-  console.log('Supply network browser checks passed: white global-production percentage bars, descending clickable companies, unavailable shares, compact previews, wheel and touch gestures, layer transitions, production Sankey, alias/historical search, stable filters, deep links, rapid selection, mobile drawer, reduced motion, and local assets.');
+  console.log('Supply network browser checks passed for compact previews and cards, wheel and touch gestures, layer transitions, Sankey selection, alias search, filters, deep links, rapid selection, mobile drawer, reduced motion, and local assets.');
 } catch (error) {
   console.error(error.stack);
   console.error(JSON.stringify({ browserErrors: [...new Set(errors)], missing: [...new Set(missing)], foreign: [...new Set(foreign)] }, null, 2));

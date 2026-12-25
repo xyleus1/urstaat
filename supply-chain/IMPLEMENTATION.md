@@ -15,8 +15,7 @@ It does not add downstream buyers or infer factory-to-factory transactions.
   GeoJSON facilities, country boundaries and camera controls. Its worker is
   self-hosted; the map does not request external tiles.
 - [Web Awesome](https://webawesome.com/), MIT: buttons, selection controls,
-  connected popups, the layer toggle, location disclosures and the mobile drawer.
-- [LeaderLine](https://anseki.github.io/leader-line/), MIT: the record connector.
+  connected popups, the layer toggle and the mobile drawer.
 - [Lucide](https://lucide.dev/), ISC: interface icons.
 - [Sharp](https://sharp.pixelplumbing.com/), Apache-2.0: build-time image encoding.
 
@@ -31,7 +30,7 @@ The material photographs are existing licensed work, not generated specimens.
 license, original file hash, depicted material state and derivative URLs for
 each photograph. Neodymium and praseodymium remain two distinct samples.
 The flow chart also uses [company marks](../research/part-2/assets/identity/SOURCES.md)
-and [additional material photographs](assets/inputs/CREDITS.md).
+plus [operator marks](assets/operators/marks.json) and [additional photographs](assets/inputs/CREDITS.md).
 The [Sources page](../sources/index.html#material-photographs) credits those photographs.
 
 Adobe Photoshop removed the photographic backgrounds and produced proportional
@@ -59,10 +58,12 @@ into an overall share of robotics development.
 
 ## Interaction and delivery
 
-The same selection drives the specimen, company record and geographic view.
-Hover previews show a logo or representative material, a name and a short
-description. Selecting a record opens a stationary panel or a mobile drawer.
-The panel scrolls independently of the diagram.
+The material world and flow diagram share a compact card. Each card shows
+one image, the name and a short explanation of its role in the supply chain.
+Sites use their associated producer’s mark when available. The fallback is a
+photograph of the material. Clicks pin the card on the right without moving
+the diagram. On phones the same card opens at the bottom. Search and shared
+links still bring the selected target into view.
 
 Drag to pan the world. Scroll or pinch to zoom at the pointer or pinch center.
 Horizontal scrolling and Shift + wheel pan across the world. The flow chart

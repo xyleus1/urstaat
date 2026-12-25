@@ -51,7 +51,6 @@
     <div id="record-boundary" aria-hidden="true"></div>
     <div class="world-intro">
       <h1 id="page-title">Material supply</h1>
-      <div id="world-context" class="world-context" aria-live="polite" aria-atomic="true"></div>
     </div>
     <div id="network-fallback" class="network-fallback" hidden><!-- NETWORK_STATIC_LIST --></div>
     <div class="network-dock" aria-label="Explore the material world">
@@ -94,7 +93,7 @@
   <wa-popup id="entity-popup" placement="right-start" distance="28" flip shift shift-padding="20">
     <div id="entity-panel" class="entity-panel" role="dialog" aria-labelledby="entity-title"></div>
   </wa-popup>
-  <wa-drawer id="entity-drawer" placement="bottom" label="Research details">
+  <wa-drawer id="entity-drawer" placement="bottom" without-header light-dismiss label="Supply chain">
     <div id="drawer-content"></div>
   </wa-drawer>
   <noscript><style>.network-fallback[hidden]{display:block!important}.network-dock,.world-intro,#network-canvas,#world-poster,#supply-sankey{display:none!important}</style></noscript>
