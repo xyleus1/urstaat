@@ -3,14 +3,12 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
 import { startPreviewServer } from './preview-server.mjs';
-import { getProductionChart } from '../supply-production-chart.mjs';
 
 // Run after build:supply. Keep this sequential with the other browser suites:
 // the material world and the Sankey share one page and one browser process.
 const { server, origin } = await startPreviewServer();
 const screenshots = fileURLToPath(new URL('../../.qa/sankey/', import.meta.url));
 const data = JSON.parse(await readFile(new URL('../../supply-chain/data/sankey.json', import.meta.url), 'utf8'));
-const evidence = JSON.parse(await readFile(new URL('../../supply-chain/data/world-materials.json', import.meta.url), 'utf8'));
 await mkdir(screenshots, { recursive: true });
 const errors = [], missing = [], foreign = [], requests = [];
 let browser;
@@ -71,24 +69,22 @@ try {
     await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control');
     await page.keyboard.press('Backspace'); await page.type('#network-search', text); await page.keyboard.press('Enter');
   };
-  const checkProduction = async host => {
-    const expected = getProductionChart(evidence, 'copper');
-    const selector = `${host} .entity-production[data-material="copper"]`;
-    await page.waitForSelector(`${selector} .production-chart[data-chart-ready="true"] svg`, { timeout: 15000 });
-    const rows = await page.$$eval(`${selector} .production-rows .production-row`, rows => rows.map(row => ({
-      company: row.querySelector('[data-entity]').dataset.entity,
-      share: Number(row.dataset.share), value: row.querySelector('.production-value').textContent,
-    })));
-    assert.deepEqual(rows.map(row => row.company), expected.rows.map(row => row.companyId), 'Sankey uses the same descending canonical production chart');
-    rows.forEach((row, index) => {
-      assert.ok(Math.abs(row.share - expected.rows[index].share) < 1e-12);
-      assert.ok(row.value.endsWith('%'), 'Production remains percent of global production');
-    });
-    const whiteBars = await page.$$eval(`${selector} .production-marks svg path, ${selector} .production-marks svg rect`, shapes => shapes.filter(shape => {
-      const bounds = shape.getBBox(), style = getComputedStyle(shape);
-      return style.fill === 'rgb(255, 255, 255)' && Number(style.fillOpacity) === 1 && bounds.height >= 6 && bounds.height <= 8;
-    }).length);
-    assert.equal(whiteBars, expected.rows.length, 'Every producer retains its white bar');
+  const linkTitle = id => {
+    const { source, target } = data.links.find(link => link.id === id);
+    return [source, target].map(id => data.nodes.find(node => node.id === id).label).join(' → ');
+  };
+  const checkCard = async (title, mobile = false) => {
+    const host = mobile ? '#drawer-content' : '#entity-panel.is-pinned[role="dialog"]';
+    const card = await page.waitForSelector(host, { visible: true });
+    await card.waitForSelector('button[aria-label="Close details"]', { visible: true });
+    assert.deepEqual(await card.$$eval('button, img, h2, p, a, input, select, details', elements =>
+      elements.map(el => el.localName).sort()), ['button', 'h2', 'img', 'p']);
+    await card.$eval('img', img => img.decode());
+    assert.equal(await card.$eval('h2#entity-title', el => el.innerText.trim()), title);
+    const copy = await card.$eval('p', el => el.innerText.trim());
+    assert.ok(copy && copy.length <= 350, title + ' has a short description');
+    if (title === 'Copper') assert.match(copy, /motor|winding|electrical/i);
+    if (!mobile) assert.ok(await card.evaluate(el => el.getBoundingClientRect().left > innerWidth / 2));
   };
 
   // The old geography control is replaced; changing views keeps the material world intact.
@@ -119,9 +115,9 @@ try {
   await page.waitForFunction(() => window.__supplyAtlas.state.family === null);
 
   await activateNode('material:copper'); await selected('copper');
-  await checkProduction('#entity-panel');
+  await checkCard('Copper');
   assert.equal(new URL(page.url()).searchParams.get('node'), 'material:copper');
-  await capture('production-copper-1440.png');console.log('Filters, candidates and production chart passed');
+  await capture('production-copper-1440.png');console.log('Filters, candidates and material card passed');
   await close();
   await page.$eval('#supply-sankey ' + nodeSelector('material:copper'), node => node.focus());
   await page.keyboard.press('l');
@@ -129,26 +125,31 @@ try {
   assert.ok(keyboardLink, 'L moves keyboard focus onto a real connecting ribbon');
   await page.keyboard.press('Enter'); await selected(keyboardLink);
   assert.equal(await page.evaluate(() => window.__supplyAtlas.state.sankeyLink), keyboardLink);
+  await checkCard(linkTitle(keyboardLink));
   await close();
-  await search('Copper'); await selected('copper'); await checkProduction('#entity-panel');
+  await search('Copper'); await selected('copper'); await checkCard('Copper');
   await close();
   assert.equal(await page.evaluate(() => document.activeElement.id), 'network-search', 'Closing a search result restores keyboard focus');
 
-  // A process record keeps technical dependencies distinct from transactions.
-  const process = data.nodes.find(node => node.type === 'process' && !node.candidate && node.sourceIds.some(id => data.sources[id]?.url));
-  assert.ok(process, 'There is an inspectable sourced manufacturing process');
+  const process = data.nodes.find(node => node.type === 'process' && !node.candidate);
   await search(process.label); await selected(process.id);
-  await page.waitForSelector('#entity-panel .sankey-record-sources a[href^="http"]');
-  assert.ok((await page.$eval('#entity-panel', element => element.textContent)).includes(process.label));
+  await checkCard(process.label);
   await close();
 
-  const connection = data.links.find(link => link.type === 'verified' && !link.candidate && link.sourceIds.some(id => data.sources[id]?.url));
-  assert.ok(connection, 'At least one actual documented production relationship is retained');
+  // Exercise flow-only inputs, components, assemblies and a factory with its own logo.
+  for (const id of ['s1:silicon', 's4:brushless-motors', 's5:rotary-actuators', 'case:3:sony:imager']) {
+    const node = data.nodes.find(node => node.id === id);
+    await activateNode(id); await selected(id);
+    await checkCard(node.label);
+    await close();
+  }
+
+  const connection = data.links.find(link => link.type === 'verified' && !link.candidate);
+  assert.ok(connection, 'At least one documented production relationship is retained');
   await go(`/research/part-3/?view=sankey&link=${encodeURIComponent(connection.id)}`); await flowReady();
   await selected(connection.id);
   assert.equal(await page.evaluate(() => window.__supplyAtlas.state.sankeyLink), connection.id);
-  await page.waitForSelector('#entity-panel [data-relationship-type="verified"]');
-  await page.waitForSelector('#entity-panel .sankey-record-sources a[href^="http"]');
+  await checkCard(linkTitle(connection.id));
   assert.ok(await page.$('#supply-sankey ' + linkSelector(connection.id)), 'The inspected relationship remains visible');
   await capture('production-relationship-1440.png');console.log('Keyboard, search and relationship deep link passed');
   await close();
@@ -164,7 +165,7 @@ try {
   await go('/urstaat/research/part-3/?view=sankey&node=material%3Acopper'); await flowReady();
   await selected('copper');
   await page.waitForFunction(() => document.querySelector('#entity-drawer').open);
-  await checkProduction('#drawer-content');
+  await checkCard('Copper', true);
   assert.equal(await page.$eval('#entity-popup', element => element.active), false, 'Mobile uses its drawer instead of an overlapping desktop panel');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'The diagram does not widen the page');
   await capture('production-copper-390.png');
@@ -185,7 +186,7 @@ try {
   assert.equal(new Set(foreign).size, 0, `Foreign assets: ${[...new Set(foreign)].join('\n')}`);
   assert.equal(new Set(missing).size, 0, `Missing assets: ${[...new Set(missing)].join('\n')}`);
   assert.equal(new Set(errors).size, 0, `Browser errors: ${[...new Set(errors)].join('\n')}`);
-  console.log('Production Sankey browser checks passed: all materials, sourced production relationships, candidates, family filters, keyboard search and selection, canonical percentage bars, deep links and Back, mobile drawer and contained scrolling, reduced motion, and self-hosted assets.');
+  console.log('Production Sankey browser checks passed for materials, compact node and connection cards, candidates, filters, keyboard selection, search, history, mobile drawer and scrolling, reduced motion, and local assets.');
 } catch (error) {
   console.error(error.stack);
   console.error(JSON.stringify({ browserErrors: [...new Set(errors)], missing: [...new Set(missing)], foreign: [...new Set(foreign)] }, null, 2));

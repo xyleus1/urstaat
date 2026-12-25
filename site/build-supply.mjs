@@ -134,7 +134,10 @@ export async function buildSupply() {
     const match = path.replaceAll('\\', '/').match(/(?:^|\/)node_modules\/(?:(@[^/]+\/[^/]+)|([^/]+))/);
     return match ? [match[1] ?? match[2]] : [];
   }))].sort();
-  const packageNames = [...new Set([...runtimePackages, 'd3-hierarchy', 'elkjs', 'leader-line'])].sort();
+  // Previously published bundles still use the production chart. Keep their
+  // license notices available even though the new cards load no chart code.
+  const retained = ['d3-array', 'd3-format', 'd3-scale', 'd3-time', 'd3-time-format', 'echarts', 'tslib', 'zrender', 'leader-line'];
+  const packageNames = [...new Set([...runtimePackages, 'd3-hierarchy', 'elkjs', ...retained])].sort();
   const licenses = await Promise.all(packageNames.map(packageLicense));
   const legacyLicenses = await readFile(join(site, 'supply-legacy-LICENSES.txt'), 'utf8');
   const leaderLine = await readFile(join(site, 'node_modules/leader-line/leader-line.min.js'));
