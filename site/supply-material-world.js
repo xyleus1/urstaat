@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createAtlasCamera, ease, projectedY } from './supply-camera.js';
-import { buildSeparatedLayout } from './supply-separated-layout.mjs';
+import { createAtlasCamera, projectedY } from './supply-camera.js';
+import { buildSeparatedLayout, fitSeparatedLayout } from './supply-separated-layout.mjs';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
@@ -46,8 +46,7 @@ export async function createMaterialWorld(container, network, {
   let hoverId = null;
   let activeIds = new Set();
   let layerSeparation = 0;
-  let targetSeparation = 0;
-  let layerAnimation = null;
+  let splitLayout = null;
   let frameId = 0;
   let needsRender = true;
   let dragging = false;
@@ -93,7 +92,8 @@ export async function createMaterialWorld(container, network, {
   }
   const canvas = renderer.domElement;
   canvas.className = 'material-world-canvas';
-  canvas.setAttribute('aria-label', 'Robotics material world. Drag to move, scroll or pinch to zoom.');
+  const navigationLabel = 'Robotics material world. Drag to move, scroll or pinch to zoom.';
+  canvas.setAttribute('aria-label', navigationLabel);
   canvas.setAttribute('role', 'img');
   canvas.tabIndex = 0;
   Object.assign(canvas.style, { display: 'block', width: '100%', height: '100%', touchAction: 'none', outlineOffset: '-3px' });
@@ -117,13 +117,13 @@ export async function createMaterialWorld(container, network, {
       pauseHover();
     },
   });
-  const tiers = [['Materials', 330], ['Producers', 0], ['Sites', -330]].map(([name, y]) => {
+  const tiers = ['Materials', 'Producers', 'Sites'].map(name => {
     const el = document.createElement('span');
     el.className = 'world-tier';
     el.textContent = name;
     el.hidden = true;
     labelLayer.append(el);
-    return { el, y };
+    return el;
   });
 
   const colorFor = node => node.familyIds?.length === 1 ? (families.get(node.familyIds[0])?.color || NEUTRAL) : NEUTRAL;
@@ -146,11 +146,8 @@ export async function createMaterialWorld(container, network, {
   scene.add(selectedOutline);
   disposables.add(selectedGeometry); disposables.add(selectedMaterial);
 
-  // Compute both sets of curves once. Only the endpoints of the drawn
-  // segments need updating while layers move.
   const edgePoints = new Map(network.edges.map(edge => [edge.id, {
     folded: curveFor(edge, layout.positions, 1),
-    split: curveFor(edge, separated, .49),
     color: new THREE.Color(colorFor(edge)),
   }]));
   function lineBatch(opacity, lineWidth) {
@@ -189,22 +186,26 @@ export async function createMaterialWorld(container, network, {
     scheduleFrame();
   }
   function updatePositions() {
+    const points = splitLayout?.positions || layout.positions;
+    const scale = splitLayout?.scale ?? 1;
+    if (splitLayout) {
+      for (const edge of network.edges) edgePoints.get(edge.id).split = curveFor(edge, points, scale);
+    }
     for (const node of network.nodes) {
-      const folded = layout.positions[node.id];
       const v = currentPositions.get(node.id) || new THREE.Vector3();
-      v.copy(folded).lerp(separated[node.id], layerSeparation);
+      v.copy(points[node.id]);
       currentPositions.set(node.id, v);
       const specimen = specimens.get(node.id);
       if (specimen) {
         specimen.group.position.copy(v);
-        specimen.group.scale.setScalar(1 - .51 * layerSeparation);
+        specimen.group.scale.setScalar(scale);
       }
     }
     markerNodes.forEach((node, index) => {
       const pos = currentPositions.get(node.id);
       quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), node.type === 'location' ? Math.PI / 4 : 0);
       const nominal = node.type === 'location' ? 4.4 : 5.8;
-      const size = nominal + layerSeparation * 5;
+      const size = splitLayout ? splitLayout.markerSize * (node.type === 'location' ? .87 : 1) : nominal;
       markerScale.set(size, size, node.type === 'location' ? 1.4 : 3);
       matrix.compose(pos, quaternion, markerScale);
       markers.setMatrixAt(index, matrix);
@@ -348,7 +349,7 @@ export async function createMaterialWorld(container, network, {
     // Connections reach the real image's shoulder, without crossing its face.
     if (fromNode.type === 'material') { from.x += ux * 52 * scale; from.y += uy * 52 * scale; }
     if (toNode.type === 'material') { to.x -= ux * 54 * scale; to.y -= uy * 54 * scale; }
-    const bend = ((hash(edge.id || `${edge.source}:${edge.target}`) % 9) - 4) * 4.2;
+    const bend = ((hash(edge.id || `${edge.source}:${edge.target}`) % 9) - 4) * 4.2 * scale;
     const d = to.clone().sub(from);
     const c1 = from.clone().addScaledVector(d, 0.34);
     const c2 = from.clone().addScaledVector(d, 0.7);
@@ -360,14 +361,14 @@ export async function createMaterialWorld(container, network, {
   function fillLines(batch, edges, trace = null) {
     const { positions, colors, geometry } = batch;
     let offset = 0;
-    const point = new THREE.Vector3();
     for (const edge of edges) {
       const { folded, split, color } = edgePoints.get(edge.id);
+      const points = splitLayout ? split : folded;
       const tint = trace === null ? color : color.clone().lerp(new THREE.Color(WHITE), .68);
       for (let i = 0; i < PLANE_SEGMENTS; i++) {
         if (trace !== null && Math.abs(i / PLANE_SEGMENTS - trace) > .07) continue;
-        point.lerpVectors(folded[i], split[i], layerSeparation).toArray(positions, offset);
-        point.lerpVectors(folded[i+1], split[i+1], layerSeparation).toArray(positions, offset + 3);
+        points[i].toArray(positions, offset);
+        points[i + 1].toArray(positions, offset + 3);
         tint.toArray(colors, offset);
         tint.toArray(colors, offset + 3);
         offset += 6;
@@ -441,12 +442,18 @@ export async function createMaterialWorld(container, network, {
   }
   function updateLabels() {
     const ratio = overviewZoom / camera.zoom;
-    for (const { el, y } of tiers) {
-      const top = project({ x: 0, y, z: 0 }, clockVector).y;
-      el.hidden = layerSeparation < .95 || top < 64 || top > height - (width <= 900 ? 132 : 88);
-      if (!el.hidden) el.style.transform = `translateY(${Math.round(top - 12)}px)`;
-    }
     screenPoints.clear();
+    if (splitLayout) {
+      // Only color and emphasis change on selection. No additional labels
+      // appear over neighboring targets or push a family name out of place.
+      for (const [id, label] of labels) {
+        const point = project(currentPositions.get(id), clockVector);
+        screenPoints.set(id, point);
+        if (label.node.type !== 'family') continue;
+        label.el.style.transform = `translate3d(${point.x}px, ${point.y}px, 0) translate(-50%, -50%)`;
+      }
+      return;
+    }
     const candidates = [];
     const photoBounds = [];
     for (const mesh of pickableImages) {
@@ -469,7 +476,6 @@ export async function createMaterialWorld(container, network, {
       if (node.type === 'material') visible &&= focused || ratio < 0.8 || Boolean(familyId && active) || Boolean(focusId && active);
       if (node.type === 'company' || node.type === 'location') visible &&= focused || ratio < 0.43;
       if (node.type === 'family' && activeIds.size) visible &&= node.id === familyId || [...activeIds].some(key => records.get(key)?.familyIds?.includes(node.id));
-      if (layerSeparation > 0 && layerSeparation < 1 && !focused) visible = false;
       if (!visible || point.x < -90 || point.x > width + 90 || point.y < -30 || point.y > height + 30) { el.style.display = 'none'; continue; }
       let x = point.x, y = point.y;
       if (node.type === 'material') {
@@ -511,15 +517,15 @@ export async function createMaterialWorld(container, network, {
     const available = Math.max(180, height - gutter - 58);
     const zoom = mobile ? Math.min(width / 430, available / 885) :
       Math.min((width - 120) / 2180, available / 1270);
-    const x = mobile ? (targetSeparation ? separated : layout.positions).copper.x :
+    const x = mobile ? layout.positions.copper.x :
       (layout.bounds.minX + layout.bounds.maxX) / 2;
-    const y = targetSeparation ? 68 : mobile ? projectedY(layout.positions.copper) : 0;
+    const y = mobile ? projectedY(layout.positions.copper) : 0;
     return { x, y: y - (gutter - 58) / (2 * zoom), zoom };
   }
   function framedView(id) {
     const base = overview();
     if (!id) return base;
-    const positions = targetSeparation ? separated : layout.positions;
+    const positions = layout.positions;
     if (families.has(id)) {
       const members = families.get(id).materialIds.map(key => positions[key]);
       const box = new THREE.Box2();
@@ -527,47 +533,65 @@ export async function createMaterialWorld(container, network, {
       const size = box.getSize(new THREE.Vector2());
       const center = box.getCenter(new THREE.Vector2());
       const zoom = Math.max(base.zoom, Math.min((width - 64) / (size.x + 285),
-        (height - 155) / (targetSeparation ? 1080 : size.y + 470)));
-      return { x: center.x, y: targetSeparation ? base.y : center.y + 30, zoom };
+        (height - 155) / (size.y + 470)));
+      return { x: center.x, y: center.y + 30, zoom };
     }
     // Leave room for the pinned record on desktop, without letting a remote
     // shared producer pull the clicked specimen away from the reader.
     const at = positions[id];
     const mobile = width <= 768;
     const zoom = Math.max(base.zoom, Math.min((mobile ? width : width - 475) / 360,
-      (height - 152) / (targetSeparation ? 830 : 440), 2.4));
+      (height - 152) / 440, 2.4));
     const x = at.x + (mobile ? 0 : 230) / zoom;
-    const y = targetSeparation ? -8 : projectedY(at);
+    const y = projectedY(at);
     return { x, y, zoom };
   }
   function frameCurrent(animate) {
+    if (splitLayout) return;
     userNavigated = false;
     overviewZoom = overview().zoom;
     navigation.moveTo(framedView((frameSelection && focusId) || familyId), animate ? 340 : 0);
   }
-  function changeLayers(value, animate) {
-    const next = clamp(value, 0, 1);
-    if (targetSeparation === next) return;
-    pauseHover();
-    targetSeparation = next;
-    const duration = animate && !reducedMotion ? 430 : 0;
-    // Apply a single camera destination. Pan or zoom can interrupt it at
-    // any time, without the layout animation taking over again.
-    if (userNavigated && (width < 680 || navigation.view.zoom > overviewZoom * 1.1)) {
-      const view = navigation.visibleView;
-      const distance = p => Math.hypot(p.x - view.x, projectedY(p) - view.y);
-      const anchor = network.nodes.filter(n => n.type !== 'family').reduce((a,b) =>
-        distance(currentPositions.get(a.id)) < distance(currentPositions.get(b.id)) ? a : b);
-      const p = currentPositions.get(anchor.id);
-      const q = (next ? separated : layout.positions)[anchor.id];
-      navigation.moveTo({ x: view.x + q.x - p.x, y: view.y + projectedY(q) - projectedY(p), zoom: view.zoom }, duration);
-    } else {
-      const view = framedView((frameSelection && focusId) || familyId);
-      if (userNavigated) view.zoom = navigation.view.zoom;
-      navigation.moveTo(view, duration);
+  function fitLayers() {
+    const origin = container.getBoundingClientRect().top;
+    const top = container.parentElement.querySelector('.world-intro').getBoundingClientRect().bottom - origin + 14;
+    const bottom = container.parentElement.querySelector('.network-dock').getBoundingClientRect().top - origin - 18;
+    splitLayout = fitSeparatedLayout(network, separated, { width, height, top, bottom });
+    tiers.forEach((el, i) => {
+      el.hidden = false;
+      el.style.transform = `translateY(${Math.round(splitLayout.tierY[i] - 12)}px)`;
+    });
+    const compact = splitLayout.compact || width < 960;
+    const titles = { 'motor-drive': 'Motor', 'body-frame': 'Body', electronics: 'Electronics', 'energy-storage': 'Energy' };
+    for (const [id, { node, el }] of labels) {
+      const family = node.type === 'family';
+      el.style.display = family ? 'block' : 'none';
+      if (family) {
+        el.textContent = compact ? titles[id] || node.label : node.label;
+        el.style.color = colorFor(node);
+        el.style.fontSize = compact ? '12px' : '16px';
+      }
     }
-    if (duration) layerAnimation = { from: layerSeparation, to: next, duration };
-    else { layerAnimation = null; layerSeparation = next; updatePositions(); }
+    updatePositions();
+  }
+
+  function changeLayers(split) {
+    if (Boolean(splitLayout) === split) return;
+    pauseHover();
+    traceStart = 0;
+    traceLines.mesh.visible = false;
+    layerSeparation = Number(split);
+    navigation.setFixed(split);
+    canvas.style.cursor = split ? 'default' : 'grab';
+    canvas.setAttribute('aria-label', split ? 'Materials, producers and sites in fixed rows. Select a record to inspect it.' : navigationLabel);
+    if (split) fitLayers();
+    else {
+      splitLayout = null;
+      tiers.forEach(el => { el.hidden = true; });
+      for (const [id] of families) labels.get(id).el.textContent = records.get(id).label;
+      updatePositions();
+      if (!userNavigated) frameCurrent(false);
+    }
     invalidate();
   }
 
@@ -581,21 +605,21 @@ export async function createMaterialWorld(container, network, {
     invalidate();
   }
   function emitHover(id) {
-    if (destroyed || dragging || focusId || geography || navigation.moving || layerAnimation || performance.now() < hoverPausedUntil) return;
+    if (destroyed || dragging || focusId || geography || navigation.moving || performance.now() < hoverPausedUntil) return;
     const before = hoverId;
     setHover(id);
     const next = hoverId;
     if (before === next) return;
     const point = next && getNodePoint(next);
     onHover(point ? { id: next, ...point } : null);
-    canvas.style.cursor = next ? 'pointer' : dragging ? 'grabbing' : 'grab';
+    canvas.style.cursor = next ? 'pointer' : splitLayout ? 'default' : dragging ? 'grabbing' : 'grab';
   }
   function pauseHover() {
     hoverPausedUntil = performance.now() + 120;
     if (pointerFrame) cancelAnimationFrame(pointerFrame);
     pointerFrame = 0;
     if (hoverId) { setHover(null); onHover(null); }
-    canvas.style.cursor = dragging ? 'grabbing' : 'grab';
+    canvas.style.cursor = splitLayout ? 'default' : dragging ? 'grabbing' : 'grab';
   }
   function pickAt(clientX, clientY, touch = false) {
     const rect = canvas.getBoundingClientRect();
@@ -613,11 +637,11 @@ export async function createMaterialWorld(container, network, {
     if (photo) return photo.object.userData.nodeId;
     let best = null;
     for (const node of network.nodes) {
-      if (node.type === 'family' || node.type === 'material') continue;
+      if (node.type === 'family' || (!splitLayout && node.type === 'material')) continue;
       const point = screenPoints.get(node.id);
       if (!point?.visible) continue;
       const distance = Math.hypot(point.x - x, point.y - y);
-      const radius = Math.max(touch ? 20 : 10, camera.zoom * (3 + layerSeparation * 2.5));
+      const radius = node.type === 'material' ? Math.max(touch ? 18 : 10, splitLayout.scale * 75) : Math.max(touch ? 20 : 10, camera.zoom * 3);
       if (distance < radius && (!best || distance / radius < best.score)) best = { id: node.id, score: distance / radius };
     }
     return best?.id || null;
@@ -630,7 +654,7 @@ export async function createMaterialWorld(container, network, {
   });
   function release() {
     dragging = false;
-    canvas.style.cursor = 'grab';
+    canvas.style.cursor = splitLayout ? 'default' : 'grab';
   }
   listen(window, 'pointerup', release);
   listen(window, 'pointercancel', release);
@@ -651,7 +675,7 @@ export async function createMaterialWorld(container, network, {
   });
   listen(canvas, 'pointerleave', () => { if (!dragging && !focusId) emitHover(null); lastPointer = null; });
   listen(container, 'keydown', event => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (splitLayout || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === '+' || event.key === '=') navigation.zoomBy(1.25);
     else if (event.key === '-') navigation.zoomBy(.8);
     else if (event.key === 'ArrowLeft') navigation.panBy(-80, 0);
@@ -663,7 +687,7 @@ export async function createMaterialWorld(container, network, {
   });
 
   function beginTrace(id) {
-    if (reducedMotion) return;
+    if (splitLayout || reducedMotion) return;
     tracedEdges = network.edges.filter(edge => edge.source === id || edge.target === id).slice(0, 12);
     traceStart = performance.now();
     invalidate();
@@ -672,15 +696,6 @@ export async function createMaterialWorld(container, network, {
     if (destroyed || document.hidden || geography) { frameId = 0; return; }
     const moved = navigation.moving;
     const moving = navigation.update(now);
-    const layersMoving = Boolean(layerAnimation);
-    if (layerAnimation) {
-      const { duration, from, to } = layerAnimation;
-      layerAnimation.start ??= now - 1000 / 60;
-      const t = clamp((now - layerAnimation.start) / duration, 0, 1);
-      layerSeparation = t === 1 ? to : from + (to - from) * ease(t);
-      updatePositions();
-      if (t === 1) layerAnimation = null;
-    }
     let tracing = false;
     if (traceStart) {
       const progress = (now - traceStart) / 1150;
@@ -690,7 +705,7 @@ export async function createMaterialWorld(container, network, {
         fillLines(traceLines, tracedEdges, progress);
       } else { traceStart = 0; traceLines.mesh.visible = false; needsRender = true; }
     }
-    if (needsRender || moved || layersMoving || tracing) {
+    if (needsRender || moved || tracing) {
       needsRender = false;
       camera.updateMatrixWorld(); scene.updateMatrixWorld();
       renderer.render(scene, camera);
@@ -699,7 +714,7 @@ export async function createMaterialWorld(container, network, {
       onCamera();
     }
     frameId = 0;
-    if (needsRender || moving || layerAnimation || tracing) scheduleFrame();
+    if (needsRender || moving || tracing) scheduleFrame();
   }
 
   function resize() {
@@ -711,7 +726,8 @@ export async function createMaterialWorld(container, network, {
     navigation.resize(width, height);
     overviewZoom = overview().zoom;
     [baseLines, activeLines, traceLines].forEach(batch => batch.material.resolution.set(width, height));
-    if (!userNavigated) frameCurrent(false);
+    if (splitLayout && !geography) fitLayers();
+    else if (!userNavigated) frameCurrent(false);
     invalidate();
   }
   const resizeObserver = new ResizeObserver(resize);
@@ -741,16 +757,16 @@ export async function createMaterialWorld(container, network, {
 
   function cameraState() {
     return { type: 'material-world', ...navigation.visibleView,
-      ratio: overviewZoom / camera.zoom, layerSeparation: targetSeparation, userNavigated };
+      ratio: splitLayout ? 1 : overviewZoom / camera.zoom, layerSeparation, userNavigated: !splitLayout && userNavigated };
   }
   return {
     setHover,
     setFocus(id, { animate = true, reveal = true } = {}) {
       if (destroyed) return;
       focusId = records.has(id) ? id : null;
-      frameSelection = Boolean(focusId && reveal);
+      frameSelection = Boolean(focusId && reveal && !splitLayout);
       hoverId = null;
-      if (focusId) {
+      if (focusId && !splitLayout) {
         if (reveal) frameCurrent(animate);
         if (reveal || camera.zoom > 1) {
           for (const key of neighborhood(focusId)) {
@@ -776,9 +792,9 @@ export async function createMaterialWorld(container, network, {
       applyEmphasis();
       frameCurrent(animate);
     },
-    setLayerSeparation(value, { animate = false } = {}) {
+    setLayerSeparation(value) {
       if (destroyed || !Number.isFinite(Number(value))) return;
-      changeLayers(Number(value), animate);
+      changeLayers(Number(value) > 0);
     },
     setGeography(enabled) {
       geography = Boolean(enabled);
@@ -786,7 +802,10 @@ export async function createMaterialWorld(container, network, {
       canvas.style.visibility = geography ? 'hidden' : '';
       labelLayer.style.visibility = geography ? 'hidden' : '';
       if (geography) { if (frameId) cancelAnimationFrame(frameId); frameId = 0; }
-      else invalidate();
+      else {
+        if (splitLayout) fitLayers();
+        invalidate();
+      }
     },
     zoomIn() { if (!destroyed) navigation.zoomBy(1.25); },
     zoomOut() { if (!destroyed) navigation.zoomBy(.8); },
@@ -795,19 +814,18 @@ export async function createMaterialWorld(container, network, {
     restoreCamera(state) {
       if (destroyed || state?.type !== 'material-world') return;
       traceStart = 0; tracedEdges = []; traceLines.mesh.visible = false;
-      if (state.layerSeparation !== targetSeparation) frameCurrent(false);
-      else {
+      if (!state.layerSeparation) {
         userNavigated = state.userNavigated;
         navigation.moveTo(state);
       }
     },
     getState() {
       return { ready, destroyed, mode: geography ? 'geography' : 'material-world', nodeCount: records.size, edgeCount: network.edges.length,
-        focusId, familyId, hoverId, activeIds: [...activeIds], layerSeparation, targetSeparation,
+        focusId, familyId, hoverId, activeIds: [...activeIds], layerSeparation, targetSeparation: layerSeparation,
         loadedMaterials: loadedMaterials.size, totalMaterials: materialIds.length,
         camera: cameraState(), positions: layout.positions, rendering: Boolean(frameId), frameCount,
         assetErrors: [...assetErrors], drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
-        detailedLabels: overviewZoom / camera.zoom < 0.43, atlasAvailable: Boolean(atlas) };
+        detailedLabels: !splitLayout && overviewZoom / camera.zoom < 0.43, atlasAvailable: Boolean(atlas) };
     },
     destroy() {
       if (destroyed) return;

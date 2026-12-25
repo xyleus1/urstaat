@@ -62,18 +62,19 @@ The material world and flow diagram share a compact card. Each card shows
 one image, the name and a short explanation of its role in the supply chain.
 Sites use their associated producer’s mark when available. The fallback is a
 photograph of the material. Clicks pin the card on the right without moving
-the diagram. On phones the same card opens at the bottom. Search and shared
-links still bring the selected target into view.
+the diagram. On phones the same card opens at the bottom. In the joined
+view, search and shared links bring the selected target into view.
 
 Drag to pan the world. Scroll or pinch to zoom at the pointer or pinch center.
 Horizontal scrolling and Shift + wheel pan across the world. The flow chart
 uses native scrolling and supports drag panning and trackpad pinch zoom.
 
-Split layers arranges materials, producers and sites in three horizontal bands.
-Join layers returns them to the original groups. The layout and camera move
-together, and manual navigation takes priority during a transition. Camera
-motion, layer changes and selection traces respect reduced motion. Rendering
-sleeps when the scene is unchanged or hidden.
+Split layers fits materials, producers and sites into three fixed bands between
+the title and the controls. The diagram stays still during searches, filtering
+and selection. Resizing the screen fits the bands to the new space. Join layers
+restores the grouped view and its pan and zoom controls. Camera motion and
+selection traces in the joined view respect reduced motion. Rendering sleeps
+when the scene is unchanged or hidden.
 
 The initial poster is a browser capture of the actual completed world. Overview
 images load first; full-resolution specimens load for inspection. Bundled application code and

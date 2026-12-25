@@ -52,6 +52,35 @@ try {
     const rect = document.querySelector('#network-canvas').getBoundingClientRect();
     return { x: rect.x + p.x, y: rect.y + p.y };
   }, id);
+  const splitView = () => page.evaluate(() => {
+    const { layerSeparation, camera: { x, y, zoom } } = window.__supplyAtlas.state.view;
+    const { network, point } = window.__supplyAtlas;
+    return { layerSeparation, x, y, zoom, positions: network.nodes.map(n => point(n.id)) };
+  });
+  const checkSplit = async () => {
+    await settled();
+    assert.equal(await page.evaluate(() => window.__supplyAtlas.state.view.layerSeparation), 1);
+    assert.ok(await page.$$eval('#zoom-in, #zoom-out', buttons =>
+      buttons.every(button => button.disabled || !button.checkVisibility({ visibilityProperty: true }))),
+      'The fixed view has no active zoom controls');
+    const clipped = await page.evaluate(() => {
+      const { network, point } = window.__supplyAtlas;
+      const canvas = document.querySelector('#network-canvas').getBoundingClientRect();
+      const top = document.querySelector('.world-intro').getBoundingClientRect().bottom - canvas.top;
+      const bottom = document.querySelector('.network-dock').getBoundingClientRect().top - canvas.top;
+      return network.nodes.map(node => node.id).filter(id => {
+        const p = point(id);
+        return !(p && p.x > 0 && p.x < canvas.width && p.y > top && p.y < bottom);
+      });
+    });
+    assert.deepEqual(clipped, [], 'All materials, companies and sites fit above the controls');
+    const fixed = await splitView();
+    return async message => {
+      await settled();
+      assert.equal(await page.$eval('#world-layers', el => el.getAttribute('aria-pressed')), 'true');
+      assert.deepEqual(await splitView(), fixed, message);
+    };
+  };
   const checkPreview = async title => {
     const panel = await page.waitForSelector('#entity-panel:not(.is-pinned)[role="tooltip"]', { visible: true });
     assert.equal(await panel.$eval('h2#entity-title', el => el.textContent.trim()), title);
@@ -133,8 +162,7 @@ try {
   await settled();
   assert.deepEqual(await camera(), pinned, 'Wheel events over the card leave the camera still');
   await page.click('#world-layers');
-  await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===1);
-  await settled();
+  await checkSplit();
   const [material, company, mine] = await Promise.all(['copper', FREEPORT, 'morenci'].map(point));
   assert.ok(material.y < company.y && company.y < mine.y, 'The split orders materials above companies above locations');
   assert.deepEqual(await page.evaluate(()=>window.__supplyAtlas.state.view.positions),originalPositions,'Separation preserves canonical layout');
@@ -253,22 +281,39 @@ try {
   const dispatchTouch = (type, ...points) => touch.send('Input.dispatchTouchEvent', {
     type, touchPoints: points.map(({ x, y }, id) => ({ x, y, id })),
   });
-  const touchCenter = await point('copper');
-  const finger = dx => ({ x: touchCenter.x + dx, y: touchCenter.y });
-  const initialZoom = (await camera()).zoom;
-  await dispatchTouch('touchStart', finger(-50), finger(50));
-  await dispatchTouch('touchMove', finger(-75), finger(75));
-  await dispatchTouch('touchMove', finger(-100), finger(100));
-  await dispatchTouch('touchEnd');
+  const pinch = async center => {
+    const finger = dx => ({ x: center.x + dx, y: center.y });
+    await dispatchTouch('touchStart', finger(-50), finger(50));
+    await dispatchTouch('touchMove', finger(-75), finger(75));
+    await dispatchTouch('touchMove', finger(-100), finger(100));
+    await dispatchTouch('touchEnd');
+    await settled();
+  };
+  const pan = async center => {
+    await dispatchTouch('touchStart', center);
+    await dispatchTouch('touchMove', { x: center.x - 25, y: center.y });
+    await dispatchTouch('touchMove', { x: center.x - 50, y: center.y });
+    await dispatchTouch('touchEnd');
+    await settled();
+  };
+  await page.tap('#world-layers');
+  await page.waitForFunction(() => window.__supplyAtlas.state.layerSeparation === 1);
+  const mobileFixed = await checkSplit();
+  await page.screenshot({captureBeyondViewport:false, path: screenshots + '/world-layers-390.png' });
+  const center = { x: 195, y: 360 };
+  await pinch(center); await pan(center);
+  await mobileFixed('Touch gestures leave the whole split visible');
+  assert.equal(await page.evaluate(() => window.__supplyAtlas.state.selected), null);
+  await page.tap('#world-layers');
+  await page.waitForFunction(() => window.__supplyAtlas.state.layerSeparation === 0);
   await settled();
+  const touchCenter = await point('copper');
+  const initialZoom = (await camera()).zoom;
+  await pinch(touchCenter);
   assert.ok(Math.abs((await camera()).zoom / initialZoom - 2) < .05);
   const pinched = await point('copper');
   assert.ok(Math.hypot(pinched.x - touchCenter.x, pinched.y - touchCenter.y) < 3, 'Pinch stays centered on the specimen');
-  await dispatchTouch('touchStart', touchCenter);
-  await dispatchTouch('touchMove', finger(-25));
-  await dispatchTouch('touchMove', finger(-50));
-  await dispatchTouch('touchEnd');
-  await settled();
+  await pan(touchCenter);
   assert.ok(Math.abs((await point('copper')).x - touchCenter.x + 50) < 3);
   assert.equal(await page.evaluate(() => window.__supplyAtlas.state.selected), null);
   await touch.detach();
@@ -319,42 +364,53 @@ try {
   await page.waitForFunction(ratio => window.__supplyAtlas.state.view.camera.ratio > ratio, {}, zoomed.ratio);
   await settled();
 
-  // Reverse the transition in its first moving frame, even under software WebGL.
-  const reversed = await page.$eval('#world-layers', async button => {
+  // The split must be complete within the click handler even with motion enabled.
+  const beforeSplit = await camera();
+  assert.equal(await page.$eval('#world-layers', button => {
     button.click();
-    for (let frame = 0; frame < 10; frame++) {
-      await new Promise(requestAnimationFrame);
-      const progress = window.__supplyAtlas.state.view.layerSeparation;
-      if (progress > 0) {
-        button.click();
-        return progress;
-      }
-    }
-  });
-  assert.ok(reversed > 0 && reversed < 1, 'The second press occurred mid-transition');
-  await settled();
-  assert.equal(await page.evaluate(() => window.__supplyAtlas.state.view.layerSeparation), 0);
-  assert.equal(await page.$eval('#world-layers', el => el.getAttribute('aria-pressed')), 'false');
-
-  const separating=page.waitForFunction(()=>{const x=window.__supplyAtlas.state.view.layerSeparation;return x>0&&x<1;},{polling:'raf',timeout:10000});
-  await page.click('#world-layers');
-  await separating;
-  await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===1,{timeout:5000});
-  await settled();
-  await page.screenshot({captureBeyondViewport:false,path:screenshots+'/world-layers-animated.png'});
-  await page.click('#world-layers');
-  await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===0,{timeout:5000});
-  const separatingBeforeRecord=page.waitForFunction(()=>{const x=window.__supplyAtlas.state.view.layerSeparation;return x>0&&x<1;},{polling:'raf',timeout:10000});
-  await page.click('#world-layers');
-  await separatingBeforeRecord;
-  await page.evaluate(()=>window.__supplyAtlas.selectEntity('copper'));
+    return window.__supplyAtlas.state.view.layerSeparation;
+  }), 1);
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  const firstSplitFrame = await splitView();
+  const desktopFixed = await checkSplit();
+  assert.deepEqual(await splitView(), firstSplitFrame, 'The split camera does not animate');
+  await page.screenshot({captureBeyondViewport:false,path:screenshots+'/world-layers-1440.png'});
+  const splitCopper = await point('copper');
+  await page.mouse.move(splitCopper.x, splitCopper.y);
+  await page.mouse.wheel({ deltaY: -180 });
+  await page.mouse.down();
+  await page.mouse.move(splitCopper.x + 95, splitCopper.y + 60, { steps: 4 });
+  await page.mouse.up();
+  await page.focus('#network-canvas canvas');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('=');
+  await desktopFixed('Wheel, drag and keyboard navigation are disabled in split view');
+  await page.mouse.click(splitCopper.x, splitCopper.y);
   await selected('copper');
-  await page.keyboard.press('Escape');await closed();await settled();
-  assert.equal(await page.evaluate(()=>window.__supplyAtlas.state.view.layerSeparation),1,'Closing a record opened during separation restores the requested endpoint');
-  await page.evaluate(()=>window.__supplyAtlas.selectEntity('gallium'));
-  await selected('gallium');
+  await checkCard('Copper');
+  await desktopFixed('Picking a specimen leaves the split in place');
+  await page.keyboard.press('Escape'); await closed();
+  await desktopFixed('Closing the card preserves the split');
+
+  await page.click('#world-layers'); await settled();
+  const restored = await camera();
+  assert.ok([beforeSplit, start].some(view => Math.abs(restored.zoom - view.zoom) < .001
+    && Math.hypot(restored.x - view.x, restored.y - view.y) < 1), 'Rejoining restores a joined view');
+  await page.click('#zoom-in'); await settled();
+  assert.ok((await camera()).zoom > restored.zoom, 'Zoom controls work again after rejoining');
+
   await page.click('#world-layers');
-  await page.waitForFunction(()=>window.__supplyAtlas.state.view.layerSeparation===0,{timeout:5000});
+  await desktopFixed('The same split fits the screen after zooming the joined view');
+  await page.click('[data-family="energy-storage"]');
+  await page.waitForFunction(() => window.__supplyAtlas.state.family === 'energy-storage');
+  await desktopFixed('Filtering leaves the split in place');
+  await page.click('#network-reset');
+  assert.equal(await page.evaluate(() => window.__supplyAtlas.state.family), null);
+  await desktopFixed('Reset clears the filter and stays split');
+  await search('Gallium'); await selected('gallium');
+  await desktopFixed('Search reveals the card without reframing the split');
+  await page.click('#world-layers'); await settled();
+  assert.equal(await page.evaluate(() => window.__supplyAtlas.state.view.layerSeparation), 0);
   await checkCard('Gallium');
   const galliumURL=page.url();
   await page.evaluate(()=>window.__supplyAtlas.selectEntity('magnesium-metal'));
@@ -371,7 +427,7 @@ try {
   assert.equal(new Set(foreign).size, 0, `Foreign assets: ${[...new Set(foreign)].join('\n')}`);
   assert.equal(new Set(missing).size, 0, `Missing assets: ${[...new Set(missing)].join('\n')}`);
   assert.equal(new Set(errors).size, 0, `Browser errors: ${[...new Set(errors)].join('\n')}`);
-  console.log('Supply network browser checks passed for compact previews and cards, wheel and touch gestures, layer transitions, Sankey selection, alias search, filters, deep links, rapid selection, mobile drawer, reduced motion, and local assets.');
+  console.log('Supply network browser checks passed for compact previews and cards, wheel and touch gestures, fixed split view, Sankey selection, alias search, filters, deep links, rapid selection, mobile drawer, reduced motion, and local assets.');
 } catch (error) {
   console.error(error.stack);
   console.error(JSON.stringify({ browserErrors: [...new Set(errors)], missing: [...new Set(missing)], foreign: [...new Set(foreign)] }, null, 2));
