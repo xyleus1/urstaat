@@ -338,7 +338,7 @@
 }
 @media (max-width: 760px) {
   .atlas-plate { height: auto; grid-template-rows: auto; padding: 0; }
-  #supply-globe { height: clamp(300px, 76vw, 460px); }
+  #supply-globe { height: auto; aspect-ratio: 1; }
   #supply-globe[data-flat='true'] { height: clamp(220px, 56vw, 450px); }
 }
 @media (max-width: 600px) {
